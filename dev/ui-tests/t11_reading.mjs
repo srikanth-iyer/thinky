@@ -1,7 +1,7 @@
 // Reading and writing (Build 18): coloured note boxes and quotes, page icons, easier links, find and
 // replace on the page, press and hold a link to preview it (phone), parent notes pinned at the top
 // while scrolling, and swiping notes in and out a level (phone).
-import { open, read, write, check, failures, sleep, go, editBlock, SHOTS } from './lib.mjs';
+import { open, read, readWhen, write, check, failures, sleep, go, editBlock, SHOTS } from './lib.mjs';
 
 write('pages/Boxes.md', 'icon:: 🧪\n\n- #+BEGIN_NOTE\n  Remember to buy more flour.\n  #+END_NOTE\n- > [!WARNING] Careful here\n  > this deletes things\n- > A plain quote from [[Marta Pell]]\n- #+BEGIN_QUOTE\n  Logseq-style quote\n  #+END_QUOTE\n- #+BEGIN_QUERY\n  {:title "Due"}\n  #+END_QUERY\n- plain words after\n');
 write('pages/Marta Pell.md', '- Wrote Notes on Wild Yeast\n');
@@ -168,8 +168,9 @@ for (const w of ['tue', 'note', 'todo', 'true', 'end', 'embed', 'example.com', '
 check(await findWord('guide') === '1 of 1' && await page.evaluate(() => CSS.highlights.get('find')?.size) === 1, 'a link’s words are found, not its address; what’s counted is what’s highlighted');
 await page.locator('.fb-r').fill('manual');
 await page.locator('[data-f="all"]').click();
-await sleep(900);
-check(read('pages/Hidden.md') === HIDDEN.replace('[the guide]', '[the manual]'), 'Replace all changes the words only: the address, to-do, dates, box and heading stay', read('pages/Hidden.md'));
+// (saved a moment later; a slow machine takes longer: readWhen waits up to 5 s)
+const replaced = await readWhen('pages/Hidden.md', (t) => t.includes('[the manual]'));
+check(replaced === HIDDEN.replace('[the guide]', '[the manual]'), 'Replace all changes the words only: the address, to-do, dates, box and heading stay', replaced);
 check(await findWord('big') === '1 of 1', 'a heading’s words are found');
 await page.locator('.fb-r').fill('Small');
 await page.locator('[data-f="all"]').click();

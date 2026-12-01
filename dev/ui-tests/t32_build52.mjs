@@ -57,7 +57,9 @@ const oneLine = async (sel) => {
 console.log('1. Picture to text');
 await go(page, '#/page/Board');
 await page.waitForSelector('.blk');
-await page.locator('.blk').first().locator('> .bul').click({ button: 'right' });
+// (the dot's upper half: the 1-pixel test picture's resize corner reaches the dot's lower edge, and since
+// Build 63 the notes sit a row lower, a half pixel apart, so a click in the dot's middle could land on it)
+await page.locator('.blk').first().locator('> .bul').click({ button: 'right', position: { x: 7, y: 5 } });
 await page.waitForSelector('.note-menu');
 check((await page.locator('.note-menu').innerText()).includes('Picture to text'), 'the note menu offers it on a note with a picture');
 await page.locator('.note-menu :text("Picture to text")').first().click();
