@@ -14,6 +14,20 @@ From Build 41 these versions are the app's own: they show in Settings → About 
 title on GitHub, and updates compare them, so a release is newer when its version is higher, whichever part
 went up. Build 40 and older still update to it (each release keeps a signature file made their way).
 
+## Build 63 · version 0.6.12 (December 2026)
+
+- A new note at the top of a page (he asked in his notes, Dec 1): a small faint "+" sits in the first note's
+  place, in the line of the dots and as far below the title as the first note would be. A click or tap turns
+  it into the new note's dot right where it is, ready to type, and nothing else on the page moves; once
+  writing stops, the "+" slides back in above (editor.js `addStart`/`addAtStart`/`plusToDot`). The "+" at the
+  end of a page is the same small size now, and both always show, so a phone shows them too.
+- The fold arrows inside a linked reference slide the notes under them open and shut, the same wipe as a
+  note's arrow in its page, instead of making them appear at once (dom.js `slideRowList`, app.js
+  `slideRefRows`; his notes, Dec 1).
+- Settings → What's new, each version inside it and every other box in Settings that opens and shuts now
+  slide instead of jumping, and What's new grows smoothly when its notes have loaded (dom.js `smoothDetails`;
+  his notes, Nov 27). t42_dec1_motion checks all three.
+
 ## Build 62 · version 0.6.11 (November 2026)
 
 - Calm, visible motion everywhere (he asked, Nov 26 and 27: "Anything that is drastic, sudden, or jittery is

@@ -52,10 +52,10 @@ check((await shown(talk)).includes('deeper still'), 'and that one opens too');
 const levels = await talk.locator('.refhit').evaluateAll((rs) => rs.map((r) => r.dataset.d).join());
 check(levels === '0,1,2,3,1', 'each at its level below the reference, as in its page', levels);
 await arrowOf(talk, 'first point').click();
-await sleep(150);
+await sleep(450); // (the notes under it slide shut first: Dec 1)
 check((await shown(talk)).join(' | ') === 'Talked to Tobias Wren Okafor about brine | first point | second point', 'folding it again hides everything under it', (await shown(talk)).join(' | '));
 await arrowOf(talk, 'Talked to').click();
-await sleep(150);
+await sleep(450);
 check((await shown(talk)).join(' | ') === 'Talked to Tobias Wren Okafor about brine', 'the reference itself folds too');
 await arrowOf(talk, 'Talked to').click();
 const folded = linked.locator('.refnote', { hasText: 'Folded here' });

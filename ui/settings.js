@@ -7,7 +7,7 @@
 
 import { call, store, nowTime, isApp, isAndroid, assetUrl, today } from './api.js';
 import { esc, PROP_SHOWS, MARK_COLORS, builtinHidden, propsHtmlAs, renderBlock, whenText } from './render.js';
-import { h, ICON, BRAND, plural, SETTINGS_TABS, motionOn } from './dom.js';
+import { h, ICON, BRAND, plural, SETTINGS_TABS, motionOn, smoothDetails, resize } from './dom.js';
 import { promptBox, confirmBox } from './popups.js';
 import { SKINS, accessCard, lookName, lookState, RUN_ACTIONS } from './app.js';
 import { fitChips } from './views.js';
@@ -30,6 +30,7 @@ export async function settingsView(app, view, want = null) {
 
   const platform = isApp ? await call('platform').catch(() => '') : '';
   if (!view.isConnected) return;
+  smoothDetails(view); // (its boxes that open, like What's new, slide open and shut: dom.js)
   // Build 40 (he asked: some tabs mixed things): About first (he goes there often: the version and
   // updates), then Notes (the folder), Safety (bin, safety copies, backups), Look, Typing & keys and
   // Capture. Build 48 (his pick, Nov 13): Property display moved to Look (it's how notes look), Writing
@@ -1569,18 +1570,20 @@ function whatsNew(app) {
       const rel = (await r.json()).filter((x) => !x.draft);
       // (the Google Play version updates only through Play: nothing here is ready to install; review claim 10d)
       const play = !!window.LeanAndroid?.fromPlay?.();
-      list.innerHTML = rel.map((x, i) => {
+      // (the box grows smoothly from "Loading…" to the notes, even while it is still sliding open: dom.js resize)
+      resize(box, () => { list.innerHTML = rel.map((x, i) => {
         const n = Number(String(x.tag_name).match(/(\d+)$/)?.[1] || 0);
         const tag = n === mine ? '<span class="wn-tag">this version</span>' : mine && n > mine && !play ? '<span class="wn-tag new">ready to install</span>' : '';
         const day = x.published_at ? new Date(x.published_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '';
         const v = /\bversion (\d+\.\d+\.\d+)/.exec(x.name || '')?.[1];
         return `<details class="wn-rel"${i < 2 || n >= mine ? ' open' : ''}><summary><b>${v ? `Version ${esc(v)}` : `Build ${n}`}</b>${v ? ` <span class="wn-day">Build ${n}</span>` : ''} ${tag}<span class="wn-day">${esc(day)}</span></summary><div class="wn-body">${notes(x.body)}</div></details>`;
-      }).join('') + `<p class="note"><a href="https://github.com/srikanth-iyer/thinky/blob/main/CHANGELOG.md" data-ext>The whole history</a></p>`;
+      }).join('') + `<p class="note"><a href="https://github.com/srikanth-iyer/thinky/blob/main/CHANGELOG.md" data-ext>The whole history</a></p>`; });
     } catch {
       loaded = false;
-      list.innerHTML = '<p class="note">Couldn’t load what’s new (offline?). Open this again to try again.</p>';
+      resize(box, () => { list.innerHTML = '<p class="note">Couldn’t load what’s new (offline?). Open this again to try again.</p>'; });
     }
   };
+  box.beforeOpen = load; // (sliding open: "Loading…" is in it before it's measured; dom.js smoothDetails)
   box.addEventListener('toggle', () => { if (box.open) load(); });
   list.addEventListener('click', (e) => { const a = e.target.closest('a[data-ext]'); if (a) { e.preventDefault(); app.openUrl(a.href); } });
   // open by itself: an update waiting, or the first time he looks after updating

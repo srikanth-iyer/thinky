@@ -7,7 +7,7 @@ import { Outline, EDGE, PIN_H, findAgain, caretAgain, foldedIn, lineLook } from 
 import { renderBlock, propsHtml, visibleProps, esc, pagesIn, setPropRules } from './render.js';
 import { Suggest, Preview, menu, confirmBox, promptBox, pickDate, place } from './popups.js';
 import { pagesView, tagsView, propsView, todosView, taskRow, taskClicks, taskDay, byDay, num, drawInParts } from './views.js';
-import { h, pageLink, ICON, BRAND, fadeAway, motionOn, grow, spotIn, keepPlace, slide, resize, OPEN_MS, CLOSE_MS, EASE, SLIDE_OPEN_MS, SLIDE_CLOSE_MS, SLIDE_EASE as GENTLE } from './dom.js';
+import { h, pageLink, ICON, BRAND, fadeAway, motionOn, grow, spotIn, keepPlace, slide, resize, slideRowList, heightOf, OPEN_MS, CLOSE_MS, EASE, SLIDE_OPEN_MS, SLIDE_CLOSE_MS, SLIDE_EASE as GENTLE } from './dom.js';
 import { keyOf } from './calendar.js';
 import { Find } from './find.js';
 import { Tabs, placeOf, parsePlace, sideNav } from './tabs.js';
@@ -146,6 +146,7 @@ function litWords(el, words, hl) {
  *  hidden and shown again. */
 function drawRefs(box) {
   const { hit, notes, shut, rows } = box.tree;
+  const hid = box.tree.hiddenKs = new Set(); // (the rows hidden now: a row sliding shut is hidden at its end only if still in here)
   let cut = Infinity;
   let prev = box.querySelector('.refpath');
   notes.forEach((n, k) => {
@@ -171,6 +172,7 @@ function drawRefs(box) {
       rows.set(k, row);
     }
     if (row) { row.hidden = !show; prev = row; }
+    if (!show) hid.add(k);
   });
 }
 /** A fold arrow says whether its note is folded (for screen readers). */
@@ -2068,7 +2070,9 @@ class App {
       const shut = row.classList.toggle('collapsed');
       if (shut) box.tree.shut.add(k); else box.tree.shut.delete(k);
       foldSays(f, shut);
-      resize(box, () => drawRefs(box)); // (its height moves smoothly to the new one)
+      // (he asked, Dec 1: this arrow "lacks the animation that is used in other places") the notes under it
+      // slide open or shut as one block, as a note's arrow does in its page; folding keeps the page in place
+      if (shut) keepPlace(row, () => this.slideRefRows(box)); else this.slideRefRows(box);
       return;
     }
     const row = e.target.closest('.refhit');
@@ -2079,6 +2083,26 @@ class App {
     // a note's words: edited right here, as part of this page (he asked, Oct 30, as Logseq does);
     // its page is a click on the group's name or on the path above it
     this.editRef(box, page, +line);
+  }
+
+  /** The notes of a linked reference (box: its .refnote, refTree) drawn again after a fold arrow changed
+   *  box.tree.shut: the rows that go slide shut and the rows that come slide open, as one block, top to
+   *  bottom, the way a note's sub-notes fold in its page (dom.js slideRowList). Returns the last Animation. */
+  slideRefRows(box) {
+    for (const a of box.sliding ?? []) a.finish(); // (one still sliding: it ends now)
+    box.sliding = [];
+    const rowsOf = () => [...box.querySelectorAll(':scope > .refhit')];
+    const before = new Map(rowsOf().filter((r) => !r.hidden).map((r) => [r, heightOf(r)])); // (shown now, and how tall)
+    drawRefs(box);
+    if (!motionOn()) return null;
+    /** @type {Array<[HTMLElement, number]>} */ const going = [];
+    /** @type {Array<[HTMLElement, number]>} */ const coming = []; // [row, height], top to bottom
+    for (const r of rowsOf()) {
+      if (before.has(r) && r.hidden) going.push([r, before.get(r)]);
+      else if (!before.has(r) && !r.hidden) coming.push([r, heightOf(r)]);
+    }
+    box.sliding = [...slideRowList(going, true, (d) => box.tree?.hiddenKs.has(+d.dataset.k) ?? true), ...slideRowList(coming, false)];
+    return box.sliding.at(-1) ?? null;
   }
 
   /** A linked reference (box: its .refnote) becomes the real note, editable where it is: an Outline of

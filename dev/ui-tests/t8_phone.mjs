@@ -85,7 +85,8 @@ check(await page.locator('.blk.collapsed').count() === 1 && await page.locator('
 console.log('phone: a page without properties: its notes right under the title; ⋯ → Add properties');
 const props = await page.evaluate(() => {
   const t = document.querySelector('.page-head .page-title').getBoundingClientRect();
-  const first = document.querySelector('.outline .blk').getBoundingClientRect();
+  // (since Build 63 the "+" for a new note at the top has the first note's place: what's under the title starts there)
+  const first = (document.querySelector('.add-start:not([hidden])') || document.querySelector('.outline .blk')).getBoundingClientRect();
   return { empty: document.querySelector('.page-head .page-props').textContent.trim() === '', gap: Math.round(first.top - t.bottom) };
 });
 check(props.empty && props.gap <= 40, 'nothing between the title and the notes', JSON.stringify(props));

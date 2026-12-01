@@ -8,7 +8,7 @@ import { renderBlock, propsHtml, datesHtml, esc, PROP, MARKERS, hiddenKey, parse
 import { pickDate, caretRect, noteMenu, menu, formBox, confirmBox, slashChoices, pickPage } from './popups.js';
 import { keyOf, keyText } from './keys.js';
 import { hoverSpark, startPolish, startPicture, PICTURE_IN } from './polish.js';
-import { heightOf, keepPlace, motionOn, SLIDE_OPEN_MS, SLIDE_CLOSE_MS, SLIDE_EASE } from './dom.js';
+import { heightOf, keepPlace, motionOn, slide, slideRowList } from './dom.js';
 // the clash screen loads when a clash first shows (Build 39: a faster start)
 const openClash = (...a) => import('./clash.js').then((m) => m.openClash(...a));
 
@@ -312,6 +312,19 @@ export class Outline {
     this.pins.innerHTML = '<div class="pins-in"></div>';
     this.pinned = '';
     host.append(this.banner, this.crumbs, this.pins, this.el);
+    // Dec 1 (he asked: a way to start a new note at the top of a page, like the "+" at its end, but
+    // subtle): the empty space just above the first note is a button too, with a small faint "+", the
+    // same as the one at the end (app.css .add-start).
+    if (!this.preview && !this.embed) {
+      this.addStart = document.createElement('button');
+      this.addStart.type = 'button';
+      this.addStart.className = 'add-start';
+      this.addStart.setAttribute('aria-label', 'Add a note at the top');
+      this.addStart.title = 'Add a note at the top';
+      this.addStart.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v11M2.5 8h11"/></svg>';
+      this.addStart.onclick = () => this.addAtStart();
+      this.el.before(this.addStart);
+    }
     // a faint "+" after the last note: a click adds a note there (he asked, Oct 30, as Logseq has);
     // not in an earlier version (History), nor where nothing can be written or the page is still empty
     if (!this.preview && !this.embed) {
@@ -476,10 +489,23 @@ export class Outline {
     this.drawn = z;
     return true;
   }
-  /** The faint "+" after the last note: hidden where nothing can be written, and while the page's
-   *  only note is still empty (its "Click to write…" does that job). */
+  /** The faint "+" after the last note (and the one above the first): hidden where nothing can be
+   *  written, and while the page's only note is still empty (its "Click to write…" does that job). */
   endPlus() {
-    if (this.addEnd) this.addEnd.hidden = this.readonly || (this.end - this.start === 1 && !this.textOf(this.start).trim());
+    const blank = this.end - this.start === 1 && !this.textOf(this.start).trim();
+    if (this.addEnd) this.addEnd.hidden = this.readonly || blank;
+    // The one at the top: not zoomed in to a note (the top is that note's own line there), and not
+    // while the note it just made is being written (that note sits in its place: addAtStart).
+    // It takes a row of its own, so it never comes or goes while a note is being written (the notes
+    // would jump a line under his typing): only when writing stops, and then it slides (stopEdit).
+    const top = this.addStart;
+    if (top) {
+      const hide = this.readonly || blank || this.root !== null || !!this.fromPlus;
+      if (hide !== top.hidden && (!this.holdPlus || (hide && this.fromPlus))) {
+        if (this.plusBack) slide(top, hide, (/** @type {boolean} */ shut) => { top.hidden = shut; });
+        else top.hidden = hide;
+      }
+    }
   }
   drawMore(n) {
     const frag = document.createDocumentFragment();
@@ -1506,6 +1532,7 @@ export class Outline {
     div.style.removeProperty('--lead');
     this.ta = ta;
     this.cur = i;
+    this.holdPlus = true; // (the "+" at the top stays as it is while writing: endPlus)
     this.autosize();
     ta.focus({ preventScroll: true });
     const pos = caret === 'end' ? contentEnd(shown) : Math.min(caret, shown.length);
@@ -1540,6 +1567,12 @@ export class Outline {
     this.ta = null;
     this.app.ac.close();
     if (ta?.isConnected) ta.replaceWith(this.viewEl(i));
+    // writing stopped: the "+" at the top comes back (or goes) now, sliding (endPlus)
+    this.holdPlus = false;
+    this.fromPlus = false;
+    this.plusBack = true;
+    this.endPlus();
+    this.plusBack = false;
     this.app.editing(this, false);
     this.flushSoon(300);
   }
@@ -2580,6 +2613,49 @@ export class Outline {
     this.reflow(at, 0);
   }
 
+  /** A new note at the very top of the page, before its first note, and typing in it (the "+" above
+   *  the first note, he asked Dec 1). The "+" has a row of its own where the first note's dot would
+   *  be; the new note takes exactly that row and the "+" turns into its dot (it fades as the dot
+   *  comes, in the same spot), so nothing else on the page moves (CLAUDE.md: motion smooth and
+   *  visible). When writing stops, the "+" slides back in above (stopEdit). An empty first note
+   *  there already is used. */
+  addAtStart() {
+    if (this.readonly || this.root !== null) { this.edit(this.start); return; }
+    const at = this.start;
+    if (at < this.end && this.blocks[at].depth === 0 && !this.textOf(at).trim()) { this.edit(at, 0); return; }
+    for (const a of this.sliding ?? []) a.finish(); // (one still sliding: it ends now)
+    this.sliding = [];
+    this.clearSel();
+    this.snap();
+    const svg = this.addStart?.querySelector('svg');
+    const plus = svg?.getBoundingClientRect(); // where the "+" is now, and how strong (stronger under the mouse)
+    const strength = svg ? getComputedStyle(svg).opacity : '.4';
+    this.stopEdit(); // (a note being written: it's done first, so the "+" is where it will stay)
+    this.fromPlus = true; // (the "+" hides now, and the new note takes its row: endPlus)
+    this.blocks.splice(at, 0, { depth: 0, text: '', raw: null });
+    this.joinList(at, at + 1); // (before a numbered note, numbered too)
+    this.reflow(at, 0);
+    this.plusToDot(plus, strength, this.divs?.[at]?.querySelector('.bul'));
+  }
+
+  /** The "+" turning into the new note's dot (addAtStart): a copy of the "+" where it was fades and
+   *  shrinks while the dot fades and grows in, both in the same spot, a quarter of a second. */
+  plusToDot(/** @type {DOMRect | undefined} */ plus, /** @type {string} */ strength, /** @type {Element | null | undefined} */ bul) {
+    if (!plus || !bul || !motionOn() || !bul.animate) return;
+    const ghost = /** @type {SVGElement} */ (this.addStart.querySelector('svg').cloneNode(true));
+    ghost.setAttribute('class', 'plus-ghost');
+    ghost.style.position = 'fixed';
+    ghost.style.left = plus.left + 'px';
+    ghost.style.top = plus.top + 'px';
+    ghost.style.width = plus.width + 'px';
+    ghost.style.height = plus.height + 'px';
+    document.body.append(ghost);
+    const ease = 'cubic-bezier(.2, .7, .3, 1)';
+    ghost.animate([{ opacity: strength, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(.5)' }],
+      { duration: 220, easing: ease, fill: 'forwards' }).finished.catch(() => {}).finally(() => ghost.remove());
+    bul.animate([{ opacity: 0, transform: 'scale(.4)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 260, easing: ease });
+  }
+
   toggleCollapse(i) {
     if (this.readonly) return;
     this.snap();
@@ -2636,29 +2712,11 @@ export class Outline {
 
   /** slideRows' movement for one direction: rows ([row, height], top to bottom) slide shut (closing) or open. */
   slideSome(rows, closing) {
-    const H = rows.reduce((t, [, hgt]) => t + hgt, 0); // the whole block's height
-    if (!rows.length || !H) return null;
-    let o = 0, last = null; // o: how far down the block this row starts
-    for (const [d, hgt] of rows) {
-      const a0 = o / H, a1 = (o + hgt) / H; // the part of the movement that is this row's
-      o += hgt;
-      // opening: this row is closed until the edge reaches it, then grows to its height;
-      // closing: the same backwards (the bottom row goes first, the top one last)
-      const frames = closing
-        ? [{ height: `${hgt}px`, offset: 0 }, { height: `${hgt}px`, offset: 1 - a1 }, { height: '0px', offset: 1 - a0 }, { height: '0px', offset: 1 }]
-        : [{ height: '0px', offset: 0 }, { height: '0px', offset: a0 }, { height: `${hgt}px`, offset: a1 }, { height: `${hgt}px`, offset: 1 }];
-      if (closing) d.hidden = false; // (shown while it slides shut)
-      d.style.overflow = 'clip'; // (nothing spills out of a row while it's shorter than its words)
-      const a = d.animate(frames, { duration: closing ? SLIDE_CLOSE_MS : SLIDE_OPEN_MS, easing: SLIDE_EASE });
-      const done = () => {
-        d.style.overflow = '';
-        if (closing && d.isConnected) d.hidden = this.hidden?.has(+d.dataset.i) ?? true; // (hidden again, unless unfolded meanwhile)
-      };
-      a.finished.then(done, done);
-      this.sliding.push(a);
-      last = a;
-    }
-    return last;
+    // (dom.js slideRowList, shared with a note's arrow inside a linked reference; a row is hidden again at
+    // the end unless unfolded meanwhile)
+    const as = slideRowList(rows, closing, (d) => this.hidden?.has(+d.dataset.i) ?? true);
+    this.sliding.push(...as);
+    return as.at(-1) ?? null;
   }
 
   /** The block whose thread line (the vertical line linking its children) is under the

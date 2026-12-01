@@ -247,6 +247,59 @@ export function slide(el, shut, set) {
   a.finished.then(done, done);
   return a;
 }
+/** The <details> boxes under root (Settings' What's new and each version in it, Advanced, "Or load it by
+ *  hand") slide open and shut like everything else (he asked, Nov 27: "the what's new toggle should also
+ *  slide. its doing a direct jump right now"): a click on a summary (or Enter or Space on it) opens or shuts
+ *  its box with slide(), the box's own height moving from its summary alone to all of it. A box may have
+ *  beforeOpen(), run as it opens, before it's measured (What's new puts "Loading…" in it then). One
+ *  listener per root; with animations off, the browser's own open and shut, at once. */
+export function smoothDetails(root) {
+  if (!root || root.smoothDetails) return;
+  root.smoothDetails = true;
+  root.addEventListener('click', (e) => {
+    const sum = e.target.closest?.('summary');
+    const det = sum?.parentElement;
+    if (!det || det.tagName !== 'DETAILS' || !root.contains(det) || e.target.closest('a')) return;
+    if (!motionOn() || !det.animate) { if (!det.open) det.beforeOpen?.(); return; } // (the browser opens it)
+    e.preventDefault(); // (not the browser's jump: the slide below)
+    slide(det, det.open, (shut) => { if (!shut && !det.open) det.beforeOpen?.(); det.open = !shut; });
+  });
+}
+/** Rows that sit one after another on the page (not inside each other) slide shut (closing) or open as one
+ *  block, top to bottom, the way a note's arrow folds its sub-notes (editor.js slideRows) and a note's arrow
+ *  inside a linked reference (app.js refClick; he asked, Dec 1: it "lacks the animation that is used in other
+ *  places"). rows: [row, height] in page order, the heights they have open. Each row gets its own share of
+ *  the movement: it grows (or shrinks) only while the block's moving edge passes over it, so what is under
+ *  the block glides along instead of jumping. Closing rows are shown while they slide, then hiddenAfter(row)
+ *  says whether to hide them at the end (false: opened again meanwhile). Returns the Animations.
+ *  @param {Array<[HTMLElement, number]>} rows
+ *  @param {boolean} closing
+ *  @param {(row: HTMLElement) => boolean} [hiddenAfter] */
+export function slideRowList(rows, closing, hiddenAfter = (_row) => true) {
+  const H = rows.reduce((t, [, hgt]) => t + hgt, 0); // the whole block's height
+  if (!rows.length || !H || !motionOn()) return [];
+  const out = [];
+  let o = 0; // how far down the block this row starts
+  for (const [d, hgt] of rows) {
+    const a0 = o / H, a1 = (o + hgt) / H; // the part of the movement that is this row's
+    o += hgt;
+    // opening: this row is closed until the edge reaches it, then grows to its height;
+    // closing: the same backwards (the bottom row goes first, the top one last)
+    const frames = closing
+      ? [{ height: `${hgt}px`, offset: 0 }, { height: `${hgt}px`, offset: 1 - a1 }, { height: '0px', offset: 1 - a0 }, { height: '0px', offset: 1 }]
+      : [{ height: '0px', offset: 0 }, { height: '0px', offset: a0 }, { height: `${hgt}px`, offset: a1 }, { height: `${hgt}px`, offset: 1 }];
+    if (closing) d.hidden = false; // (shown while it slides shut)
+    d.style.overflow = 'clip'; // (nothing spills out of a row while it's shorter than its words)
+    const a = d.animate(frames, { duration: closing ? SLIDE_CLOSE_MS : SLIDE_OPEN_MS, easing: SLIDE_EASE });
+    const done = () => {
+      d.style.overflow = '';
+      if (closing && d.isConnected) d.hidden = hiddenAfter(d); // (hidden again, unless opened meanwhile)
+    };
+    a.finished.then(done, done);
+    out.push(a);
+  }
+  return out;
+}
 /** el's height moves smoothly from what it was to what it is after change() (its contents changed:
  *  more or fewer lines). Returns the Animation, or null. */
 export function resize(el, change) {
