@@ -69,7 +69,7 @@ await sleep(300);
 
 console.log('references under each day, only when there are some');
 const linked = todaySheet.locator('.day-refs .sec:not(.unlinked)');
-check(await linked.count() === 1 && (await linked.locator('.n').textContent()).trim() === '2', 'today: "Linked references" with the 2 links to it');
+check(await linked.count() === 1 && (await linked.locator('.sec-h .n').textContent()).trim() === '2', 'today: "Linked references" with the 2 links to it');
 check(await linked.locator('.refgrp h3 a').textContent() === 'Refs' && await linked.locator('.refgrp h3 .grp-n').textContent() === '2 notes', 'grouped by the page they’re in, with how many notes');
 await linked.locator('.refhit', { hasText: 'planning for' }).locator('.bc').click({ position: { x: 4, y: 6 } });
 await sleep(700);

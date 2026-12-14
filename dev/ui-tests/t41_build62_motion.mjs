@@ -285,6 +285,9 @@ write('pages/Phone menu.md', '- a note with kids\n\t- kid one\n\t- kid two\n- ne
   check(un && un.settled > 100 && Math.abs(un.settled - un.atEnd) < 2, 'Unlinked references slide open to their real height, no jump at the end', JSON.stringify(un));
   // Dec 12 (his note of Dec 2: the references' box "is jittery"): shutting them, the page's end under them
   // moves up evenly too, with no jump as the slide starts
+  // (first the Fold all that came with the mentions finishes fading in: its .3s fade, still running, made the
+  // last sample land past the slide's own end, after the box was back to full height and not yet hidden)
+  await sleep(500);
   even('Unlinked references shutting (what comes after them)', await sweep('', 'unlinked', 'belowUnlinked'));
   await go(page, '#/page/Folding more');
   await page.waitForSelector('.outline .blk');
