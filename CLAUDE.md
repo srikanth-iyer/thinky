@@ -362,6 +362,9 @@ Nov 27: "I want the one that is selected to be the one that is in the middle"); 
 A slide (`slide`, `resize`) adds `marginOut(el)` to the heights it sets (Dec 12, his note of Dec 2 that the references box
 "is jittery"): while its height is set, the last child's bottom margin stays inside el; at rest it collapses out through
 el's bottom edge, so what followed el jumped by it (14px under the references) as a slide ended or started.
+A slide to or from nothing (Dec 14, CI found a 2px jump as Unlinked references shut) also measures where what
+follows el starts with el hidden and with el drawn 0px tall, and gives the closed end a bottom margin of the
+difference: a drawn el lets its first child's top margin join the one above it, a hidden el doesn't.
 Build 42 (0.5.3; he said go, Nov 10): the Google Play version (its rules: "Android extras").
 Build 43 (0.5.4; the maintainer's notes of Nov 10; tested by t25_build43): a hidden sidebar peeks out on the mouse (as in
 Notion; `App.peekSidebar`: pointerover on the strip's sidebar button, 120 ms, adds `body.side-peek` (+ `.peeking` for the

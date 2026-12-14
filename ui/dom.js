@@ -272,6 +272,24 @@ export function slide(el, shut, set) {
     let before = el.previousElementSibling; // (the gap is only there when something shows above it)
     while (before && !before.getClientRects().length) before = before.previousElementSibling;
     if (gap > 0 && before) none.marginTop = `${-gap}px`;
+    // Dec 14 (CI found the Unlinked references ending their shut slide 2px off): while el is drawn, even
+    // 0px tall, the top margin of its first part passes out through el's top edge and joins the margin
+    // above el ("margin collapsing": the larger of the two counts, here 14px over the heading's 12px); a
+    // hidden el lets the heading's own margin count alone. So what follows jumped by the difference as the
+    // slide ended (or began, opening). Measure where what follows starts with el hidden and with el drawn
+    // as the closed end, and let the closed end's bottom margin make up the difference.
+    // (el.style only, never set(): set() may fill or load el's contents as it opens)
+    const keep = el.style.cssText; // (el's own settings, put back below)
+    el.style.display = 'none'; // el taking no room, as once shut (its height there was 0)
+    const yHidden = nextTop(el);
+    el.style.cssText = keep;
+    Object.assign(el.style, { height: '0px', minHeight: '0px' }, none); // el as the closed end draws it
+    const yZero = nextTop(el);
+    el.style.cssText = keep;
+    if (yHidden !== null && yZero !== null && Math.abs(yHidden - yZero) >= 0.5) {
+      const z = el.getBoundingClientRect().height / (heightOf(el) || 1) || 1; // (a zoomed page: back to el's pixels)
+      none.marginBottom = `${(yHidden - yZero) / z}px`; // (negative when the closed end drew it lower)
+    }
     Object.assign(h0 < 1 ? from : to, none); // the closed end: no margins, padding or border
     Object.assign(h0 < 1 ? to : from, full); // the open end: its own
   }
