@@ -302,7 +302,7 @@ and white raised pills, Nov 9, and kept the plain icons).
 Also Build 39 (he asked, Nov 9, as in Logseq): on a phone a sideways swipe on the note being typed in moves it out or
 in a level as Tab / Shift+Tab do, the keyboard staying up (editor.js swipe: `typing`, started on the `.ed` box, which
 replaces `.bc` while typing; a press held over 350 ms before moving is choosing words and moves nothing); the whole line
-under an outline's last note is the `.add-end` button (as wide as the notes, its "+" where it was, the text cursor),
+under an outline's last note is the `.add-end` button (as wide as the notes, its "+" where it was, a hand cursor since Dec 9, he asked),
 so a tap or click anywhere in that empty space adds a note (t23_build39).
 Also Build 39 (a review of speed and use, measured with the processor slowed 4×, a 3,000-note page; t23_build39):
 the editing box grows by CSS (`field-sizing: content`; editor.js `FIELD_SIZING` skips `autosize`, whose
@@ -356,9 +356,12 @@ cubic-bezier(.45,0,.2,1) (since Nov 27, after he found the day fold jittery); th
 The quiet days' dates in the Journals list (app.js `quietRun`, Build 61, he asked Nov 25: "slide open ... instead of a quick
 cut") open the same way: `grow` out of the + (`quietSpot`) while the `.quiet` room's height and padding animate with
 it (WAAPI, since Nov 27 `SLIDE_OPEN_MS`/`SLIDE_CLOSE_MS` and the gentle curve; `.quiet.moving` clips); a tap partway turns it round from where it is; tested by t38_build61.
-A long run's wheel (`.q-wheel.long`) is 3 rows tall with one row of padding above and below and rows that snap to the
+A long run's wheel (`.q-wheel.long`; 2 quiet days or more since Dec 2, he said it "won't move" with 2) is 3 rows tall with one row of padding above and below and rows that snap to the
 centre, so the marked date (`.mid`, `round(scrollTop / row)`) is always the middle one, the first and last too (he asked
-Nov 27: "I want the one that is selected to be the one that is in the middle"); tested by t41_build62_motion.
+Nov 27: "I want the one that is selected to be the one that is in the middle"); tested by t41_build62_motion and t43_dec12.
+A slide (`slide`, `resize`) adds `marginOut(el)` to the heights it sets (Dec 12, his note of Dec 2 that the references box
+"is jittery"): while its height is set, the last child's bottom margin stays inside el; at rest it collapses out through
+el's bottom edge, so what followed el jumped by it (14px under the references) as a slide ended or started.
 Build 42 (0.5.3; he said go, Nov 10): the Google Play version (its rules: "Android extras").
 Build 43 (0.5.4; the maintainer's notes of Nov 10; tested by t25_build43): a hidden sidebar peeks out on the mouse (as in
 Notion; `App.peekSidebar`: pointerover on the strip's sidebar button, 120 ms, adds `body.side-peek` (+ `.peeking` for the
@@ -636,7 +639,8 @@ aliases and a description" (not journal days; `names_answer`: never the page's o
 day or a link; ≤5; `setPageProps`: the lines above the notes, or the first note when it holds only properties; alias:: joins
 the values there, description:: replaces; a YAML header refused). "Unlinked references" gets `.ai-chip` "Suggest links"
 (`suggestLinksIn`: `link_mentions` = its unlinked references ≤40, `links_answer` reads "n: yes/no - why"; ticked ones go
-through `link_mention`, Undo through `mention_linked` + `save_block`; the side is drawn again, `App.redrawPage`). The
+through `link_mention`, Undo through `mention_linked` + `save_block`; the side is drawn again, `App.redrawPage`; since Dec 9
+its Link / Retry / Undo bar, `.pz-bar.pz-top`, is above the list, he asked; t32_build52). The
 temperature setting is no longer sent to Claude. site/privacy.html says what each sends.
 Build 53 (0.6.2; his notes of Nov 20; tested by t28_build46, t16_looks2): the laptop's note menu opens "More commands" as a
 submenu (popups.js `noteMenu`: an item with `sub` gets `.nm-has-sub` and a chevron; `openSub` makes `.nm-sub` beside it, its
@@ -1258,8 +1262,9 @@ ideas only, never its code). Not picked: a camera button, bigger to-do boxes, Ti
   back, round 3); raised sheets' `--sheet-shadow` only blurred layers, no hard offset (round 2, the maintainer kept
   it), except Sticker/Sticker night's drawn ones); Plain/Plain night/teal Logseq's flat grey box; Paper a pencilled slip; Night a dark
   well), headed (`refGroup`) by its `icon::` emoji, or a small calendar (`.grp-day`) for a journal day,
-  the name (16px, 600) and "N notes" (`.grp-n`); a faint line (`--refgrp-line`) between its notes. Linked references from 2+ pages (a page's, and a
-  day's in the Journals list) get `App.refTools(sec, groups, host, fill)`: three small quiet icon buttons
+  the name (16px, 600) and "N notes" (`.grp-n`); a faint line (`--refgrp-line`) between its notes. Linked references (a page's, and a
+  day's in the Journals list) get `App.refTools(sec, groups, host, fill)`: from one page Fold all alone (he asked, Dec 1),
+  from 2+ pages three small quiet icon buttons
   at the right end of the heading (`.sec-h.has-acts`: its words in `.sec-t` on the left, `.ref-acts` on the
   right; the maintainer asked, Oct 29 round 3, no row of tools): Filter (`.ref-f`; a click opens the filter box under the
   heading, `.ref-tools`, focused; again, or Esc in the empty box, closes it and empties it), Sort (`.ref-s`,
@@ -1272,7 +1277,9 @@ ideas only, never its code). Not picked: a camera button, bigger to-do boxes, Ti
   match"; the words lit by a CSS highlight `ref-filter`, `litWords`, as `fillRefs` draws each reference),
   Sort (`sortRefs(groups, host)`, that page's or day's own: "changed" = `RefGroup.changed`,
   the page's file time that `App::page` adds from the times the app keeps (`files`), newest first; "name" =
-  pages A to Z, then days newest first) and Fold all / Open all (`refFolds`, the session's). Each change
+  pages A to Z, then days newest first) and Fold all / Open all (`refFolds`, the session's; since Dec 9 also every
+  level inside each reference, `refLevels`/`refShutSet`, kept for the session per page; Unlinked references have their own
+  Fold all for their page groups, shown once the mentions are there; t43_dec12). Each change
   draws the list again with `fillRefs` (still a slice at a time). Phones: the filter box across (16px, 44px
   tall). Tested by t16_refs.
   The Journals list also shows past days with no notes that other pages link to (`App::journals` +

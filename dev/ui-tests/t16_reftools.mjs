@@ -19,6 +19,7 @@ put('pages/Supper club.md', `- [[${F}]] presents\n- More on [[Topic]]\n`, 50);
 put('pages/Trip.md', `- Fly to Oslo on [[${title(ago(2))}]]\n`, 30);
 put('pages/Errands.md', `- Parcel on [[${title(ago(2))}]]\n`, 40);
 put('pages/Alpha.md', `- Also on [[${title(ago(2))}]]\n`, 60);
+put('pages/Lunch list.md', `- Lunch on [[${title(ago(0))}]]\n`, 70); // (today: linked from one page only)
 const PAGE = '#/page/Tobias%20Wren%20Okafor';
 const linked = (page) => page.locator('#main .view > .sec:not(.unlinked)');
 const order = (page, sec) => sec.locator('.refgrp').evaluateAll((gs) => gs.map((g) => g.dataset.page));
@@ -173,7 +174,9 @@ check(JSON.stringify(await order(page, day)) === JSON.stringify(['Errands']), 'i
 await page.reload();
 await sleep(1800);
 check(await day.locator('.ref-tools').isVisible() && JSON.stringify(await order(page, day)) === JSON.stringify(['Alpha', 'Errands', 'Trip']), 'kept for that day', JSON.stringify(await order(page, day)));
-check(await page.locator('.sheet.day.today .ref-tbtn').count() === 0, 'a day linked from one page only: no buttons');
+// (Dec 1, he asked: Fold all "should show even with one reference"; filter and sort wait for a second page)
+check(JSON.stringify(await page.locator('.sheet.day.today .day-refs .sec').first().evaluate((s) => [...s.querySelectorAll('.ref-tbtn')].filter((b) => !b.hidden && b.getClientRects().length).map((b) => b.classList.contains('ref-fa')))) === '[true]',
+  'a day linked from one page only: Fold all alone');
 check(!errors.length, 'no script errors', errors.join(' | '));
 await browser.close();
 

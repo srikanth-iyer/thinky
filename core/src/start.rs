@@ -255,7 +255,7 @@ const DEMO: [(&str, &str); 4] = [
 - ## Linked references
 \t- At the end of each page, **Linked references** lists every note that links to it, wherever it was written, with the notes around it. Have a look at the end of [[Start here]]: this page is there.
 \t- Click or tap a reference to go to that note in its page.
-\t- When several pages link to one, the small filter button beside **Linked references** shows a box to filter them, a way to sort them and **Fold all**.
+\t- **Fold all**, at the right end of **Linked references**, folds every reference and the notes inside them; **Open all** then opens them all again. When several pages link to one, two more buttons there filter and sort them.
 \t- **Unlinked references**, under them, finds notes that mention the page’s name without a link; **Link** turns one into a link.
 - ## Pictures and files
 \t- Paste a picture into a note, or pick **Image…** or **Upload a file…** in the / list. On a phone, the picture button on the bar.

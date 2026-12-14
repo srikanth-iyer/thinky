@@ -207,6 +207,9 @@ write('pages/Phone menu.md', '- a note with kids\n\t- kid one\n\t- kid two\n- ne
       recentEnd: () => q('#side .side-sec[data-sec="recent"]').getBoundingClientRect().bottom, // (the end of Recent)
       todoList: () => q('#main .todos').getBoundingClientRect().top, // (the to-dos under the filter)
       nsEnd: () => q('#main .tree-rows').getBoundingClientRect().bottom, // (the end of the Namespaces list)
+      // (Dec 12: what comes after the Unlinked references, the room kept at the page's end included: the
+      // last group's bottom margin reached out of the box once a slide ended, and that jumped 14px)
+      belowUnlinked: () => { let n = q('#main .sec.unlinked').nextElementSibling; while (n && !n.getClientRects().length) n = n.nextElementSibling; return n ? n.getBoundingClientRect().top : NaN; },
     };
     const DO = {
       filter: () => q('#main .sec:not(.unlinked) .ref-f').click(),
@@ -219,6 +222,7 @@ write('pages/Phone menu.md', '- a note with kids\n\t- kid one\n\t- kid two\n- ne
       recent: () => q('#side .side-sec[data-sec="recent"] .side-fold').click(),
       todoFilter: () => q('#main .todo-f').click(),
       garden: () => q('#main .ns-fold[data-ns="garden"]').click(),
+      unlinked: () => q('#main .sec.unlinked .disclose').click(),
     };
     try {
       const top = () => Math.round(WIT[witness]() * 10) / 10;
@@ -255,24 +259,33 @@ write('pages/Phone menu.md', '- a note with kids\n\t- kid one\n\t- kid two\n- ne
   even('Open all', await sweep('', 'foldAll', 'unlinked'));
   even('Linked references shutting', await sweep('', 'linked', 'unlinked'));
   even('Linked references opening', await sweep('', 'linked', 'unlinked'));
+  // (a 1px mark at the page's end, after the room kept there, which a slide shutting may remove: what comes
+  // after the Unlinked references is then always there to watch)
+  await page.evaluate(() => { const m = document.createElement('div'); m.style.height = '1px'; document.querySelector('#main .view').append(m); });
   // Unlinked references open while thinky looks through the notes: the movement goes on to their real
   // height (groups out of view used to count as 80px until seen, and the rest jumped at the end)
   const un = await page.evaluate(() => new Promise((done) => {
     const sec = document.querySelector('#main .sec.unlinked'), body = sec.querySelector('.body');
+    // where what comes after the box starts (Dec 12: the height set while it slides holds the last group's
+    // bottom margin too, which reaches out of the box once it settles; what follows mustn't move then)
+    const below = () => { let n = sec.nextElementSibling; while (n && !n.getClientRects().length) n = n.nextElementSibling; return n ? n.getBoundingClientRect().top - sec.getBoundingClientRect().top : body.offsetHeight; };
     sec.querySelector('.disclose').click();
     const t0 = performance.now();
     const wait = () => {
       const a = body.getAnimations()[0];
       if (body.querySelector('.refgrp') && a) {
         a.pause(); a.currentTime = a.effect.getComputedTiming().duration - 1;
-        const atEnd = body.offsetHeight;
+        const atEnd = below();
         a.play();
-        a.finished.then(() => setTimeout(() => done({ atEnd, settled: body.offsetHeight }), 100));
+        a.finished.then(() => setTimeout(() => done({ atEnd, settled: below() }), 100));
       } else if (performance.now() - t0 < 4000) requestAnimationFrame(wait); else done(null);
     };
     wait();
   }));
   check(un && un.settled > 100 && Math.abs(un.settled - un.atEnd) < 2, 'Unlinked references slide open to their real height, no jump at the end', JSON.stringify(un));
+  // Dec 12 (his note of Dec 2: the references' box "is jittery"): shutting them, the page's end under them
+  // moves up evenly too, with no jump as the slide starts
+  even('Unlinked references shutting (what comes after them)', await sweep('', 'unlinked', 'belowUnlinked'));
   await go(page, '#/page/Folding more');
   await page.waitForSelector('.outline .blk');
   await sleep(400);

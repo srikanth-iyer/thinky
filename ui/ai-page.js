@@ -175,16 +175,19 @@ function setPageProps(app, o, { alias, description }) {
 }
 
 // ---------------------------------------------------------------- Suggest links
-/** Unlinked references with the AI's verdicts (body: the section's list; name: the page). */
-export async function suggestLinksIn(app, body, name) {
+/** Unlinked references with the AI's verdicts (body: the section's list; name: the page). current(): is this
+ *  still what the section shows (false once it was closed and opened again meanwhile: the answer is dropped). */
+export async function suggestLinksIn(app, body, name, current = () => true) {
   body.innerHTML = waitHtml('Reading the page, the notes that link to it, then each mention…');
   let list;
-  try { list = await suggestLinks(name); } catch (e) { body.innerHTML = `<p class="err">${esc(said(e))}</p>`; return; }
-  if (!body.isConnected) return;
+  try { list = await suggestLinks(name); } catch (e) { if (body.isConnected && current()) body.innerHTML = `<p class="err">${esc(said(e))}</p>`; return; }
+  if (!body.isConnected || !current()) return; // (gone, or something newer shows there now)
   const groups = new Map();
   list.forEach((m, k) => { if (!groups.has(m.page)) groups.set(m.page, []); groups.get(m.page).push([m, k]); });
-  body.innerHTML = `<div class="ai-links">${[...groups].map(([page, ms]) => `<div class="refgrp"><div class="grp-h">${pageLink(page)}</div>${ms.map(([m, k]) => `<label class="ai-ref${m.link ? '' : ' no'}"><input type="checkbox" data-k="${k}"${m.link ? ' checked' : ''}><span><span class="ai-ref-t">${esc(m.text.split('\n')[0])}</span><span class="note small">${m.link ? '✓' : '✕'} ${esc(m.why)}</span></span></label>`).join('')}</div>`).join('')}</div>
-    <div class="pz-bar">${btn('link', ICON.chain ?? ICON.tick, 'Link', ' pz-keep')}${btn('again', ICON.retry, 'Retry', ' ghost')}${btn('undo', ICON.undoArrow, 'Undo', ' ghost')}</div>`;
+  // Dec 9 (he asked, with a screenshot): the Link, Retry and Undo bar comes first, above the suggestions,
+  // so the buttons are in reach without scrolling past a long list.
+  body.innerHTML = `<div class="pz-bar pz-top">${btn('link', ICON.chain ?? ICON.tick, 'Link', ' pz-keep')}${btn('again', ICON.retry, 'Retry', ' ghost')}${btn('undo', ICON.undoArrow, 'Undo', ' ghost')}</div>
+    <div class="ai-links">${[...groups].map(([page, ms]) => `<div class="refgrp"><div class="grp-h">${pageLink(page)}</div>${ms.map(([m, k]) => `<label class="ai-ref${m.link ? '' : ' no'}"><input type="checkbox" data-k="${k}"${m.link ? ' checked' : ''}><span><span class="ai-ref-t">${esc(m.text.split('\n')[0])}</span><span class="note small">${m.link ? '✓' : '✕'} ${esc(m.why)}</span></span></label>`).join('')}</div>`).join('')}</div>`;
   const picked = () => [...body.querySelectorAll('input[data-k]:checked')].map((x) => list[+x.dataset.k]);
   const label = () => { const n = picked().length; const b = body.querySelector('[data-a="link"]'); b.querySelector('span').textContent = `Link ${n}`; b.disabled = !n; };
   label();
@@ -193,7 +196,7 @@ export async function suggestLinksIn(app, body, name) {
     const b = e.target.closest('[data-a]');
     if (!b) return;
     if (b.dataset.a === 'undo') { body.innerHTML = ''; body.dispatchEvent(new Event('ai-done', { bubbles: true })); return; }
-    if (b.dataset.a === 'again') { suggestLinksIn(app, body, name); return; }
+    if (b.dataset.a === 'again') { suggestLinksIn(app, body, name, current); return; }
     if (b.dataset.a !== 'link') return;
     b.disabled = true;
     const done = [];

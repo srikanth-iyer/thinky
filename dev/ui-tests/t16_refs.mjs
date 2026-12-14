@@ -204,7 +204,7 @@ await page.evaluate(() => document.activeElement.blur());
 await sleep(400);
 const tools = await page.evaluate(() => {
   const r = (el) => el.getBoundingClientRect();
-  const f = document.querySelector('.ref-filter'), bs = [...document.querySelectorAll('.ref-acts .ref-tbtn')];
+  const f = document.querySelector('.ref-filter'), bs = [...document.querySelectorAll('#main .sec:not(.unlinked) .ref-acts .ref-tbtn')];
   // a finger 19px off the middle of each button, up, down, left or right, still lands on it (its ::after: 40px)
   const reach = bs.map((b) => { const x = r(b).left + r(b).width / 2, y = r(b).top + r(b).height / 2; return [[0, -19], [0, 19], [-19, 0], [19, 0]].every(([dx, dy]) => document.elementFromPoint(x + dx, y + dy) === b); });
   const arrow = r(document.querySelector('.grp-fold'));

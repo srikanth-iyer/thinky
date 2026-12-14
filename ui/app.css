@@ -335,7 +335,7 @@ html.has-update #topbar [data-a="menu"]::after { position: absolute; top: 9px; r
    (--sheet-divider), comes out of it and goes down with the room's bottom edge, below the last date, like
    two pages opening away from each other. Closing, it goes back up into the first. (He asked, Nov 27: no
    stronger colour and no extra highlight on the lines; the bottom one the page's full width, as the
-   original.) A long run (more than 3 days) shows a small arrow above or below the dates where more days
+   original.) A long run (2 days or more since Dec 2; more than 3 before) shows a small arrow above or below the dates where more days
    are (.can-up, .can-down; app.js quietRun). */
 .q-edge { position: absolute; left: 0; right: 0; border-top: var(--sheet-divider); opacity: 0; pointer-events: none;
   transition: opacity .3s cubic-bezier(.45, 0, .2, 1); } /* (dom.js SLIDE_OPEN_MS, SLIDE_EASE) */
@@ -670,6 +670,10 @@ a.tag .hash { display: var(--hash); }
 .ref-acts { flex: none; display: inline-flex; align-items: center; gap: 4px; margin: -4px -4px -4px 8px; }
 .ref-tbtn { position: relative; width: 26px; height: 26px; padding: 0; border: 0; border-radius: var(--r-m); background: none; color: var(--ink-faint); display: inline-grid; place-items: center; opacity: .8; cursor: pointer; }
 .ref-tbtn svg { width: 16px; height: 16px; }
+/* Dec 9 (he asked): Unlinked references get Fold all too, once its mentions are there (App.unlinkedSection):
+   the same quiet button at the heading's right end, after Suggest links when that shows */
+.sec.unlinked > .sec-h > .ref-acts { margin-left: auto; align-self: center; }
+.sec.unlinked > .sec-h > .ai-chip + .ref-acts { margin-left: 6px; }
 .ref-tbtn:hover { opacity: 1; color: var(--ink); background: var(--surface-2); }
 .ref-tbtn[aria-expanded="true"] { opacity: 1; color: var(--accent); background: var(--accent-tint); }
 .ref-tools { display: flex; flex-wrap: wrap; margin: -2px 0 16px; font-family: var(--sec-font); }
@@ -1936,6 +1940,11 @@ body.fav-dragging, body.fav-dragging * { cursor: grabbing !important; }
   @keyframes pop-in { from { opacity: 0; } }
   @keyframes rise-in { from { opacity: 0; transform: translateY(6px); } }
   .pop { animation: pop-in .2s cubic-bezier(.2, .8, .2, 1); }
+  /* Dec 12 (his note of Dec 2: opening and closing the references "is jittery"): the small buttons at the
+     right end of a references heading fade in as its box slides open (Linked: while it slides open, app.js
+     foldableRefs .acts-in; Unlinked: when the mentions are there), instead of being there at once */
+  :root:not([data-motion="off"]) .sec.acts-in.slide-real > .sec-h .ref-acts,
+  :root:not([data-motion="off"]) .sec.unlinked > .sec-h > .ref-acts { animation: pop-in .3s cubic-bezier(.45, 0, .2, 1); }
   #search:not([hidden]), .modal-back { animation: pop-in .2s cubic-bezier(.2, .8, .2, 1); }
   /* (Build 41: one feel for all, dom.js OPEN_MS/CLOSE_MS/EASE: opening 0.2 s, closing 0.15 s, one curve) */
   #search:not([hidden]) .search-box, .modal-back > .modal { animation: rise-in .2s cubic-bezier(.2, .8, .2, 1); }
@@ -1974,11 +1983,13 @@ html[data-motion="off"] .fading { display: none !important; }
    asked, Oct 30). Under the first level's dots, quiet until the pointer comes near; on phones always
    a little stronger, a finger tall. */
 .add-end { display: flex; align-items: center; justify-content: flex-start; width: calc(100% + 4px); height: 24px; margin: 2px 0 -26px -4px; padding: 0 0 0 4.5px; position: relative; z-index: 1; border: 0; border-radius: var(--r-m);
-  background: none; color: var(--ink-faint); cursor: text; }
+  background: none; color: var(--ink-faint); cursor: pointer; }
 /* (its "+" middle on the first level's dots: theirs is 9.5px in from the outline's edge; it takes no room
    of its own, sitting in the space under the notes, so no page or day gets taller). Build 39 (he asked, Nov 9:
    as in Logseq): the whole line under the last note is the button, not only the "+", so a tap or click
    anywhere in that empty space starts a new note; the "+" stays as the sign of it. */
+/* Dec 9 (he asked: the + should show a hand cursor): both "+" rows are buttons, so the pointer is a hand
+   over them, not the text cursor. */
 /* Dec 1 (he asked: "maybe the plus sign can be small in both the start and the end to make it uniform"):
    the two "+"s, at the end and at the top, are the same: small and faint, stronger under the pointer. */
 .add-end svg, .add-start svg { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; opacity: .4; transition: opacity .25s ease; }
@@ -1992,7 +2003,7 @@ html[data-motion="off"] .fading { display: none !important; }
    anywhere on its row) puts a new note in its place: the "+" turns into the dot (editor.js
    addAtStart), and nothing below moves. */
 .add-start { display: flex; align-items: center; justify-content: flex-start; width: calc(100% + 4px); height: calc(var(--line-box) + 2 * var(--bc-pad-y)); margin: 0 0 0 -4px; padding: 0 0 0 4.5px;
-  position: relative; border: 0; border-radius: var(--r-m); font: inherit; line-height: var(--lh); background: none; color: var(--ink-faint); cursor: text; }
+  position: relative; border: 0; border-radius: var(--r-m); font: inherit; line-height: var(--lh); background: none; color: var(--ink-faint); cursor: pointer; }
 .add-start:hover svg, .add-start:focus-visible svg { opacity: .9; }
 .add-start:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 @media (pointer: coarse) { .add-start { padding-left: 3.5px; } }
@@ -2174,6 +2185,8 @@ html:not(.ai-on) #toolbar [data-t="polish"], html:not(.ai-on) .pz-spark { displa
 }
 .pz-b { white-space: nowrap; flex: 0 0 auto; }
 .pz-bar .pz-keep { padding-left: 13px; padding-right: 13px; }
+/* (the Suggest links bar sits above its list, Dec 9: the room goes under it, toward the list) */
+.pz-bar.pz-top { margin: 4px 0 8px; }
 /* Changes: opens under the buttons and moves the notes below down (smoothly), old words struck */
 .pz-diff { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .3s cubic-bezier(.45, 0, .2, 1); }
 .pz-diff.open { grid-template-rows: 1fr; }

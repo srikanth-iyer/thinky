@@ -196,20 +196,62 @@ export const heightOf = (el) => {
   const h = parseFloat(getComputedStyle(el).height); // (everything is border-box, so this is the whole box)
   return Number.isFinite(h) ? h : el.offsetHeight;
 };
+/** Where what comes after el starts on the screen: the top of the next box shown after it, beside it in
+ *  its parent or further up the page; null when nothing comes after it. */
+function nextTop(el) {
+  for (let e = el; e?.parentElement && e !== document.body; e = e.parentElement) { // el, then its parents
+    for (let n = e.nextElementSibling; n; n = n.nextElementSibling) { // what comes after it there
+      if (!n.getClientRects().length) continue; // (hidden: takes no room)
+      const pos = getComputedStyle(n).position;
+      if (pos === 'absolute' || pos === 'fixed') continue; // (laid over the page: nothing pushes it)
+      return n.getBoundingClientRect().top;
+    }
+  }
+  return null;
+}
+/** Dec 12 (his note of Dec 2: the references' main box opening and closing "is jittery … I see sometimes on
+ *  the text getting a disturbed"): while a slide sets el's height, the bottom margin of the last thing in it
+ *  stays inside el; once the slide ends and the browser sizes el again, that margin reaches out through el's
+ *  bottom edge (the browser joins a box's bottom margin with its last child's, "margin collapsing", only while
+ *  the box's height is left to it), so what came after el moved down at once at the end (14 px under the
+ *  references at a page's or a day's end), and up at once as a slide shut started. This is how much further
+ *  down what follows el starts with el sized by the browser than with el's height set: added to the height
+ *  the slide aims for, the slide ends (and starts) exactly where the page is. 0 when nothing follows el. */
+function marginOut(el) {
+  const cs = getComputedStyle(el);
+  // (a box with room or a line at its bottom, or one laid out on its own, keeps its parts' margins in:
+  // nothing to measure, and Fold all on many groups stays quick. A slide's own overflow clip doesn't: the
+  // margin still reaches out through it, so overflow isn't asked here)
+  if (parseFloat(cs.paddingBottom) || parseFloat(cs.borderBottomWidth) || cs.display !== 'block') return 0;
+  const y = nextTop(el); // with el's height left to the browser (as it is now)
+  if (y === null) return 0;
+  const keep = el.style.height; // (el's own setting, put back below)
+  el.style.height = `${heightOf(el)}px`; // the same height, but set
+  const y1 = nextTop(el);
+  el.style.height = keep;
+  if (y1 === null) return 0;
+  // (the screen counts a zoomed page's pixels bigger, Settings' text size: back to el's own pixels)
+  const h = heightOf(el), z = h ? el.getBoundingClientRect().height / h || 1 : 1;
+  return (y - y1) / z;
+}
 export function slide(el, shut, set) {
   if (!el?.isConnected || !motionOn() || !el.animate) { set(shut); return null; }
   el.slideAnim?.finish(); // (one still sliding ends now)
   el.classList.add('slide-real'); // (its parts at their real heights while it slides: app.css "slide-real")
   const h0 = heightOf(el); // its height now
+  const m0 = h0 < 1 ? 0 : marginOut(el); // the margin that reaches out of it now (marginOut above)
   set(shut);
   const h1 = heightOf(el); // its height after
+  const m1 = h1 < 1 ? 0 : marginOut(el); // and after
   if (shut) set(false); // (open again while it slides shut)
   if (Math.abs(h1 - h0) < 1) { if (shut) set(true); el.classList.remove('slide-real'); return null; }
   el.style.overflow = 'clip'; // (what doesn't fit yet is cut off, not spilled over what's below)
   el.sliding = true;
   // min-height 0 while it slides: a day in the Journals list has a minimum height (250 px, today's more),
-  // which held its height there part way and then jumped the rest at the end (he saw it jitter, Nov 27)
-  const from = { height: `${h0}px`, minHeight: '0px' }, to = { height: `${h1}px`, minHeight: '0px' };
+  // which held its height there part way and then jumped the rest at the end (he saw it jitter, Nov 27).
+  // Each height has the margin reaching out of it added (Dec 12, marginOut above): only empty margin is
+  // added, cut off by the clip, so nothing shows in it, and what follows el doesn't jump at either end.
+  const from = { height: `${Math.max(0, h0 + m0)}px`, minHeight: '0px' }, to = { height: `${Math.max(0, h1 + m1)}px`, minHeight: '0px' };
   // Sliding from nothing, or to nothing (a filter bar, a hidden part): its space outside the height
   // (margins) and the padding and border inside it come and go with the slide too. Left out, they
   // appeared all at once when it started opening and went all at once when it finished closing: the
@@ -306,7 +348,9 @@ export function resize(el, change) {
   if (!el?.isConnected || !motionOn() || !el.animate) { change(); return null; }
   el.classList.add('slide-real'); // (its parts at their real heights while it moves: app.css "slide-real")
   const h0 = heightOf(el);
-  const from = { height: `${h0}px`, minHeight: '0px' }, to = { minHeight: '0px' };
+  // the margin reaching out of it (marginOut above): none while a slide sets its height (just below)
+  const m0 = el.slideAnim || h0 < 1 ? 0 : marginOut(el);
+  const from = { height: `${Math.max(0, h0 + m0)}px`, minHeight: '0px' }, to = { minHeight: '0px' };
   // Still sliding open (dom.js slide, e.g. Unlinked references opening while it looks through the
   // notes): the slide's own movement holds its height, so the new height can't be measured, and when
   // the slide ended the rest came all at once (a jump he saw, Nov 27). This movement takes over from
@@ -324,7 +368,7 @@ export function resize(el, change) {
   change();
   const h1 = heightOf(el);
   if (Math.abs(h1 - h0) < 1) { el.classList.remove('slide-real'); return null; }
-  to.height = `${h1}px`;
+  to.height = `${Math.max(0, h1 + (h1 < 1 ? 0 : marginOut(el)))}px`; // (with the margin reaching out of it then)
   el.style.overflow = 'clip';
   const a = el.animate([from, to], { duration: h1 > h0 ? SLIDE_OPEN_MS : SLIDE_CLOSE_MS, easing: SLIDE_EASE });
   const done = () => { el.style.overflow = ''; el.classList.remove('slide-real'); };

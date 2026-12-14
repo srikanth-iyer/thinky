@@ -140,6 +140,13 @@ const refs = await page.locator('.ai-ref').evaluateAll((rs) => rs.map((r) => [r.
 check(refs.length === 2 && refs[0][0] && /noise plots/.test(refs[0][1]) && !refs[1][0] && /a footballer/.test(refs[1][1]), 'ticked when it means the page, unticked with why when not', JSON.stringify(refs));
 const lb = await oneLine('.sec.unlinked .pz-bar .pz-b');
 check(lb.ok && lb.filledFirst && lb.tops[0][0] === 'Link 1', 'Link 1, Retry, Undo on one line', JSON.stringify(lb.tops));
+// Dec 9 (he asked): the bar is above the suggestions, not under them
+const barAbove = await page.evaluate(() => {
+  const bar = document.querySelector('.sec.unlinked .pz-bar').getBoundingClientRect(); // the Link, Retry, Undo bar's box
+  const list = document.querySelector('.sec.unlinked .ai-links').getBoundingClientRect(); // the suggestions' box
+  return [Math.round(bar.bottom), Math.round(list.top)]; // the bar's bottom edge and the list's top edge
+});
+check(barAbove[0] <= barAbove[1], 'the Link, Retry, Undo bar is above the suggestions', JSON.stringify(barAbove));
 await page.screenshot({ path: SHOTS + '/t32-links.png' });
 await page.click('.sec.unlinked [data-a="link"]');
 const afterLinks = await readWhen('Diary/November 17th, 2026.md', (t) => t.includes('[['));

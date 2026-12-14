@@ -171,7 +171,15 @@ function drawRefs(box) {
       if (prev) prev.after(row); else box.prepend(row);
       rows.set(k, row);
     }
-    if (row) { row.hidden = !show; prev = row; }
+    if (row) {
+      row.hidden = !show;
+      prev = row;
+      // (Fold all / Open all change many notes' folds at once: each arrow drawn already shows its note's)
+      if (row.classList.contains('has-kids') && row.classList.contains('collapsed') !== shut.has(k)) {
+        row.classList.toggle('collapsed', shut.has(k));
+        foldSays(/** @type {HTMLElement} */ (row.querySelector(':scope > .fold')), shut.has(k));
+      }
+    }
     if (!show) hid.add(k);
   });
 }
@@ -223,6 +231,25 @@ const dayFolds = () => new Set(session.get('dayFolds', []));
 /** Reference groups folded (App.refGroup): kind 'l' (linked) or 'u' (unlinked) references to host, from page. */
 const refKey = (kind, host, page) => `${kind}:${String(host).toLowerCase()}\n${String(page).toLowerCase()}`;
 const refFolds = () => new Set(session.get('refFolds', []));
+/** Dec 9 (he asked: "Fold all" should fold and unfold every level, not only the page groups): what the
+ *  last Fold all / Open all of the linked references to host did inside each reference, kept for this
+ *  session as the folds are. 'open': every note inside a reference open (also past the config's
+ *  :ref/default-open-blocks-level and notes folded in their own page); 'shut': each reference with its
+ *  sub-notes folded; null (no Fold all pressed yet): as the config and the pages' own folds say (App.refTree). */
+const refLevels = () => session.get('refLevels', {}); // { host in small letters: 'open' | 'shut' }
+const refLevel = (host) => (host ? refLevels()[String(host).toLowerCase()] ?? null : null);
+const setRefLevel = (host, level) => { const all = refLevels(); all[String(host).toLowerCase()] = level; session.set('refLevels', all); };
+/** Which notes of a linked reference start folded (their indexes in notes: the reference, then its
+ *  sub-notes): level 'open' none, 'shut' every note that has sub-notes; otherwise the notes from the
+ *  open level down (open: :ref/default-open-blocks-level, at least 1) and the notes folded in their page. */
+function refShutSet(hit, notes, open, level) {
+  const shut = new Set();
+  notes.forEach((n, k) => {
+    if (!(notes[k + 1]?.depth > n.depth)) return; // (no sub-notes: nothing to fold)
+    if (level === 'shut' || (level !== 'open' && (n.depth - hit.depth + 1 >= open || foldedIn(n.text)))) shut.add(k);
+  });
+  return shut;
+}
 /** The references' orders (Build 33, he asked: each both ways, and by date created): its key → [what
  *  it sorts by, which way, the words in the menu and on the button]. */
 const REF_SORTS = {
@@ -263,6 +290,8 @@ function foldableRefs(sec, host) {
     setRefShut(host, shut);
     // closing: the heading stays under his finger (dom.js keepPlace), the page isn't pulled up;
     // either way the references slide open or shut (dom.js slide)
+    // (Dec 12: its small buttons fade in only as it opens, app.css .acts-in; closing, they go with it at the end)
+    sec.classList.toggle('acts-in', !shut);
     if (shut) keepPlace(btn, () => slide(sec, true, show)); else slide(sec, false, show);
   };
 }
@@ -1196,10 +1225,12 @@ class App {
       }
       q.classList.add('open');
       if (!wheel) {
-        wheel = h('div', 'q-wheel' + (n > 3 ? ' long' : ''));
+        // Dec 2 (he asked: the wheel "won't move" with 2 quiet days): any run of 2 or more days is the
+        // picker wheel (it was only more than 3); a single day is one row with nothing to scroll
+        wheel = h('div', 'q-wheel' + (n > 1 ? ' long' : ''));
         wheel.style.setProperty('--rows', String(Math.min(n, 3)));
         wheel.innerHTML = dates.map((d, i) => `<button type="button" class="q-day" data-i="${i}"><i></i>${esc(label(d))}</button>`).join('');
-        if (n > 3) { count = h('p', 'q-count'); q.append(wheel, count, h('i', 'q-arrow up'), h('i', 'q-arrow down')); } else q.append(wheel);
+        if (n > 1) { count = h('p', 'q-count'); q.append(wheel, count, h('i', 'q-arrow up'), h('i', 'q-arrow down')); } else q.append(wheel);
         wheel.addEventListener('scroll', mid, { passive: true });
         wheel.onclick = async (e) => {
           const b = /** @type {HTMLElement | null} */ ((/** @type {HTMLElement} */ (e.target)).closest('.q-day'));
@@ -1644,6 +1675,34 @@ class App {
       : '<h2 class="sec-h"><button class="disclose" aria-expanded="false">Unlinked references</button> <span class="n">mentions of this page’s name that aren’t links yet</span></h2><div class="body"></div>';
     const btn = $('.disclose', sec);
     const body = $('.body', sec);
+    // Dec 9 (he asked: a Fold all in the Unlinked references too): one button at the heading's right end,
+    // as on Linked references, shown once the mentions are there; it folds or opens every page's group of
+    // mentions (they have no sub-notes to fold). Its state is the groups' own folds (refFolds, kind 'u').
+    const acts = h('span', 'ref-acts');
+    acts.innerHTML = '<button type="button" class="ref-tbtn ref-fa"></button>';
+    acts.hidden = true;
+    const all = /** @type {HTMLButtonElement} */ (acts.firstElementChild);
+    let pages = []; // the pages with mentions, as last found
+    let looks = 0; // counts each look through the notes and each Suggest links: an older look's answer is then dropped
+    const keys = () => pages.map((p) => refKey('u', name, p));
+    const paint = () => {
+      const f = refFolds(), shut = keys().length > 0 && keys().every((k) => f.has(k));
+      all.innerHTML = shut ? ICON.openAll : ICON.foldAll;
+      all.dataset.shut = String(shut);
+      all.setAttribute('aria-label', shut ? 'Open all' : 'Fold all');
+      all.title = shut ? 'Open all' : 'Fold all';
+    };
+    all.onclick = () => {
+      const f = refFolds(), shut = !keys().every((k) => f.has(k));
+      const move = () => {
+        let last = null; // (the last group's movement: keepPlace trims its room when it ends)
+        for (const g of body.querySelectorAll('.refgrp')) if (g.foldKey && g.classList.contains('folded') !== shut) last = this.slideGroup(g, shut) ?? last;
+        return last;
+      };
+      if (shut) keepPlace(all, move); else move(); // (folding all: the heading stays put)
+      paint();
+    };
+    body.addEventListener('click', (e) => { if (e.target.closest('.grp-fold')) setTimeout(paint); }); // (a group's own arrow changes what it should do)
     // Build 52: the optional AI's link suggestions (ui/ai-page.js), on a page's own section
     if (!day && document.documentElement.classList.contains('ai-on')) {
       const sug = h('button', 'ai-chip', `${ICON.polish}<span>Suggest links</span>`);
@@ -1652,27 +1711,37 @@ class App {
       $('.sec-h', sec).append(sug);
       sug.onclick = () => {
         btn.setAttribute('aria-expanded', 'true');
-        import('./ai-page.js').then((m) => m.suggestLinksIn(this, body, name));
+        pages = []; acts.hidden = true; // (the suggestions take the mentions' place: no Fold all over them)
+        const look = ++looks; // (this look: an older search's answer is dropped, and this one if he closes or looks again)
+        import('./ai-page.js').then((m) => m.suggestLinksIn(this, body, name, () => look === looks));
       };
     }
+    $('.sec-h', sec).append(acts); // (at the right end, after Suggest links)
     btn.onclick = async () => {
       const open = btn.getAttribute('aria-expanded') === 'true';
       btn.setAttribute('aria-expanded', String(!open));
       if (open) { // (the heading stays put; the mentions slide shut, then go)
+        looks++; // (an answer still on its way is dropped)
         keepPlace(btn, () => {
+          // Fold all goes with them, when they've slid shut (not at once as they start: Dec 12)
           const anim = slide(body, true, (sh) => { body.hidden = sh; });
-          const bye = () => { body.replaceChildren(); body.hidden = false; }; // (then they go)
+          const bye = () => { body.replaceChildren(); body.hidden = false; pages = []; acts.hidden = true; }; // (then they go)
           if (anim) anim.finished.then(bye, bye); else bye();
           return anim;
         });
         return;
       }
       slide(body, false, () => { if (!body.firstChild) body.innerHTML = BRAND.wait('Looking through your notes…'); });
+      const look = ++looks; // (this look: Suggest links pressed meanwhile takes over, below)
       let res;
-      try { res = await call('unlinked', { name }); } catch (e) { body.innerHTML = `<p class="err">${esc(e)}</p>`; return; }
+      try { res = await call('unlinked', { name }); } catch (e) { if (look === looks) body.innerHTML = `<p class="err">${esc(e)}</p>`; return; }
       const n = res.groups.reduce((s, g) => s + g.hits.length, 0);
+      if (btn.getAttribute('aria-expanded') !== 'true' || look !== looks) return; // (closed again, or Suggest links took over, while it looked)
       resize(body, () => body.replaceChildren(h('p', 'note', n ? `${n} mention${n === 1 ? '' : 's'} in ${res.groups.length} page${res.groups.length === 1 ? '' : 's'}${res.more ? ' (showing the first 300)' : ''}. <b>Link</b> turns a mention into a link.` : 'No unlinked mentions.'),
         this.groupsEl(res.groups, { link: name, host: name })));
+      pages = res.groups.map((g) => g.page);
+      acts.hidden = !pages.length; // (Fold all once there are mentions to fold)
+      paint();
     };
     return sec;
   }
@@ -1761,7 +1830,8 @@ class App {
     const at = (g) => g[by] ?? (t ??= new Map((this.names || []).map((x) => [String(x.name).toLowerCase(), x]))).get(g.page.toLowerCase())?.[by] ?? 0;
     return [...groups].sort((a, b) => way * (at(a) - at(b)));
   }
-  /** Linked references from two pages or more get tools (he asked, Oct 29: three small buttons at the
+  /** Linked references get tools (from two pages or more, he asked, Oct 29; Fold all alone from one page, Dec 1:
+   *  three small buttons at the
    *  right end of the heading, no row of tools): Filter (opens a filter box under the heading, with the
    *  focus; every word typed, found in a note, the notes around it or its page's name; capitals and
    *  accents ignored), Sort (Last changed ↔ Name; its icon shows the order now) and Fold all / Open all
@@ -1771,7 +1841,11 @@ class App {
    *  replaced on each change; mark lights the words in what it draws); host = the page (or day) they
    *  link to. */
   refTools(sec, groups, host, fill) {
-    if (groups.length < 2) return;
+    if (!groups.length) return;
+    // Dec 1 (he asked: Fold all "should show even with one reference"): references from one page get
+    // Fold all / Open all alone, which opens or folds the notes inside them; filter and sort, which
+    // change nothing with one page, wait for a second page
+    const one = groups.length < 2;
     const fold = (x) => String(x).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     const texts = new Map(); // (each group's words, worked out the first time a word is typed)
     const textOf = (g) => {
@@ -1788,6 +1862,7 @@ class App {
     head.append(words0, acts);
     const [btn, sortBtn, all] = acts.children;
     btn.innerHTML = ICON.filter;
+    btn.hidden = sortBtn.hidden = one; // (one page: Fold all only)
     const bar = h('div', 'ref-tools');
     bar.innerHTML = `<label class="ref-find">${ICON.search}<input type="search" class="ref-filter" placeholder="Filter references" aria-label="Filter references" enterkeyhint="search" autocomplete="off" spellcheck="false"></label>`
       + '<div class="ref-chips" role="group" aria-label="Pages these references mention"></div>';
@@ -1824,7 +1899,7 @@ class App {
     const keys = () => groups.map((g) => refKey('l', host, g.page));
     const tip = (b, t) => { b.setAttribute('aria-label', t); b.title = t; };
     const paint = () => {
-      const { open, sort } = refPrefs(host);
+      const { sort } = refPrefs(host), open = !one && refPrefs(host).open; // (one page: no filter box, even if it was open when there were more)
       if (!bar.sliding) bar.hidden = !open; // (while it slides, slide() shows and hides it)
       btn.setAttribute('aria-expanded', String(open));
       tip(btn, open ? 'Hide the filter' : 'Filter references');
@@ -1894,10 +1969,34 @@ class App {
       const f = refFolds(), shut = !keys().every((k) => f.has(k));
       for (const k of keys()) if (shut) f.add(k); else f.delete(k);
       session.set('refFolds', [...f]);
+      // Dec 9 (he asked: "fold and unfold every level, not just the top one or two"): the notes inside
+      // each reference fold or open too, kept for the references drawn later (refLevel, App.refTree)
+      setRefLevel(host, shut ? 'shut' : 'open');
       // (he asked, Nov 27: Fold all and Open all slide as smoothly as one group does; they used to draw
       // the whole list again, which flashed it away and back) each group on the page that changes slides
-      // shut or open, all together, in the same time; groups not drawn yet read the folds when they are
-      const move = () => { for (const g of sec.querySelectorAll('.refgrp')) if (g.foldKey && g.classList.contains('folded') !== shut) this.slideGroup(g, shut); };
+      // shut or open, all together, in the same time; groups not drawn yet read the folds when they are.
+      // Inside a group that opens, its references are set open before it slides, so it opens to its full
+      // height in one movement; inside a group that folds, after it has slid shut, out of sight; inside a
+      // group that stays open, the notes slide open or shut in place (slideRefRows).
+      const move = () => {
+        let last = null; // (the last movement started: keepPlace trims its room when it ends)
+        for (const g of sec.querySelectorAll('.refgrp')) {
+          if (!g.foldKey) continue;
+          const boxes = [.../** @type {NodeListOf<HTMLElement & {tree?: any}>} */ (g.querySelectorAll(':scope > .refnote'))].filter((b) => b.tree);
+          const level = () => { for (const b of boxes) { b.tree.shut = refShutSet(b.tree.hit, b.tree.notes, 1, shut ? 'shut' : 'open'); drawRefs(b); } };
+          const folded = g.classList.contains('folded');
+          if (folded === shut) { // (stays as it is)
+            if (folded) level(); // (out of sight: at once)
+            else for (const b of boxes) { b.tree.shut = refShutSet(b.tree.hit, b.tree.notes, 1, shut ? 'shut' : 'open'); last = this.slideRefRows(b) ?? last; }
+            continue;
+          }
+          if (!shut) level(); // (opening: its references open first, then it slides open to its full height)
+          const a = this.slideGroup(g, shut);
+          if (shut) { if (a) a.finished.then(level, level); else level(); } // (folding: its notes fold once it's shut)
+          last = a ?? last;
+        }
+        return last;
+      };
       if (shut) keepPlace(all, move); else move(); // (folding all: the heading stays put)
       paint();
     };
@@ -1920,7 +2019,7 @@ class App {
     wrap.addEventListener('click', (e) => this.refClick(e));
     sec.append(wrap);
     // (mark: the filter's words lit in each reference as it's drawn, App.refTools)
-    const tree = (x) => { const b = this.refTree(x); mark?.(b); return b; };
+    const tree = (x) => { const b = this.refTree(x, refLevel(host)); mark?.(b); return b; }; // (levels: as the last Fold all / Open all left them)
     let gi = 0, hi = 0, grp = null; // the group being filled, and its next reference
     const step = () => {
       if (!wrap.isConnected) return;
@@ -1966,15 +2065,16 @@ class App {
     else this.slideGroup(grp, false);
   }
   /** A reference group (grp) slides shut (shut true) or open, and its arrow and the kept folds follow:
-   *  by its own arrow (foldGroup), or with all the others ("Fold all" / "Open all"). */
+   *  by its own arrow (foldGroup), or with all the others ("Fold all" / "Open all"). Returns the
+   *  Animation, or null. */
   slideGroup(grp, shut) {
     const b = grp.querySelector('.grp-fold');
     const set = (sh) => {
       grp.classList.toggle('folded', sh);
       if (!sh && grp.later) { const draw = grp.later; grp.later = null; draw(grp); } // (drawn the first time it opens)
     };
-    slide(grp, shut, set);
-    if (!b) return;
+    const anim = slide(grp, shut, set); // (null when animations are off)
+    if (!b) return anim;
     b.setAttribute('aria-expanded', String(!shut));
     b.setAttribute('aria-label', `${shut ? 'Unfold' : 'Fold'} the references from ${grp.dataset.page}`);
     if (grp.foldKey) {
@@ -1982,6 +2082,7 @@ class App {
       if (shut) all.add(grp.foldKey); else all.delete(grp.foldKey);
       session.set('refFolds', [...all]);
     }
+    return anim;
   }
 
   /** Reference lists. opts.link: page name, adds "Link" buttons (unlinked references). opts.tree:
@@ -1993,7 +2094,7 @@ class App {
     for (const g of groups) {
       const fill = (grp) => {
         for (const hit of g.hits) {
-          if (opts.tree) { grp.append(this.refTree(hit)); continue; }
+          if (opts.tree) { grp.append(this.refTree(hit, refLevel(opts.host))); continue; } // (levels: as the last Fold all / Open all left them)
           const row = refRow(hit, opts.link ? '<button class="btn ghost small linkit">Link</button>' : '');
           row.style.setProperty('--d', Math.min(hit.depth, 4));
           row.onclick = async (e) => {
@@ -2026,9 +2127,10 @@ class App {
    *  the note (a row as in other reference lists) with its sub-notes under it (.kid, a dot each),
    *  indented as in their page (data-d: levels below the reference). Levels from
    *  :ref/default-open-blocks-level on start folded (1 = the note itself, 2 = its sub-notes), and so
-   *  does a note folded in its page; the arrow opens and folds them. Over the 50 sub-notes sent:
+   *  does a note folded in its page; the arrow opens and folds them. level ('open' or 'shut', from
+   *  Fold all / Open all: refLevel) opens or folds every level instead. Over the 50 sub-notes sent:
    *  "… N more". Clicks: refClick. */
-  refTree(hit) {
+  refTree(hit, level = null) {
     const box = h('div', 'refnote');
     if (hit.parents) {
       const path = h('div', 'refpath');
@@ -2039,8 +2141,8 @@ class App {
     const notes = hit.kids ? [hit, ...hit.kids] : [hit];
     // which notes start folded; rows are made only for notes that show (a folded note's sub-notes
     // when it's opened: a page linked from hundreds of notes stays quick)
-    const shut = new Set();
-    notes.forEach((n, k) => { if (notes[k + 1]?.depth > n.depth && (n.depth - hit.depth + 1 >= open || foldedIn(n.text))) shut.add(k); });
+    // (level: what the last Fold all / Open all did, refLevel; it wins over the config and the pages' folds)
+    const shut = refShutSet(hit, notes, open, level);
     box.tree = { hit, notes, shut, rows: new Map() };
     drawRefs(box);
     if (hit.more) {

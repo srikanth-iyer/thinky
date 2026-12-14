@@ -14,6 +14,23 @@ From Build 41 these versions are the app's own: they show in Settings → About 
 title on GitHub, and updates compare them, so a release is newer when its version is higher, whichever part
 went up. Build 40 and older still update to it (each release keeps a signature file made their way).
 
+## Build 65 · version 0.6.14 (December 2026)
+
+- Linked and Unlinked references, and a day in Journals, glide shut and open without a jump at the end (his
+  notes, Dec 2: "jittery ... not smooth"). While a slide set a box's height, the gap under its last note
+  stayed inside the box, then snapped out when the slide ended, so what came after moved 12 to 14 px at once;
+  the slide now runs to the height with that gap counted (dom.js `marginOut`, in `slide` and `resize`). The
+  buttons in a references heading fade in only as it opens.
+- Two quiet days in a row open as the usual wheel, with "1 of 2" and the small arrows (his notes; he
+  picked this look over a two-row wheel in the preview, Dec 14).
+- Linked references from a single page show Fold all alone (his notes).
+- Fold all and Open all reach every level of the references, down to the deepest note; Unlinked references
+  have their own Fold all once their mentions show (his notes).
+- The + at the top and the end of a page shows a hand cursor (his notes).
+- Suggest links puts Link, Retry and Undo above the suggestions, and an answer that arrives after the section
+  was closed or searched again is dropped (his notes). Tests: t43_dec12; t16_refs, t16_reftools,
+  t32_build52 and t41_build62_motion updated.
+
 ## Build 64 · version 0.6.13 (December 2026)
 
 - thinky's own folder (he asked Dec 12): a new notes folder keeps the app's settings, backups and bin in a
