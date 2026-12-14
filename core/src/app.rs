@@ -22,7 +22,7 @@ pub fn cache_dir() -> Option<PathBuf> {
 
 /// Where the app keeps files that must last: not the cache, which Android may clear (set once by the
 /// Tauri shell / the dev server). The safety copies' name for this device, and the copies themselves
-/// only while the notes folder can't be written (they live in its `logseq/.safety-<device>`: safety.rs).
+/// only while the notes folder can't be written (they live in its `.thinky/.safety-<device>`: safety.rs).
 static DATA_DIR: OnceLock<PathBuf> = OnceLock::new();
 pub fn set_data_dir(dir: PathBuf) {
     let _ = DATA_DIR.set(dir);
@@ -92,7 +92,7 @@ pub struct App {
     born: HashMap<String, u64>,
     /// The last merge of two pages (`merge_pages`), for its Undo.
     last_merge: Option<MergeUndo>,
-    /// `logseq/config.edn`'s stamp when the settings were read (None: no file): a rescan reads it
+    /// `.thinky/config.edn`'s stamp when the settings were read (None: no file): a rescan reads it
     /// again when it changed (`collect_changes`).
     config_stamp: Option<Stamp>,
     /// This opening of the folder (each `App` gets its own): a rescan made for another one is ignored.
@@ -132,6 +132,8 @@ pub struct MergeRes {
 #[derive(Serialize)]
 pub struct VaultSummary {
     pub root: String,
+    /// thinky's own folder in it: ".thinky", or "logseq" in an older notes folder (`own_dir`).
+    pub own: &'static str,
     pub pages: usize,
     pub config: Config,
 }
@@ -253,7 +255,7 @@ pub struct RenameRes {
 
 #[derive(Serialize)]
 pub struct Recycled {
-    /// File name inside `logseq/.recycle`.
+    /// File name inside `.thinky/.recycle`.
     pub file: String,
     /// Page name it had (a picture: its file name).
     pub name: String,
@@ -528,7 +530,7 @@ fn at_once(n: usize, job: &(dyn Fn(usize) + Sync)) {
 }
 
 /// A settings change that met config.edn being saved elsewhere at each try.
-const CONFIG_BUSY: &str = "Your notes settings (logseq/config.edn) were being changed somewhere else just then, so this wasn't saved. Try again in a moment.";
+const CONFIG_BUSY: &str = "Your notes settings (config.edn) were being changed somewhere else just then, so this wasn't saved. Try again in a moment.";
 
 /// The hash of a file's text as it is now ("" when it isn't there or can't be read).
 fn hash_now(path: &Path) -> String {
@@ -762,14 +764,45 @@ pub struct Changes {
     config_base: Option<Stamp>,
 }
 
-/// Where the settings are (a rescan reports a change to them by this path).
-pub const CONFIG_REL: &str = "logseq/config.edn";
+/// thinky's own folder in a notes folder (Build 64): its settings (`config.edn`, `thinky.json`), the
+/// backups (`bak/`), the bin (`.recycle/`) and the safety copies (`.safety-<device>/`). Hidden, so
+/// Logseq (which skips every path part starting with ".") and Obsidian don't list its backups as notes.
+pub const OWN_DIR: &str = ".thinky";
+/// The same folder in a notes folder made before Build 64, or with Logseq: Logseq's own folder. The
+/// files inside are named the same, so renaming one to the other is all either app needs.
+pub const OLD_DIR: &str = "logseq";
+
+/// Which of the two a notes folder uses: `.thinky` when it holds the settings, else `logseq` when that
+/// folder is there (older notes folders stay as they are, so Logseq keeps opening them), else
+/// `.thinky` (a new notes folder). Looked up each time, so a folder renamed while open is followed.
+pub fn own_dir(root: &Path) -> &'static str {
+    if root.join(OWN_DIR).join("config.edn").is_file() {
+        OWN_DIR
+    } else if root.join(OLD_DIR).is_dir() {
+        OLD_DIR
+    } else {
+        OWN_DIR
+    }
+}
+
+/// Either folder's name (any capitals): what is never a page, a picture's text or part of a backup.
+pub fn is_own_dir_name(name: &str) -> bool {
+    name.eq_ignore_ascii_case(OWN_DIR) || name.eq_ignore_ascii_case(OLD_DIR)
+}
+
+/// Where the settings are in this notes folder (a rescan reports a change to them by this path).
+pub fn config_rel(root: &Path) -> String {
+    format!("{}/config.edn", own_dir(root))
+}
+
 /// Settings kept in the notes folder for every device (Build 37; `App::folder_settings`).
-pub const FOLDER_SETTINGS_REL: &str = "logseq/thinky.json";
+pub fn folder_settings_rel(root: &Path) -> String {
+    format!("{}/thinky.json", own_dir(root))
+}
 
 /// config.edn's stamp (None: no file, or it can't be looked at).
 fn config_stamp(root: &Path) -> Option<Stamp> {
-    std::fs::metadata(root.join(CONFIG_REL)).ok().filter(|m| m.is_file()).map(|m| stamp_of(&m))
+    std::fs::metadata(root.join(config_rel(root))).ok().filter(|m| m.is_file()).map(|m| stamp_of(&m))
 }
 
 /// Scan the folders and read changed files (no app lock needed). A changed config.edn is read too:
@@ -782,7 +815,7 @@ pub fn collect_changes(plan: ScanPlan) -> Changes {
     let read = read_parallel(&plan.root, &to_read);
     let cs = config_stamp(&plan.root);
     let config = (cs.is_some() && cs != plan.config_stamp)
-        .then(|| std::fs::read_to_string(plan.root.join(CONFIG_REL)).ok().filter(|t| crate::edn::parse(t).is_some()))
+        .then(|| std::fs::read_to_string(plan.root.join(config_rel(&plan.root))).ok().filter(|t| crate::edn::parse(t).is_some()))
         .flatten()
         .map(|t| (cs, Config::from_edn(&t)));
     Changes { root: plan.root, opened: plan.opened, now, made, read, removed, base: plan.files, config, config_base: plan.config_stamp }
@@ -1187,7 +1220,7 @@ fn add_page_prop(text: &str, line: &str) -> String {
 }
 
 impl App {
-    /// Open a notes folder (the app). A `logseq/config.edn` that is there but can't be read just now
+    /// Open a notes folder (the app). A `.thinky/config.edn` that is there but can't be read just now
     /// stops it (`capture::read_config`): the notes are never shown, nor journal days placed, by
     /// guessed settings; the app says so and offers Try again.
     pub fn open(root: &Path) -> Result<App, String> {
@@ -1210,7 +1243,7 @@ impl App {
         }
         // (its stamp first: a change while it's read is seen by the next rescan)
         let config_stamp = config_stamp(root);
-        let cfg = crate::capture::read_config(root).map_err(|e| format!("Couldn't read your notes settings (logseq/config.edn) just now, so your notes weren't opened: with the wrong settings, journals would show and be saved in the wrong place. Try again in a moment. If the folder is on Google Drive, check that Drive is running. ({e})"))?;
+        let cfg = crate::capture::read_config(root).map_err(|e| format!("Couldn't read your notes settings ({}) just now, so your notes weren't opened: with the wrong settings, journals would show and be saved in the wrong place. Try again in a moment. If the folder is on Google Drive, check that Drive is running. ({e})", config_rel(root)))?;
         let (stamps, made) = scan(root, &cfg);
         let (mut cache, noted) = load_cache(root);
         let cache_had = cache.len();
@@ -1338,11 +1371,11 @@ impl App {
         }
     }
 
-    /// Settings kept in the notes folder itself (Build 37): `logseq/thinky.json`, so the laptop and the
+    /// Settings kept in the notes folder itself (Build 37): `.thinky/thinky.json`, so the laptop and the
     /// phone agree through the folder's sync (Property display's rules live here). Logseq and Obsidian
     /// leave the file alone. A missing or unreadable file reads as no settings.
     pub fn folder_settings(&self) -> serde_json::Value {
-        let p = self.root.join(FOLDER_SETTINGS_REL);
+        let p = self.root.join(folder_settings_rel(&self.root));
         std::fs::read_to_string(&p)
             .ok()
             .and_then(|t| serde_json::from_str::<serde_json::Value>(t.trim_start_matches('\u{feff}')).ok())
@@ -1359,13 +1392,14 @@ impl App {
         if key.is_empty() || key.len() > 64 {
             return Err("That setting has no name.".into());
         }
-        let p = self.root.join(FOLDER_SETTINGS_REL);
-        let broken = "The notes folder's thinky settings file (logseq/thinky.json) can't be read, so it wasn't changed.";
+        let p = self.root.join(folder_settings_rel(&self.root));
+        let rel = folder_settings_rel(&self.root);
+        let broken = format!("The notes folder's thinky settings file ({rel}) can't be read, so it wasn't changed.");
         let mut all = serde_json::json!({});
-        let done = rewrite(&p, "logseq/thinky.json", 3, |cur| {
+        let done = rewrite(&p, &rel, 3, |cur| {
             all = match cur {
                 None => serde_json::json!({}),
-                Some(t) => serde_json::from_str::<serde_json::Value>(t.trim_start_matches('\u{feff}')).ok().filter(serde_json::Value::is_object).ok_or(broken)?,
+                Some(t) => serde_json::from_str::<serde_json::Value>(t.trim_start_matches('\u{feff}')).ok().filter(serde_json::Value::is_object).ok_or_else(|| broken.clone())?,
             };
             let map = all.as_object_mut().expect("an object");
             if value.is_null() {
@@ -1377,13 +1411,13 @@ impl App {
         })
         .map_err(|e| if e == broken { e } else { format!("Couldn't save the setting: {e}") })?;
         match done {
-            Rewrite::Busy => Err("logseq/thinky.json kept changing (another device is saving it), so the setting wasn't saved. Try again in a moment.".into()),
+            Rewrite::Busy => Err(format!("{rel} kept changing (another device is saving it), so the setting wasn't saved. Try again in a moment.")),
             _ => Ok(all),
         }
     }
 
     pub fn summary(&self) -> VaultSummary {
-        VaultSummary { root: self.root.display().to_string(), pages: self.vault.page_count(), config: self.vault.config.clone() }
+        VaultSummary { root: self.root.display().to_string(), own: own_dir(&self.root), pages: self.vault.page_count(), config: self.vault.config.clone() }
     }
 
     /// Snapshot for a rescan (cheap): see `collect_changes` and `apply_changes`.
@@ -1437,7 +1471,7 @@ impl App {
         // the app itself changed them meanwhile (read again next time)
         if let Some((st, cfg)) = ch.config.filter(|_| self.config_stamp == ch.config_base) {
             if self.take_config(st, cfg) {
-                changed.push(CONFIG_REL.into());
+                changed.push(config_rel(&self.root));
             }
         }
         if !changed.is_empty() {
@@ -1584,7 +1618,7 @@ impl App {
             return Err("This page's file changed (it was renamed or moved), so nothing was saved. Open the page again.".into());
         }
         let path = self.root.join(&rel);
-        // (set once a copy of the page as it was went to logseq/bak, so a retry below makes no second one)
+        // (set once a copy of the page as it was went to .thinky/bak, so a retry below makes no second one)
         let mut kept_base = false;
         // The new text replaces exactly the bytes read (`Expect::Bytes`, checked again right before
         // it's written): a version saved elsewhere in between (Google Drive bringing the phone's, at
@@ -1595,7 +1629,7 @@ impl App {
             let mut merged = None;
             if cur_hash != req.base_hash {
                 if req.force {
-                    // "Keep mine": the other version goes to logseq/bak first, so nothing is lost
+                    // "Keep mine": the other version goes to .thinky/bak first, so nothing is lost
                     if let Some(c) = &current {
                         self.backup(&rel, c)?;
                     }
@@ -1624,14 +1658,14 @@ impl App {
                             // The other version took out notes this device left as they were. A real
                             // deletion on another device looks exactly like a file cut short after a
                             // note, so before such a merge is saved, the page as it was goes to
-                            // logseq/bak (History lists it): nothing is lost either way.
+                            // .thinky/bak (History lists it): nothing is lost either way.
                             let base = req.base.as_ref().map(|b| &b.blocks[..]).unwrap_or(&[]);
                             if !kept_base && crate::merge::theirs_removed(base, &req.doc.blocks, &theirs.blocks) {
                                 if let Some(bt) = &base_text {
                                     // (a copy that can't be made never stops the save: it goes to the
                                     // problems log, and the start-up safety copy may still have the page)
                                     if let Err(e) = self.backup(&rel, bt) {
-                                        crate::log::record(&format!("Couldn't keep {rel} in logseq/bak before saving a merge that took notes out: {e}"));
+                                        crate::log::record(&format!("Couldn't keep {rel} in {}/bak before saving a merge that took notes out: {e}", own_dir(&self.root)));
                                     }
                                     kept_base = true;
                                 }
@@ -1686,14 +1720,14 @@ impl App {
         Ok(SaveRes { ok: false, hash: hash_now(&path), conflict: true, merged: None })
     }
 
-    /// A page's backup folder, `logseq/bak/<its file without .md>` (Logseq's place for its backups).
+    /// A page's backup folder, `.thinky/bak/<its file without .md>` (Logseq's place for its backups).
     fn bak_dir(&self, rel: &str) -> PathBuf {
-        self.root.join("logseq").join("bak").join(rel.trim_end_matches(".md"))
+        self.root.join(own_dir(&self.root)).join("bak").join(rel.trim_end_matches(".md"))
     }
 
-    /// Keep a copy of a page's text in `logseq/bak/<file>/<UTC time>.md` (Logseq's backup place); a
+    /// Keep a copy of a page's text in `.thinky/bak/<file>/<UTC time>.md` (Logseq's backup place); a
     /// second copy within the same second gets "-2", "-3"… (never overwrites one). Returns where it
-    /// went ("logseq/bak/pages/Note/2026-10-27_01_32_00.md").
+    /// went (".thinky/bak/pages/Note/2026-10-27_01_32_00.md").
     fn backup(&self, rel: &str, text: &str) -> Result<String, String> {
         let stamp = crate::log::now_utc().replace([' ', ':'], "_").replace("_UTC", "");
         let dir = self.bak_dir(rel);
@@ -1704,7 +1738,7 @@ impl App {
             n += 1;
         }
         write_atomic(&dir.join(&name), text).map_err(|e| format!("Couldn't keep a backup copy, so nothing was saved: {e}"))?;
-        Ok(format!("logseq/bak/{}/{name}", rel.trim_end_matches(".md")))
+        Ok(format!("{}/bak/{}/{name}", own_dir(&self.root), rel.trim_end_matches(".md")))
     }
 
     /// A page changed here (`mine`) and in its file (by another app) since `base`, in the same
@@ -2212,7 +2246,7 @@ impl App {
     /// Logseq does: `old`'s notes are added at the end of `into` (its properties, except `title::`,
     /// as the first of them: nothing is lost, and the notes `into` has keep their place), links to
     /// `old` everywhere point at `into` (in `into`'s own notes too), and `old`'s file goes to the bin
-    /// (`logseq/.recycle`). `into`'s file is changed only by those: every other byte stays, its line
+    /// (`.thinky/.recycle`). `into`'s file is changed only by those: every other byte stays, its line
     /// endings, byte-order mark, indentation and missing last line break too; it's written only if
     /// nobody saved it meanwhile. `undo_merge(res.undo)` puts it all back while nothing changed since.
     pub fn merge_pages(&mut self, old: &str, into: &str) -> Result<MergeRes, String> {
@@ -2345,7 +2379,7 @@ impl App {
         self.write_cache();
         // the favourite back too (unless config.edn was changed since: then it's left as it is)
         if let Some((before, after)) = &u.config {
-            let path = self.root.join("logseq").join("config.edn");
+            let path = self.root.join(config_rel(&self.root));
             if let Ok(true) = write_atomic_checked(&path, before, Expect::Bytes(after.as_bytes())) {
                 self.vault.config.favorites = Config::from_edn(before).favorites;
                 self.own_config_written(before);
@@ -2391,7 +2425,7 @@ impl App {
     }
 
     fn recycle_dir(&self) -> PathBuf {
-        self.root.join("logseq").join(".recycle")
+        self.root.join(own_dir(&self.root)).join(".recycle")
     }
 
     /// Where the pages this app put in the bin came from, by their bin names (`BIN_INDEX`, hidden in
@@ -2415,7 +2449,7 @@ impl App {
         });
     }
 
-    /// Move a page's file to `logseq/.recycle` (Logseq's bin), named by its path ("/" → "_", as
+    /// Move a page's file to `.thinky/.recycle` (Logseq's bin), named by its path ("/" → "_", as
     /// Logseq names them; " (2)"… when the bin has that name), and noted in the bin's index
     /// (`bin_index`) with the path it came from. Returns where it went.
     fn bin_file(&self, rel: &str) -> Result<PathBuf, String> {
@@ -2467,7 +2501,7 @@ impl App {
         Ok(p)
     }
 
-    /// Move pages' files to `logseq/.recycle` (Logseq's bin). Returns how many were moved.
+    /// Move pages' files to `.thinky/.recycle` (Logseq's bin). Returns how many were moved.
     pub fn delete_pages(&mut self, names: &[String]) -> Result<usize, String> {
         let mut n = 0;
         let mut errors = vec![];
@@ -2606,7 +2640,7 @@ impl App {
         if !self.vault.config.favorites.iter().any(|f| crate::key(f) == ko) {
             return None;
         }
-        let path = self.root.join("logseq").join("config.edn");
+        let path = self.root.join(config_rel(&self.root));
         // (`rewrite`: a version saved elsewhere meanwhile is read again and changed instead)
         let edit = |text: Option<&str>| -> Result<Option<String>, String> {
             let Some(text) = text else { return Ok(None) };
@@ -2652,7 +2686,7 @@ impl App {
             }
             Ok(Some(out))
         };
-        match rewrite(&path, "logseq/config.edn", 2, edit) {
+        match rewrite(&path, &config_rel(&self.root), 2, edit) {
             Ok(Rewrite::Done(text, out)) => {
                 self.vault.config.favorites = Config::from_edn(&out).favorites;
                 self.own_config_written(&out);
@@ -2676,8 +2710,8 @@ impl App {
     /// elsewhere meanwhile stay as the file has them: the ones named take the places they hold, in
     /// the order asked; any other keeps its own place. Returns the favourites as the file has them.
     pub fn reorder_favorites(&mut self, names: &[String]) -> Result<Vec<String>, String> {
-        let path = self.root.join("logseq").join("config.edn");
-        const BAD: &str = "Couldn't understand logseq/config.edn, so it wasn't changed.";
+        let path = self.root.join(config_rel(&self.root));
+        const BAD: &str = "Couldn't understand your settings file (config.edn), so it wasn't changed.";
         let wanted: Vec<String> = names.iter().map(|n| crate::key(n)).collect();
         // (`rewrite`: a version saved elsewhere meanwhile is read again and changed instead)
         let edit = |text: Option<&str>| -> Result<Option<String>, String> {
@@ -2701,7 +2735,7 @@ impl App {
             }
             Ok(Some(out))
         };
-        let text = match rewrite(&path, "logseq/config.edn", 2, edit)? {
+        let text = match rewrite(&path, &config_rel(&self.root), 2, edit)? {
             Rewrite::Done(_, out) => {
                 self.vault.config.favorites = Config::from_edn(&out).favorites;
                 self.own_config_written(&out);
@@ -2733,16 +2767,16 @@ impl App {
                 many => format!("[{}]", many.iter().map(|k| crate::edn::quote(k)).collect::<Vec<_>>().join(" ")),
             }
         });
-        let path = self.root.join("logseq").join("config.edn");
+        let path = self.root.join(config_rel(&self.root));
         let edit = |cur: Option<&str>| -> Result<Option<String>, String> {
             let text = cur.unwrap_or("{}\n");
-            let out = crate::edn::set_entry(text, "shortcuts", action, value.as_deref()).ok_or("Couldn't understand logseq/config.edn, so it wasn't changed.")?;
+            let out = crate::edn::set_entry(text, "shortcuts", action, value.as_deref()).ok_or("Couldn't understand your settings file (config.edn), so it wasn't changed.")?;
             if crate::edn::parse(&out).is_none() {
                 return Err("The change would break config.edn, so it wasn't saved.".into());
             }
             Ok((out != text).then_some(out))
         };
-        match rewrite(&path, "logseq/config.edn", 2, edit)? {
+        match rewrite(&path, &config_rel(&self.root), 2, edit)? {
             Rewrite::Done(_, text) => {
                 self.vault.config.shortcuts = Config::from_edn(&text).shortcuts;
                 self.own_config_written(&text);
@@ -2766,19 +2800,19 @@ impl App {
     /// Rewrite top-level config.edn keys in place, then re-read the settings that don't
     /// change how files are indexed.
     fn edit_config(&mut self, edits: &[(&str, String)]) -> Result<(), String> {
-        let path = self.root.join("logseq").join("config.edn");
+        let path = self.root.join(config_rel(&self.root));
         // (`rewrite`: a version saved elsewhere meanwhile is read again and changed instead)
         let edit = |cur: Option<&str>| -> Result<Option<String>, String> {
             let mut text = cur.unwrap_or("{}\n").to_string();
             for (k, v) in edits {
-                text = crate::edn::set_path(&text, &[*k], v).ok_or("Couldn't understand logseq/config.edn, so it wasn't changed.")?;
+                text = crate::edn::set_path(&text, &[*k], v).ok_or("Couldn't understand your settings file (config.edn), so it wasn't changed.")?;
             }
             if crate::edn::parse(&text).is_none() {
                 return Err("The change would break config.edn, so it wasn't saved.".into());
             }
             Ok(Some(text))
         };
-        let Rewrite::Done(_, text) = rewrite(&path, "logseq/config.edn", 2, edit)? else { return Err(CONFIG_BUSY.into()) };
+        let Rewrite::Done(_, text) = rewrite(&path, &config_rel(&self.root), 2, edit)? else { return Err(CONFIG_BUSY.into()) };
         let fresh = Config::from_edn(&text);
         let c = &mut self.vault.config;
         c.favorites = fresh.favorites;
@@ -3110,7 +3144,7 @@ fn run(state: &mut Option<App>, cmd: &str, args: &serde_json::Value) -> Result<s
         "rename_target" => to_value(app.rename_target(&s("name"), &s("new_name"))?),
         "merge_pages" => to_value(app.merge_pages(&s("name"), &s("into"))?),
         "rename_property" => to_value(app.rename_property(&s("key"), &s("new_key"))?),
-        // Build 37: settings kept in the notes folder (logseq/thinky.json), shared by every device
+        // Build 37: settings kept in the notes folder (.thinky/thinky.json), shared by every device
         "folder_settings" => Ok(app.folder_settings()),
         // Build 37: backups (Settings → Backups; app/backup.rs)
         // Polish note (ai.rs): the question (with the pages and tags it may use), then its answer checked
@@ -3276,7 +3310,7 @@ fn run(state: &mut Option<App>, cmd: &str, args: &serde_json::Value) -> Result<s
 pub struct DirEntry {
     pub name: String,
     pub path: String,
-    /// Looks like a Logseq vault (has logseq/config.edn or a pages folder).
+    /// Looks like a Logseq vault (has .thinky/config.edn or a pages folder).
     pub vault: bool,
 }
 
@@ -3297,7 +3331,7 @@ pub struct DirList {
 
 /// A notes folder: Logseq's settings file, or a pages folder.
 pub fn is_vault(p: &Path) -> bool {
-    p.join("logseq").join("config.edn").is_file() || p.join("pages").is_dir()
+    p.join(OWN_DIR).join("config.edn").is_file() || p.join(OLD_DIR).join("config.edn").is_file() || p.join("pages").is_dir()
 }
 
 /// Where the folder picker starts: shared storage on Android, home + drives on Windows.

@@ -3,7 +3,9 @@
 //! checked again right before it's written (`write_atomic_checked` with `Expect::Bytes`), so such a
 //! change is never written over. And the settings (config.edn): never guessed when they can't be
 //! read just now; read again when they change while the app is open.
-use outline_core::app::{dispatch, set_write_hook, write_atomic_checked, App, Expect, CONFIG_REL};
+use outline_core::app::{dispatch, set_write_hook, write_atomic_checked, App, Expect};
+/// These notes folders are older ones, with Logseq's folder name (still followed since Build 64).
+const CONFIG_REL: &str = "logseq/config.edn";
 use serde_json::{json, Value};
 use std::cell::Cell;
 use std::path::{Path, PathBuf};

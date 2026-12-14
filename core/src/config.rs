@@ -1,4 +1,4 @@
-//! The Logseq `logseq/config.edn` settings this app follows.
+//! The Logseq `.thinky/config.edn` settings this app follows.
 
 use crate::date::{self, Date};
 use crate::edn;
@@ -68,7 +68,7 @@ impl Default for Config {
 }
 
 impl Config {
-    /// Read settings from the text of `logseq/config.edn`. Unknown/missing keys keep defaults;
+    /// Read settings from the text of `.thinky/config.edn`. Unknown/missing keys keep defaults;
     /// a file that isn't readable EDN gives the defaults.
     pub fn from_edn(text: &str) -> Self {
         let mut c = Config::default();

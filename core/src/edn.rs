@@ -1,4 +1,4 @@
-//! Tiny EDN reader for `logseq/config.edn`: enough to read settings, and to rewrite one
+//! Tiny EDN reader for `.thinky/config.edn`: enough to read settings, and to rewrite one
 //! value in place without touching the rest of the file (comments, spacing, order).
 
 #[derive(Debug, Clone, PartialEq)]

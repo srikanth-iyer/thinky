@@ -80,23 +80,25 @@ fn new_folder_never_over_one_that_is_there() {
 }
 
 #[test]
-fn a_new_notes_folder_is_logseqs_layout_with_the_tour() {
+fn a_new_notes_folder_gets_thinkys_own_folder_and_the_tour() {
     cache();
     let d = tmp("tour");
     let s = start_notes(&d, Some(TODAY), true).unwrap();
     assert_eq!(s.start.as_deref(), Some(START_PAGE));
-    for dir in ["pages", "journals", "logseq"] {
+    for dir in ["pages", "journals", ".thinky"] {
         assert!(d.join(dir).is_dir(), "{dir}");
     }
+    // no folder named after Logseq (Build 64: he asked Dec 12); renaming .thinky to logseq opens it there
+    assert!(!d.join("logseq").exists());
     let mut made = s.made.clone();
     made.sort();
-    assert_eq!(made, ["journals/2026_10_28.md", "logseq/config.edn", "pages/Finding things.md", "pages/Journal and to-dos.md", "pages/Links and tags.md", "pages/Start here.md"]);
+    assert_eq!(made, [".thinky/config.edn", "journals/2026_10_28.md", "pages/Finding things.md", "pages/Journal and to-dos.md", "pages/Links and tags.md", "pages/Start here.md"]);
     // the settings: Logseq 0.10's default date formats and folders, read back as the app reads them
-    let cfg = Config::from_edn(&get(&d, "logseq/config.edn"));
+    let cfg = Config::from_edn(&get(&d, ".thinky/config.edn"));
     assert_eq!((cfg.journal_title_format.as_str(), cfg.journal_file_format.as_str()), ("MMM do, yyyy", "yyyy_MM_dd"));
     assert_eq!((cfg.pages_dir.as_str(), cfg.journals_dir.as_str(), cfg.workflow.as_str()), ("pages", "journals", "todo"));
     assert_eq!(cfg.favorites, [START_PAGE]);
-    let edn = get(&d, "logseq/config.edn");
+    let edn = get(&d, ".thinky/config.edn");
     assert!(edn.starts_with("{:meta/version 1\n") && edn.contains(":preferred-format :markdown") && edn.trim_end().ends_with('}'), "{edn}");
     assert!(outline_core::edn::parse(&edn).is_some(), "config.edn is EDN");
     // Logseq's own shape: "- " bullets, tabs for sub-notes, \n line ends, a final line break, no BOM
@@ -135,11 +137,11 @@ fn a_new_notes_folder_is_logseqs_layout_with_the_tour() {
 fn without_the_tour_only_the_folders_and_settings() {
     let d = tmp("plain");
     let s = start_notes(&d, Some(TODAY), false).unwrap();
-    assert_eq!(s.made, ["logseq/config.edn"]);
+    assert_eq!(s.made, [".thinky/config.edn"]);
     assert_eq!(s.start, None);
     assert!(d.join("pages").is_dir() && d.join("journals").is_dir());
     assert_eq!(std::fs::read_dir(d.join("pages")).unwrap().count(), 0);
-    assert!(Config::from_edn(&get(&d, "logseq/config.edn")).favorites.is_empty());
+    assert!(Config::from_edn(&get(&d, ".thinky/config.edn")).favorites.is_empty());
     // through dispatch (the welcome screen's "Create"), today given as the app gives it
     let d2 = tmp("plain2");
     let mut st = None;
@@ -189,13 +191,17 @@ fn refused_in_or_inside_a_notes_folder_and_when_something_is_in_the_way() {
     std::fs::create_dir_all(c.join("logseq/x")).unwrap();
     std::fs::write(c.join("logseq/config.edn"), "{}").unwrap();
     assert!(start_notes(&c.join("logseq/x"), None, true).unwrap_err().contains("inside the notes folder"));
+    let c2 = tmp("owncfgonly");
+    std::fs::create_dir_all(c2.join(".thinky/x")).unwrap();
+    std::fs::write(c2.join(".thinky/config.edn"), "{}").unwrap();
+    assert!(start_notes(&c2.join(".thinky/x"), None, true).unwrap_err().contains("inside the notes folder"));
     assert_eq!(snapshot(&v), before);
     // a file called "journals" where the folder would go: nothing at all is made
     let f = tmp("inway");
     std::fs::write(f.join("journals"), "not a folder").unwrap();
     let e = start_notes(&f, Some(TODAY), true).unwrap_err();
     assert!(e.contains("journals"), "{e}");
-    assert!(!f.join("pages").exists() && !f.join("logseq").exists());
+    assert!(!f.join("pages").exists() && !f.join("logseq").exists() && !f.join(".thinky").exists());
     assert!(start_notes(&f.join("missing"), None, true).is_err());
 }
 

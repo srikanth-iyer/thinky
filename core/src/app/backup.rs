@@ -11,8 +11,8 @@
 //! "everything was deleted"), and it says when an unusual number of files vanished.
 //! A missing file can be looked for in the backups and put back (`find_in_backup`,
 //! `restore_from_backup`), never over a file that is there.
-//! What is left out: git's own folder, Logseq's backups (logseq/bak), the bin (logseq/.recycle),
-//! the safety copies (logseq/.safety-<device>, up to 100 MB each), Drive's temporary upload folder,
+//! What is left out: git's own folder, Logseq's backups (.thinky/bak), the bin (.thinky/.recycle),
+//! the safety copies (.thinky/.safety-<device>, up to 100 MB each), Drive's temporary upload folder,
 //! Windows' desktop.ini and temporary files.
 
 use super::App;
@@ -45,7 +45,7 @@ const PREFIX: &str = "thinky-backup-";
 fn skip_dir(rel: &str) -> bool {
     let low = rel.to_ascii_lowercase();
     let name = low.rsplit('/').next().unwrap_or(&low);
-    name == ".git" || name == ".tmp.driveupload" || low == "logseq/bak" || low == "logseq/.recycle" || low.starts_with("logseq/.safety-")
+    name == ".git" || name == ".tmp.driveupload" || ["logseq/", ".thinky/"].iter().any(|d| low.strip_prefix(d).is_some_and(|r| r == "bak" || r == ".recycle" || r.starts_with(".safety-")))
 }
 /// A name git treats as its own (any case; Windows' trailing dots/spaces and 8.3 `GIT~1`; macOS's
 /// ignorable characters): `.git` (a gitfile there makes git use another repository, with its config),

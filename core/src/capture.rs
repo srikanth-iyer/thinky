@@ -184,7 +184,7 @@ pub fn as_todo(line: &str, marker: &str) -> String {
     }
 }
 
-/// `logseq/config.edn` of a notes folder, for opening it (the app, the capture box, `--check`) and
+/// `config.edn` (in `.thinky/`, or `logseq/` in an older notes folder: `app::own_dir`) of a notes folder, for opening it (the app, the capture box, `--check`) and
 /// for adding a note. Only a missing file means Logseq's defaults; on Android also one the app may
 /// not read (without "all files access" the folder opens with no notes, ui `App.noAccess`, and is
 /// opened again once allowed). Any other problem (Google Drive busy fetching it, a disk error), or
@@ -212,7 +212,7 @@ pub(crate) fn defaults_for(kind: std::io::ErrorKind, android: bool, adding: bool
 }
 
 fn read_config_as(root: &Path, adding: bool) -> std::io::Result<Config> {
-    let path = root.join("logseq").join("config.edn");
+    let path = root.join(crate::app::config_rel(root));
     for left in (0..5).rev() {
         match std::fs::read_to_string(&path) {
             Ok(t) if left == 0 || crate::edn::parse(&t).is_some() => return Ok(Config::from_edn(&t)),
@@ -320,7 +320,7 @@ pub fn capture_media_to_usual(root: &Path, link: &str, today: Date, time: &str) 
 }
 
 fn line_to_usual(root: &Path, today: Date, line: &dyn Fn(&Config) -> Result<String, String>) -> Result<String, String> {
-    let cfg = read_config_to_add(root).map_err(|e| format!("Couldn't read logseq/config.edn ({e}), so nothing was added."))?;
+    let cfg = read_config_to_add(root).map_err(|e| format!("Couldn't read your notes settings (config.edn) ({e}), so nothing was added."))?;
     if !cfg.capture_today {
         let mut app = crate::app::App::open_read_only(root).map_err(|e| format!("{e} So nothing was added."))?;
         return app.capture_line_to_page(&cfg.capture_page, line);

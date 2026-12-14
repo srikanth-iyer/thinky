@@ -1,6 +1,7 @@
 //! Starting from scratch (the welcome screen and the folder picker): a new folder ("New folder"), and
-//! a new notes folder set up the way Logseq lays one out (`pages/`, `journals/`, `logseq/config.edn`
-//! with Logseq 0.10's default date formats), with a few short pages that show a newcomer around.
+//! a new notes folder set up the way Logseq lays one out (`pages/`, `journals/`, and thinky's own
+//! hidden folder `.thinky/` with `config.edn` in Logseq's shape and Logseq 0.10's default date
+//! formats: renaming `.thinky` to `logseq` is all Logseq needs), with a few short pages that show a newcomer around.
 //! Nothing here ever writes over what's there: folders are made with `create_dir` (never one that
 //! exists), files with `create_new` (one that turned up meanwhile is left as it is), and a folder that
 //! is a notes folder, or inside one, is refused. Tests: core/tests/start.rs.
@@ -90,7 +91,7 @@ pub struct Started {
 /// The tour's first page: also a favourite, so it's easy to find again.
 pub const START_PAGE: &str = "Start here";
 
-/// Set up a new notes folder in `dir`: `pages/`, `journals/` and `logseq/config.edn`; with `demo`,
+/// Set up a new notes folder in `dir`: `pages/`, `journals/` and `.thinky/config.edn`; with `demo`,
 /// the tour's pages (and, given `today`, a first note in today's journal pointing at them). Refused
 /// for a folder that is a notes folder or inside one. What's in the folder already stays as it is.
 pub fn start_notes(dir: &Path, today: Option<Date>, demo: bool) -> Result<Started, String> {
@@ -105,20 +106,20 @@ pub fn start_notes(dir: &Path, today: Option<Date>, demo: bool) -> Result<Starte
         });
     }
     // first make sure nothing is in the way (a file called "pages"…), so nothing is half made
-    for d in ["pages", "journals", "logseq"] {
+    for d in ["pages", "journals", crate::app::OWN_DIR] {
         let p = dir.join(d);
         if p.exists() && !p.is_dir() {
             return Err(format!("There’s a file called “{d}” in this folder, where the notes folder needs a folder of that name. Choose another folder."));
         }
     }
-    for d in ["pages", "journals", "logseq"] {
+    for d in ["pages", "journals", crate::app::OWN_DIR] {
         let p = dir.join(d);
         if !p.is_dir() {
             std::fs::create_dir(&p).map_err(|e| format!("Couldn’t make the folder “{d}”: {e}"))?;
         }
     }
     let cfg = Config::default();
-    let mut files: Vec<(String, String)> = vec![("logseq/config.edn".into(), config_text(demo))];
+    let mut files: Vec<(String, String)> = vec![(format!("{}/config.edn", crate::app::OWN_DIR), config_text(demo))];
     if demo {
         for (name, text) in DEMO {
             files.push((format!("pages/{}.md", crate::file_stem_for(name)), text.to_string()));
@@ -152,7 +153,7 @@ fn write_new(path: &Path, text: &str) -> Result<bool, String> {
     Ok(true)
 }
 
-/// `logseq/config.edn` for a new notes folder: Logseq's own settings file, in its shape, with Logseq
+/// `.thinky/config.edn` for a new notes folder: Logseq's own settings file, in its shape, with Logseq
 /// 0.10's default date formats and folders spelled out (Logseq reads it as it is, and adds its other
 /// settings' defaults itself). To-dos as TODO → DOING → DONE, which says itself to a newcomer.
 fn config_text(demo: bool) -> String {
@@ -315,8 +316,8 @@ const DEMO: [(&str, &str); 4] = [
 \t- **Settings** has your notes folder, the look (text size and link style too), quick capture and, on a computer, the keyboard shortcuts.
 \t- To tell the app's maker what works or what you'd like: Settings, then **Help**, then **Send feedback**.
 - ## Where your notes live
-\t- Every page is a Markdown file in your notes folder: pages in `pages`, journal days in `journals`, pictures and files in `assets`, settings in `logseq/config.edn`.
-\t- Any text editor can open them, and so can Logseq. Settings, then **Notes**, shows which folder is open and lets you choose another.
+\t- Every page is a Markdown file in your notes folder: pages in `pages`, journal days in `journals`, pictures and files in `assets`, and the app's settings, backups and bin in the hidden folder `.thinky`.
+\t- Any text editor can open them. To open them in Logseq too, rename `.thinky` to `logseq`. Settings, then **Notes**, shows which folder is open and lets you choose another.
 - That’s all you need to begin. When you no longer need these pages, delete them from each page’s ⋯ menu.
 ",
     ),

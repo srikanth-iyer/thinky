@@ -1,6 +1,6 @@
 //! Where a picture was used before (Build 43, he asked Nov 10): "Pictures nothing uses" lists pictures
 //! no note mentions now, so there's no note to go to; this looks for the notes that mentioned one in
-//! the older copies of the pages: the backups in `logseq/bak` (Logseq's and this app's), the safety
+//! the older copies of the pages: the backups in `.thinky/bak` (Logseq's and this app's), the safety
 //! copies (both devices'), and, when backups are on, thinky's own backups (the snapshot zips, or a git
 //! backup's history). Read only: nothing is written anywhere.
 //!
@@ -23,7 +23,7 @@ const MAX_COMMITS: usize = 20;
 
 #[derive(Serialize, Debug, Clone)]
 pub struct OlderHit {
-    /// "bak" (logseq/bak), "copy" (a safety copy), "zip" (a snapshot backup) or "git" (a git backup).
+    /// "bak" (.thinky/bak), "copy" (a safety copy), "zip" (a snapshot backup) or "git" (a git backup).
     pub from: &'static str,
     /// Which one, in words: "this computer", "your phone", the zip's name, the commit.
     pub which: String,
@@ -70,9 +70,9 @@ fn notes_mentioning(text: &str, name: &str) -> Vec<(Vec<String>, String)> {
 }
 
 /// A page's file in the notes folder ("pages/x.md", "journals/2026_11_10.md"): a ".md" file, no
-/// "..", nothing in logseq/ (backups, the bin, settings).
+/// "..", nothing in .thinky/ or logseq/ (backups, the bin, settings).
 fn page_rel_ok(rel: &str) -> bool {
-    rel.ends_with(".md") && !rel.starts_with("logseq/") && !rel.split('/').any(|p| p.is_empty() || p == "..") && !rel.contains(['\\', ':', '\0'])
+    rel.ends_with(".md") && !rel.split('/').next().is_some_and(crate::app::is_own_dir_name) && !rel.split('/').any(|p| p.is_empty() || p == "..") && !rel.contains(['\\', ':', '\0'])
 }
 
 impl App {
@@ -94,8 +94,10 @@ impl App {
                 hits.push(OlderHit { from, which: which.clone(), when, page, rel: rel.to_string(), exists: self.root.join(rel).is_file(), path, note });
             }
         };
-        // 1. logseq/bak/<page's file without .md>/<backup>.md, any depth (only inside the notes folder)
-        let bak = self.root.join("logseq").join("bak");
+        // 1. .thinky/bak/<page's file without .md>/<backup>.md, any depth (only inside the notes folder)
+        // Both folders: thinky's own, and logseq/ where Logseq keeps its backups.
+        for own in [crate::app::OWN_DIR, crate::app::OLD_DIR] {
+        let bak = self.root.join(own).join("bak");
         let inside = bak.canonicalize().ok().zip(self.root.canonicalize().ok()).is_some_and(|(d, r)| d.starts_with(r));
         let mut stack = if inside { vec![bak.clone()] } else { vec![] };
         while let Some(dir) = stack.pop() {
@@ -122,6 +124,7 @@ impl App {
                 };
                 add(&mut hits, "bak", which.to_string(), ms / 1000, &rel, &text);
             }
+        }
         }
         // 2. the safety copies, both devices'
         if let Some(data) = data {

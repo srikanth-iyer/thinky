@@ -102,7 +102,7 @@ pub fn capture(a: &Value, bytes: Option<&[u8]>) -> Value {
                 let (journal, page) = outline_core::capture::default_place(&cfg, today);
                 json!({ "ok": true, "today": journal, "page": page, "todo": cfg.todo_marker() })
             }
-            Err(e) => json!({ "ok": false, "error": format!("Couldn't read logseq/config.edn ({e}).") }),
+            Err(e) => json!({ "ok": false, "error": format!("Couldn't read your notes settings (config.edn) ({e}).") }),
         };
     }
     if s("cmd") == "kept" {
@@ -147,7 +147,7 @@ pub fn capture(a: &Value, bytes: Option<&[u8]>) -> Value {
         Some(bytes) => {
             // as the Windows box does: config.edn readable before anything is copied
             if let Err(e) = outline_core::capture::read_config_to_add(&root) {
-                return json!({ "ok": false, "error": format!("Couldn't read logseq/config.edn ({e}), so nothing was added.") });
+                return json!({ "ok": false, "error": format!("Couldn't read your notes settings (config.edn) ({e}), so nothing was added.") });
             }
             let name = with_type_ext(&s("name"), &s("typeExt"));
             let ms = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis());
@@ -181,7 +181,7 @@ fn todo_words(root: &std::path::Path, words: &str) -> Result<Option<String>, Str
         return Ok(None);
     }
     // the workflow's to-do word, from the settings as they are now
-    let cfg = outline_core::capture::read_config_to_add(root).map_err(|e| format!("Couldn't read logseq/config.edn ({e}), so nothing was added."))?;
+    let cfg = outline_core::capture::read_config_to_add(root).map_err(|e| format!("Couldn't read your notes settings (config.edn) ({e}), so nothing was added."))?;
     Ok(after_word(words, cfg.todo_marker()).map(str::to_string))
 }
 

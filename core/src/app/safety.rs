@@ -3,7 +3,7 @@
 //! Each time a notes folder opens (the `open` command: start-up or switching folders; never
 //! `--check`), the notes whose files changed in the last 3 days are copied, in the background, into
 //! the notes folder itself, so Google Drive keeps them in the cloud (he asked, Oct 28):
-//! `logseq/.safety-<device>/<id>.copy`. Hidden folders: Logseq (0.10, desktop and phone) skips every
+//! `.thinky/.safety-<device>/<id>.copy`. Hidden folders: Logseq (0.10, desktop and phone) skips every
 //! path with a part starting with "." (and reads no `.copy` files), and so do this app's index, file
 //! watcher and picture check. `<device>` names this device ("computer-1a2b3c4d", "phone-…": its kind
 //! and a random name made once, kept in the app's data folder, `device`): each device has a folder of
@@ -32,12 +32,12 @@
 //! Deleting its own old copies is the one thing the app ever deletes in the notes folder (never
 //! through a link or junction: `real_chain`, `real_dir`). Each copy holds at most 500 notes / 25 MB,
 //! earlier texts first, then the most recently changed. The texts come from the index (in memory).
-//! A notes folder that can't be written (read-only, or `logseq/.safety-<device>` isn't a real folder) keeps
+//! A notes folder that can't be written (read-only, or `.thinky/.safety-<device>` isn't a real folder) keeps
 //! them on this device, `<data>/safety-copies/vault-<hash>/` (ids "local/<id>"), within the same
 //! rules (all notes folders' local copies together ≤ ~100 MB); at the next start that can write
 //! there they move in (`move_local`, also for the copies older versions kept there, a folder each).
 //! Settings → Safety copies lists them, shows a note's text and puts that version back: the note as
-//! it is now goes to `logseq/bak` first (like "Use the other version"), then the old text is written
+//! it is now goes to `.thinky/bak` first (like "Use the other version"), then the old text is written
 //! the usual way (temp file, then rename) and the index updated.
 
 use super::{now_secs, read_text, App, Expect, Stamp};
@@ -58,8 +58,8 @@ const MAX_BYTES: u64 = 25 * 1024 * 1024;
 const MAX_ALL: u64 = 100 * 1024 * 1024;
 /// A copy's file: "<id>.copy" (a type no notes app opens).
 const EXT: &str = ".copy";
-/// Where the copies live in the notes folder: `logseq/.safety-<device>/`, a folder per device right in
-/// `logseq/`, so the two devices never even make the same folder (Google Drive keeps two folders
+/// Where the copies live in the notes folder: `.thinky/.safety-<device>/` (`logseq/` in an older one:
+/// `app::own_dir`), a folder per device right in it, so the two devices never even make the same folder (Google Drive keeps two folders
 /// made at once under one name as two, and a sync app may then see only one).
 const PREFIX: &str = ".safety-";
 
@@ -70,12 +70,12 @@ const LOCAL: &str = "local";
 /// A copy's first line (its list) is never longer than this.
 const MAX_HEAD: u64 = 16 * 1024 * 1024;
 
-/// A device's folder for its copies in the notes folder: `logseq/.safety-<device>` (made if `make`).
+/// A device's folder for its copies in the notes folder: `.thinky/.safety-<device>` (made if `make`).
 fn vault_folder(root: &Path, dev: &str, make: bool) -> Result<PathBuf, String> {
-    real_chain(root, &["logseq", &format!("{PREFIX}{dev}")], make)
+    real_chain(root, &[crate::app::own_dir(root), &format!("{PREFIX}{dev}")], make)
 }
 
-/// The device a folder in `logseq/` belongs to (".safety-computer-1a2b3c4d" → "computer-1a2b3c4d").
+/// The device a folder in `.thinky/` belongs to (".safety-computer-1a2b3c4d" → "computer-1a2b3c4d").
 fn device_of(folder: &str) -> Option<&str> {
     folder.strip_prefix(PREFIX).filter(|d| device_ok(d))
 }
@@ -269,7 +269,7 @@ fn kind_of(dev: &str) -> &str {
     }
 }
 
-/// This device's name for its copies' folder (`logseq/.safety-<name>`): made once (its kind and 8 random hex digits) and
+/// This device's name for its copies' folder (`.thinky/.safety-<name>`): made once (its kind and 8 random hex digits) and
 /// kept in the app's data folder, so the computer's and the phone's copies never share a file.
 pub fn device(data: &Path) -> Result<String, String> {
     static ONE: Mutex<()> = Mutex::new(());
@@ -340,11 +340,11 @@ fn split_ref(full: &str) -> Option<(&str, &str)> {
 }
 
 /// A note's path in the notes folder (or a copy): relative, "/"-separated, no "..", a `.md` file,
-/// not in `logseq/` (settings, backups, the bin). (Also a page's History: history.rs.)
+/// not in `.thinky/` or `logseq/` (settings, backups, the bin). (Also a page's History: history.rs.)
 pub(super) fn rel_ok(rel: &str) -> bool {
     let parts: Vec<&str> = rel.split('/').collect();
     rel.ends_with(".md")
-        && !parts[0].eq_ignore_ascii_case("logseq")
+        && !crate::app::is_own_dir_name(parts[0])
         && parts.iter().all(|p| !p.is_empty() && *p != "." && *p != ".." && !p.contains(['\\', '\0']) && !(cfg!(windows) && p.contains(':')))
 }
 
@@ -464,7 +464,7 @@ fn put(dir: &Path, id: &str, text: &str) -> Result<String, String> {
     Err("no free name for it".into())
 }
 
-/// This device's copies in `dir` (`mine`: its name, `dir` = `logseq/.safety-<name>`; None: in the app's data
+/// This device's copies in `dir` (`mine`: its name, `dir` = `.thinky/.safety-<name>`; None: in the app's data
 /// folder): keep the newest 15, the newest of each of the last 7 days (UTC days, `now` in seconds),
 /// so a phone that restarts the app often doesn't push a week's copies out within a day, and, for
 /// their earlier texts only, the other copies from those days that hold some (those texts together
@@ -712,7 +712,7 @@ impl SafetyPlan {
         self.files.iter().filter(|(e, _)| e.before == 0).map(|(e, _)| e.path.as_str()).collect()
     }
 
-    /// Write the copy (into the notes folder: `logseq/.safety-<this device>/`; when that can't be
+    /// Write the copy (into the notes folder: `.thinky/.safety-<this device>/`; when that can't be
     /// written, into the app's data folder `data`), then prune the old ones. Returns the new copy's
     /// id ("<device>/<id>", or "local/<id>"); None when no note changed in the last 3 days, or none
     /// since this device's newest copy (and there's no earlier text to keep).
@@ -764,7 +764,7 @@ impl SafetyPlan {
         Ok(self.write_into(&dir, cap, None, quick)?.map(|id| format!("{LOCAL}/{id}")))
     }
 
-    /// Write the copy into `dir` (this device's folder: `mine` its name, `logseq/.safety-<mine>`; None in
+    /// Write the copy into `dir` (this device's folder: `mine` its name, `.thinky/.safety-<mine>`; None in
     /// the data folder), unless nothing changed since the newest there; then prune.
     fn write_into(&self, dir: &Path, cap: u64, mine: Option<&str>, quick: bool) -> Result<Option<String>, String> {
         // (compared with the newest copy of notes as they were, not one of only earlier texts)
@@ -888,10 +888,10 @@ impl App {
     }
 
     /// Where this notes folder's copies are: (device, folder) for each device's folder in
-    /// `logseq/.safety-<device>` (real folders only), then this device's folder in the app's data folder.
+    /// `.thinky/.safety-<device>` (real folders only), then this device's folder in the app's data folder.
     fn places(&self, data: &Path) -> Vec<(String, PathBuf)> {
         let mut v = vec![];
-        if let Ok(all) = real_chain(&self.root, &["logseq"], false) {
+        if let Ok(all) = real_chain(&self.root, &[crate::app::own_dir(&self.root)], false) {
             for e in std::fs::read_dir(all).into_iter().flatten().flatten() {
                 let name = e.file_name().to_string_lossy().into_owned();
                 if let Some(dev) = device_of(&name).filter(|_| real_dir(&e)) {
@@ -1037,7 +1037,7 @@ impl App {
     }
 
     /// Put a note's version from a copy back. Never silently over what's there: the note as it is
-    /// now is kept in `logseq/bak` first, then the old text is written (temp file, then rename) and
+    /// now is kept in `.thinky/bak` first, then the old text is written (temp file, then rename) and
     /// the index updated. A note whose file is gone is made again.
     pub fn safety_restore(&mut self, data: &Path, id: &str, path: &str, before: u32) -> Result<Restored, String> {
         let (_, _, text) = self.copy_text(data, id, path, before)?;

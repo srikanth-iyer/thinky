@@ -676,7 +676,7 @@ unsafe fn open(prefill: Option<(String, String)>, test: Option<selftest::Probe>)
     std::thread::spawn(move || {
         let r = std::panic::catch_unwind(|| {
             let root = outline_core::app::last_vault_or_why()?;
-            let cfg = outline_core::capture::read_config(&root).map_err(|e| format!("Couldn't read logseq/config.edn ({e})."))?;
+            let cfg = outline_core::capture::read_config(&root).map_err(|e| format!("Couldn't read your notes settings (config.edn) ({e})."))?;
             Ok((root, cfg))
         })
         .unwrap_or_else(|_| Err("Couldn't read the notes folder's settings.".into()));
@@ -1285,7 +1285,7 @@ fn add_note(gen: u32, root: Option<PathBuf>, page: Option<String>, text: &str, t
                 Some(r) => r,
                 None => outline_core::app::last_vault_or_why()?,
             };
-            outline_core::capture::read_config(&root).map_err(|e| format!("Couldn't read logseq/config.edn ({e}), so nothing was added."))?;
+            outline_core::capture::read_config(&root).map_err(|e| format!("Couldn't read your notes settings (config.edn) ({e}), so nothing was added."))?;
             root
         }
     };

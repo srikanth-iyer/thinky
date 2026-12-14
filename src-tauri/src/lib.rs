@@ -62,7 +62,7 @@ fn call(app: tauri::AppHandle, state: tauri::State<'_, State>, cmd: String, args
             // to this (review 17b; App::apply_changes checks it too)
             let changed = st.as_mut().filter(|a| a.root == root).map(|a| a.apply_changes(ch)).unwrap_or_default();
             // the settings changed (config.edn): the journals folder may be another one now
-            if let Some(a) = st.as_ref().filter(|_| changed.iter().any(|c| c == outline_core::app::CONFIG_REL)) {
+            if let Some(a) = st.as_ref().filter(|a| changed.iter().any(|c| *c == outline_core::app::config_rel(&a.root))) {
                 watch_notes(&app, a);
             }
             Ok(json!(changed))
@@ -151,7 +151,7 @@ fn watch_notes(app: &tauri::AppHandle, a: &App) {
     let cfg = &a.vault.config;
     let dirs = vec![a.root.join(&cfg.pages_dir), a.root.join(&cfg.journals_dir)];
     let h = app.clone();
-    watch::start(a.root.clone(), dirs, a.root.join("logseq"), move || {
+    watch::start(a.root.clone(), dirs, a.root.join(outline_core::app::own_dir(&a.root)), move || {
         let _ = h.emit("lean-files", ());
     });
 }
@@ -184,7 +184,7 @@ fn builder() -> tauri::Builder<tauri::Wry> {
             if let Ok(dir) = app.path().app_cache_dir() {
                 outline_core::app::set_cache_dir(dir);
             }
-            // the safety copies' name for this device (they live in the notes folder's logseq/.safety-<device>),
+            // the safety copies' name for this device (they live in the notes folder's .thinky/.safety-<device>),
             // and copies kept while the notes folder can't be written: not the cache (Android may clear it)
             if let Ok(dir) = app.path().app_local_data_dir() {
                 outline_core::app::set_data_dir(dir);

@@ -1,13 +1,13 @@
 //! A page's earlier versions: "History…" in a page's ⋯ menu (ui/history.js) lists them, shows one
 //! drawn like the page and puts one back. They come from
-//! - the backups in its backup folder, `logseq/bak/<its file without .md>/` (the folder really
+//! - the backups in its backup folder, `.thinky/bak/<its file without .md>/` (the folder really
 //!   inside the notes folder; the files right in it, not links): Logseq's own
 //!   ("2026-10-24T02_00_00.123Z.Desktop.md"; ".android.md" or ".ios.md" made on a phone; no device in
 //!   older Logseq) and this app's ("2026-10-24_02_00_00.md", "…-2.md": `App::backup`, made when a
 //!   clash shows or is settled, or a version is put back), dated by their names (UTC), another name
 //!   by its file time;
 //! - the safety copies holding its text, this device's and the other one's (safety.rs `copies_of`,
-//!   in `logseq/.safety-<device>`): the page as copied, dated by the copy, and its texts from before changes
+//!   in `.thinky/.safety-<device>`): the page as copied, dated by the copy, and its texts from before changes
 //!   made elsewhere, dated by their own file times; each says which device made it (`made`).
 //!
 //! Newest first. A version that reads exactly like the page now isn't listed, and one that reads
@@ -17,7 +17,7 @@
 //! only one the listing names is ever read (`version`: listed again, then found by that name), so a
 //! name can't lead anywhere else ("..", another folder, another page's backups).
 //!
-//! Putting one back: `history_keep` keeps the page's text as it is now in `logseq/bak` (as Settings →
+//! Putting one back: `history_keep` keeps the page's text as it is now in `.thinky/bak` (as Settings →
 //! Safety copies does; never for a file that isn't UTF-8 text), then the editor saves the version
 //! the usual way, against the version it read (base_hash): a change made elsewhere meanwhile is
 //! merged, or the clash screen asks. Nothing in the notes folder is deleted or written over here.
@@ -76,7 +76,7 @@ pub struct VersionText {
 pub struct Kept {
     /// The version, for the editor to save.
     pub doc: Doc,
-    /// Where the page's text as it was went ("logseq/bak/pages/Note/2026-10-27_01_32_00.md"). None:
+    /// Where the page's text as it was went (".thinky/bak/pages/Note/2026-10-27_01_32_00.md"). None:
     /// the page had no file, or it already reads like this version.
     pub bak: Option<String>,
     /// The page already reads exactly like this version: nothing kept, nothing to save.
@@ -237,7 +237,10 @@ impl App {
     /// newest first, at most 100. Nothing is read yet.
     fn sources(&self, data: Option<&Path>, rel: &str) -> Vec<Source> {
         let mut v = vec![];
-        let dir = self.bak_dir(rel);
+        // thinky's own folder, and logseq/ too when that isn't it: Logseq keeps its own backups there
+        let own = crate::app::own_dir(&self.root);
+        for (tag, folder) in [("", own), ("logseq/", crate::app::OLD_DIR)].into_iter().filter(|(t, f)| t.is_empty() || *f != own) {
+        let dir = self.root.join(folder).join("bak").join(rel.trim_end_matches(".md"));
         // the folder as it really is, links followed: inside the notes folder, else not read
         let inside = dir.canonicalize().ok().zip(self.root.canonicalize().ok()).is_some_and(|(d, r)| d.starts_with(r));
         for e in std::fs::read_dir(&dir).into_iter().flatten().flatten().filter(|_| inside) {
@@ -247,7 +250,8 @@ impl App {
                 continue;
             }
             let (ms, n, from) = bak_name(&name).unwrap_or_else(|| (mtime_ms(&md), 0, "bak"));
-            v.push(Source { id: format!("bak:{name}"), ms, n, from, file: dir.join(&name), span: None, made: None });
+            v.push(Source { id: format!("bak:{tag}{name}"), ms, n, from, file: dir.join(&name), span: None, made: None });
+        }
         }
         if let Some(data) = data {
             for c in self.copies_of(data, rel) {
@@ -300,7 +304,7 @@ impl App {
         Ok(VersionText { id: s.id, when: s.ms / 1000, from: s.from, doc: split_doc(&text), props, same })
     }
 
-    /// Before version `id` is put back: the page's text as it is now goes to `logseq/bak` (a new
+    /// Before version `id` is put back: the page's text as it is now goes to `.thinky/bak` (a new
     /// file there, never over one), unless it already reads like the version (`same`). Refused for a
     /// file that isn't UTF-8 text or can't be read just now: nothing is kept or changed then. The
     /// editor then saves the version the usual way (base_hash: merged with a change made elsewhere

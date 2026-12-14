@@ -1,14 +1,14 @@
 //! "Check this folder": pictures in `assets/` that nothing in the notes folder uses, and moving
-//! them to the bin (`logseq/.recycle`, where deleted pages go).
+//! them to the bin (`.thinky/.recycle`, where deleted pages go).
 //!
 //! Generous about what counts as used, on purpose (offering a picture he needs is worse than
 //! missing one nobody needs): a picture is used when ANY text file in the folder mentions its file
 //! name, in any case, URL-encoded or not, whatever the shape (`../assets/x.png`, `assets/x.png`,
 //! `My%20pic.png`, `![[x.png]]`, `cover:: x.png`, `<img src=…>`, `url(…)` in custom.css).
 //! The texts: the notes the index holds (in memory, nothing read), and, read from disk, every other
-//! text file: whiteboards, `logseq/config.edn`, `custom.css`, `custom.js`, pages in the bin (they
+//! text file: whiteboards, `.thinky/config.edn`, `custom.css`, `custom.js`, pages in the bin (they
 //! can be restored), notes outside pages/journals (Obsidian), text files inside assets/. Not
-//! counted: `logseq/bak` (old copies) and hidden folders (.git, .obsidian…). If one of those texts
+//! counted: `.thinky/bak` (old copies) and hidden folders (.git, .obsidian…). If one of those texts
 //! can't be read (say a Drive file that isn't available offline), no picture is called unused.
 //! Logseq's PDF highlight pictures (`assets/<pdf>/3_<note id>_<stamp>.png`) are linked through the
 //! note's id, so they also count as used while that id is written anywhere.
@@ -16,7 +16,7 @@
 //! note that uses it (Drive syncs file by file; the phone's pop-up saves the picture first). Their
 //! time: the newer of the file's change time and its creation time on this disk, where the system
 //! knows it (copying a file, or a sync app, can keep an old change time).
-//! In the bin (`logseq/.recycle`, where deleted pages go) a picture's name says exactly where it came
+//! In the bin (`.thinky/.recycle`, where deleted pages go) a picture's name says exactly where it came
 //! from (`bin_name`), so "Put back" never guesses; its file time is set to when it was moved there.
 //!
 //! Speed: one pass over each text (and its URL-decoded form) finds all the names at once: at each
@@ -70,7 +70,7 @@ pub struct PictureCheck {
 
 #[derive(Serialize, Debug)]
 pub struct Binned {
-    /// Moved to `logseq/.recycle`.
+    /// Moved to `.thinky/.recycle`.
     pub moved: Vec<String>,
     /// Left where they are: (path, why, in plain words).
     pub skipped: Vec<(String, String)>,
@@ -93,19 +93,21 @@ fn changed_secs(md: &std::fs::Metadata) -> u64 {
 }
 
 /// Walk the notes folder once. Hidden files and folders (.git, .obsidian, our temp files) and links
-/// are skipped; from `logseq/` only the settings and the pages in the bin count.
+/// are skipped; from `.thinky/` and `logseq/` only the settings and the pages in the bin count.
 fn walk(root: &Path) -> Found {
     let mut f = Found { pictures: vec![], texts: vec![] };
-    for name in ["config.edn", "custom.css", "custom.js"] {
-        if root.join("logseq").join(name).is_file() {
-            f.texts.push(format!("logseq/{name}"));
+    for own in [crate::app::OWN_DIR, crate::app::OLD_DIR] {
+        for name in ["config.edn", "custom.css", "custom.js"] {
+            if root.join(own).join(name).is_file() {
+                f.texts.push(format!("{own}/{name}"));
+            }
         }
-    }
-    if let Ok(rd) = std::fs::read_dir(root.join("logseq").join(".recycle")) {
-        for e in rd.flatten() {
-            let name = e.file_name().to_string_lossy().into_owned();
-            if !name.starts_with('.') && is_text(&name) && e.file_type().is_ok_and(|t| t.is_file()) {
-                f.texts.push(format!("logseq/.recycle/{name}"));
+        if let Ok(rd) = std::fs::read_dir(root.join(own).join(".recycle")) {
+            for e in rd.flatten() {
+                let name = e.file_name().to_string_lossy().into_owned();
+                if !name.starts_with('.') && is_text(&name) && e.file_type().is_ok_and(|t| t.is_file()) {
+                    f.texts.push(format!("{own}/.recycle/{name}"));
+                }
             }
         }
     }
@@ -121,7 +123,7 @@ fn walk(root: &Path) -> Found {
             let Ok(ft) = e.file_type() else { continue }; // a link is neither a folder nor a file here
             let path = if rel.is_empty() { name.clone() } else { format!("{rel}/{name}") };
             if ft.is_dir() {
-                if rel.is_empty() && name.eq_ignore_ascii_case("logseq") {
+                if rel.is_empty() && crate::app::is_own_dir_name(&name) {
                     continue; // done above
                 }
                 let assets = in_assets || (rel.is_empty() && name.eq_ignore_ascii_case("assets"));
@@ -215,7 +217,7 @@ impl App {
     /// Move pictures to the bin. Each is checked again right before: a picture in assets/, still
     /// there, not changed in the last 3 days, and still unused, by the notes as they are on disk now
     /// (one may have started using it since the check). Nothing is deleted: each file is moved into
-    /// `logseq/.recycle`.
+    /// `.thinky/.recycle`.
     pub fn bin_pictures(&self, paths: &[String]) -> Result<Binned, String> {
         self.bin_pictures_at(paths, now_secs())
     }
