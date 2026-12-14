@@ -2,7 +2,7 @@
 // toolbar, background refresh. Lists live in views.js, Settings in settings.js, blocks in
 // editor.js / render.js, floating bits in popups.js.
 
-import { call, today, nowTime, store, isApp, isAndroid, isWebDemo, listen, pageLinkUrl } from './api.js';
+import { call, today, nowTime, store, isApp, isAndroid, isWebDemo, listen, pageLinkUrl, own, setOwn } from './api.js';
 import { Outline, EDGE, PIN_H, findAgain, caretAgain, foldedIn, lineLook } from './editor.js';
 import { renderBlock, propsHtml, visibleProps, esc, pagesIn, setPropRules } from './render.js';
 import { Suggest, Preview, menu, confirmBox, promptBox, pickDate, place } from './popups.js';
@@ -349,26 +349,26 @@ class App {
     return !this.stuckIn(p);
   }
   /** Typing that couldn't be saved (e.g. the file is offline), on a page about to leave the screen:
-   *  a copy goes to logseq/bak first. */
+   *  a copy goes to .thinky/bak first. */
   async keepCopy(o) {
     clearTimeout(o.timer); // (no save tried again later by an editor leaving the screen: editor.js save)
     if (!o.dirty || o.readonly) return;
-    try { await call('backup', { name: o.name, doc: o.doc }); this.toast(`Couldn’t save “${o.name}”; a copy of your changes is in logseq/bak.`, 6000); }
+    try { await call('backup', { name: o.name, doc: o.doc }); this.toast(`Couldn’t save “${o.name}”; a copy of your changes is in ${own()}/bak.`, 6000); }
     catch (e) { this.toast(`Couldn’t save “${o.name}”: ${e}`, 6000); }
   }
   /** Words typed while a note was opening that couldn't go into it (he went elsewhere, the app is
-   *  closing…): a copy in logseq/bak (as a note in a backup of that page), and a message. */
+   *  closing…): a copy in .thinky/bak (as a note in a backup of that page), and a message. */
   async keepTyped(o, words, what, keepalive = false) {
     if (!words) return;
     let copy = '';
     try {
       await call('backup', { name: o.name, doc: { preamble: '', blocks: [{ depth: 0, text: words, raw: null }], indent: o.doc?.indent || '\t', crlf: !!o.doc?.crlf } }, { keepalive });
-      copy = ' A copy is in logseq/bak.';
+      copy = ` A copy is in ${own()}/bak.`;
     } catch { /* (said below) */ }
     this.toast(`${what} wasn’t added: “${words}”.${copy}`, 10000);
   }
   /** Before another notes folder opens: both sides saved (what can't be saved kept in this folder's
-   *  logseq/bak) and their editors stopped for good, so nothing is saved into the other folder.
+   *  .thinky/bak) and their editors stopped for good, so nothing is saved into the other folder.
    *  false if a page has a clash to settle first. */
   async leaveAll() {
     for (const p of this.tabs.panes) if (!(await this.canLeave(p))) return false;
@@ -672,7 +672,7 @@ class App {
    *  being made with an input method is waited for (it goes in as committed, once). Esc before
    *  anything lets it go. A save that takes long says so, and it keeps waiting (opening an older copy
    *  would clash with his own words). Nothing opens if he goes on elsewhere meanwhile; what he typed
-   *  then is kept in logseq/bak and shown, never dropped without a word. w.keep(): stop waiting and
+   *  then is kept in .thinky/bak and shown, never dropped without a word. w.keep(): stop waiting and
    *  keep what was typed so (saveAll, when it can't wait any longer). */
   async editAfterSave(o, i, caret, w = {}) {
     const seq = this.editSeq = (this.editSeq || 0) + 1;
@@ -717,7 +717,7 @@ class App {
       const t = $('#toast');
       if (t?.textContent.startsWith(WAIT)) t.hidden = true;
     };
-    const lost = (keepalive = false) => { // (once) what he typed, if it can't go in: logseq/bak, and a message
+    const lost = (keepalive = false) => { // (once) what he typed, if it can't go in: .thinky/bak, and a message
       if (kept) return;
       kept = true;
       return this.keepTyped(o, steps.map((st) => [st.text, st.paste?.text].filter(Boolean).join(' ')).join(' ').trim(), 'What you typed while the note was opening', keepalive);
@@ -2256,7 +2256,7 @@ class App {
     const alias = !!o && /(^|\n)[ \t]*(- )?alias::/i.test(`${o.doc?.preamble ?? ''}\n${o.blocks?.[0]?.text ?? ''}`);
     if (into && !(await confirmBox({
       title: `“${into}” already exists`,
-      body: `Merge “${esc(name)}” into it? The notes of “${esc(name)}” go at the end of “${esc(into)}”, links to “${esc(name)}” will point to “${esc(into)}”, and its file goes to the bin (<code>logseq/.recycle</code>).${alias ? ` Its other names (<code>alias::</code>) come along in a note, so links to them stop leading anywhere, as in Logseq.` : ''}`,
+      body: `Merge “${esc(name)}” into it? The notes of “${esc(name)}” go at the end of “${esc(into)}”, links to “${esc(name)}” will point to “${esc(into)}”, and its file goes to the bin (<code>${own()}/.recycle</code>).${alias ? ` Its other names (<code>alias::</code>) come along in a note, so links to them stop leading anywhere, as in Logseq.` : ''}`,
       ok: 'Merge pages',
     }))) return false;
     if (!(await this.readyToRename())) return false;
@@ -2398,14 +2398,14 @@ class App {
     this.renderSideLists();
   }
 
-  /** Delete pages (they go to the bin, logseq/.recycle). Returns true if deleted. */
+  /** Delete pages (they go to the bin, .thinky/.recycle). Returns true if deleted. */
   async deletePages(names) {
     if (this.clashWaiting()) return false;
     const links = names.reduce((s, n) => s + (this.names.find((x) => x.name.toLowerCase() === n.toLowerCase())?.refs || 0), 0);
     const what = names.length === 1 ? `“${esc(names[0])}”` : `${names.length} pages`;
     const ok = await confirmBox({
       title: names.length === 1 ? 'Delete this page?' : `Delete ${names.length} pages?`,
-      body: `${what} will be moved to the bin (<code>logseq/.recycle</code> in your notes folder); you can bring ${names.length === 1 ? 'it' : 'them'} back from Settings.${links ? ` <b>${links} link${links === 1 ? '' : 's'}</b> from other notes will point to a page without a file.` : ''}`,
+      body: `${what} will be moved to the bin (<code>${own()}/.recycle</code> in your notes folder); you can bring ${names.length === 1 ? 'it' : 'them'} back from Settings.${links ? ` <b>${links} link${links === 1 ? '' : 's'}</b> from other notes will point to a page without a file.` : ''}`,
       ok: 'Delete', danger: true,
     });
     if (!ok) return false;
@@ -3046,7 +3046,7 @@ class App {
     listen('lean-link', (e) => this.openLink(e.payload));
     // Put away (Android may then close the app without a word), reloaded or closed: save what can be
     // saved; a page waiting for his choice on the clash screen, or whose last save failed, is saved
-    // nowhere, so it gets a copy in logseq/bak if he typed more since the last one (editor.js
+    // nowhere, so it gets a copy in .thinky/bak if he typed more since the last one (editor.js
     // backupPending; asked before the save starts, while it still knows the last save failed)
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') refresh();
@@ -3071,7 +3071,7 @@ class App {
    *  false if something isn't: a clash waiting for him, a save that failed or took over `ms` in all.
    *  A note still opening (editAfterSave: the other side is saved first) opens first and takes what
    *  was typed meanwhile, so that is saved too; if it can't in time (the last quarter of `ms`, at
-   *  least 1 s, is kept for saving), that typing goes to logseq/bak instead. */
+   *  least 1 s, is kept for saving), that typing goes to .thinky/bak instead. */
   async saveAll(ms = 3500) {
     let done = false, kept = [];
     try {
@@ -3080,7 +3080,7 @@ class App {
       if (this.opening.size) await Promise.race([Promise.all([...this.opening].map((w) => w.done)), timeUp(null, end - Math.max(1000, ms / 4))]);
       kept = [...this.opening]; // (still waiting)
       // (a page waiting for his choice on the clash screen is saved nowhere: it gets its copy in
-      // logseq/bak first, editor.js backupPending)
+      // .thinky/bak first, editor.js backupPending)
       const all = Promise.all([...kept.map((w) => w.keep()), ...this.outlines.map(async (o) => { o.stopEdit(); await o.flush(); await o.backupPending(); })]).then(() => true);
       done = await Promise.race([all, timeUp(false)]);
     } catch { /* not saved */ }
@@ -3088,7 +3088,7 @@ class App {
   }
 
   /** Closing while something couldn't be saved (saveAll said no): every page with typing not on
-   *  disk gets a copy in logseq/bak before the app quits (at most 1 s: the window closes by itself
+   *  disk gets a copy in .thinky/bak before the app quits (at most 1 s: the window closes by itself
    *  5 s after it was asked to, src-tauri lib.rs). A clash waiting for him has its copy already. */
   async keepUnsaved(ms = 1000) {
     const left = this.outlines.filter((o) => !o.readonly && !o.conflict && (o.dirty || o.saving));
@@ -3537,7 +3537,7 @@ class App {
         this.refCache?.clear();
         // the settings changed on disk (Logseq, the phone) or arrived late: taken in by the core
         // (core app.rs take_config); journals named or kept elsewhere now: every side drawn again
-        const was = changed.includes('logseq/config.edn') && this.summary?.config;
+        const was = changed.includes(`${own()}/config.edn`) && this.summary?.config;
         if (was) await this.useSettings(await call('summary'));
         const c = this.summary?.config;
         const moved = was && ['pages_dir', 'journals_dir', 'journal_title_format', 'journal_file_format'].some((k) => was[k] !== c[k]);
@@ -3777,6 +3777,7 @@ class App {
   async useSettings(s) {
     s.today = await call('journal_name', { date: today() });
     this.summary = s;
+    setOwn(s.own);
     const c = s.config;
     this.takeShortcuts(c.shortcuts);
     window.LeanAndroid?.setWidgetConfig?.(s.root, c.journals_dir, c.journal_file_format, c.journal_title_format);
@@ -3791,7 +3792,7 @@ class App {
     if (this.summary?.config) this.summary.config.shortcuts = list || [];
   }
 
-  /** Settings kept in the notes folder (Build 37: logseq/thinky.json): Property display's rules, with
+  /** Settings kept in the notes folder (Build 37: .thinky/thinky.json): Property display's rules, with
    *  config.edn's :block-hidden-properties. Read when a folder opens and on Refresh. */
   async loadFolderSettings() {
     try { this.folderSettings = await call('folder_settings'); } catch { this.folderSettings = this.folderSettings || {}; }

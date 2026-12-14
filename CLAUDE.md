@@ -1582,6 +1582,14 @@ a file, so the editor's page view and first save, renames, quick capture and the
 it; the first save of a new page writes only where no file is: one that turned up is a clash).
 
 ## Rules that protect the notes
+- thinky's own folder (Build 64, he asked Dec 12, 2026: "I don't want to make it look like it's not an independent
+  app", no `logseq` folder in a folder thinky makes; naming Logseq in tutorials and content is fine). Settings,
+  backups (`bak/`), the bin (`.recycle/`), `thinky.json` and the safety copies live in one folder, chosen by
+  `app::own_dir(root)` on each call: `.thinky` when `.thinky/config.edn` is a file, else `logseq` when that folder
+  exists (older folders, his own: nothing moves), else `.thinky` (start.rs makes it). Never hard-code either
+  name: use `own_dir`, `config_rel`, `folder_settings_rel`, `is_own_dir_name` (both names are never pages,
+  pictures or backups), and in ui/ `own()` from api.js (set from the summary's `own`). History and the picture
+  check read `bak/` from both folders, since Logseq keeps its own backups in `logseq/bak`.
 - Files stay Logseq-compatible Markdown; other writers exist (Logseq, sync apps such
   as Google Drive, scripts and other tools). Saves send `base_hash` + the base doc (a save whose words the file already holds writes nothing:
   review R8, Nov 22; when a file can't be replaced and the in-place write fails, the temp copy keeps the new

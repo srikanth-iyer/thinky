@@ -36,6 +36,11 @@ export async function call(cmd, args = {}, opts = {}) {
 }
 
 export const isApp = !!T;
+/** thinky's own folder in the notes folder (settings, backups, bin): ".thinky", or "logseq" in an
+ *  older notes folder that has it (Build 64; core `own_dir`). Set from the folder's summary. */
+let OWN = '.thinky';
+export const own = () => OWN;
+export const setOwn = (o) => { if (o) OWN = o; };
 /** Links that open the app right at a page or a note (outline_core::link reads them back). */
 export const pageLinkUrl = (name) => 'leanoutliner://page/' + encodeURIComponent(name.trim());
 export const noteLinkUrl = (id) => 'leanoutliner://note/' + encodeURIComponent(id.trim().toLowerCase());

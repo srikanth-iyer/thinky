@@ -78,7 +78,7 @@ On Android there is one app (the APK) plus Kotlin extras (section 4). The Google
 | **Start-up threads** (inside the main app, every start: `lib.rs` `setup`; Windows only) | Once per start | — | `hotkey::at_start` (installed copy only) checks and **repairs** the helper: may start one, rewrite the Run value, write `hotkey.txt`, delete the old `.lnk`. `update::tidy` clears an old download. `win::register_link_handler` points `leanoutliner://` at *this* exe. |
 | **Link listener** (inside the main app) | While the main window is open | Hidden window class `LeanOutlinerLinks`, title "Lean Outliner links" | Lets a clicked `leanoutliner://page/…` link reach the open app instead of opening a second one. |
 | **File watcher** (a thread inside the main app) | While a vault is open | — | Notices `.md` changes in `pages/` and `journals/` (sync apps, the phone, other tools) within ~400 ms and tells the page (`lean-files` event → `rescan`). Windows change notifications / inotify on Android (folders inside, and ones made or moved in later, too); dot-files ignored. A watch replaced by a newer one (another vault, reloaded settings) ends within about a second. The page *also* rescans when the window regains focus or becomes visible (and polls every 30 s under the dev server). |
-| **Safety-copy thread** (inside the main app) | Once, in the background after a vault opens | — | Copies recently changed notes into `logseq/.safety-<device>/` inside the notes folder (falls back to the app's data folder only when the notes folder can't be written; CLAUDE.md "app/safety.rs"). |
+| **Safety-copy thread** (inside the main app) | Once, in the background after a vault opens | — | Copies recently changed notes into `.thinky/.safety-<device>/` (`logseq/` in an older folder) inside the notes folder (falls back to the app's data folder only when the notes folder can't be written; CLAUDE.md "app/safety.rs"). |
 | **Close guard thread** | When the window is closing | — | Gives the page 5 s to save (`lean-close`), then saves the index cache (if the app's lock is free within a second) and exits anyway. The main window never closes by itself: a second click on × while it saves is ignored (`shell_rules::close_step`). |
 | **AI requests** (Build 51, optional: only once Settings → AI is set up) | Only when the person presses one of the AI features (Polish note, Picture to text, Ask about this page, Suggest links, Suggest aliases and a description), Test, or opens Settings → AI with a key saved. **Never on a timer or by itself.** | `ai_send`: one Windows curl.exe process per request (no console window), gone when it answers; Android: one thread in MainActivity | Sends what that one feature needs (a note with nearby page names and tags in use; a picture; or one page with the notes that link to it) to the AI service the person chose, with their key (Credential Manager / Keystore). |
 | **Update check** (inside the page) | At start, every 2 hours and when the window comes back (an answer under 30 minutes old is reused), and from Settings → About. Laptop and phone. | The check talks to `api.github.com`; "Update now" downloads from `github.com/…/releases/download` (curl.exe on Windows, MainActivity on Android) | Looks for a newer "Build N" among this repo's releases (Build 33 and older: the old downloads repo). |
@@ -116,7 +116,7 @@ never) and when the app pushes new data; everything else runs only when opened.
 | `doc.rs` | Split a file into bullets and join back; **untouched bullets come back byte-for-byte** |
 | `merge.rs` | Three-way merge when someone else changed the file; clash parts |
 | `search.rs` | Ctrl+K search rules (typo-tolerant page names, ranking) |
-| `config.rs`, `edn.rs` | Read and edit `logseq/config.edn` in place |
+| `config.rs`, `edn.rs` | Read and edit `.thinky/config.edn` (or an older folder's `logseq/config.edn`) in place |
 | `date.rs`, `task.rs`, `text.rs` | Date formats · TODO/DOING/SCHEDULED/DEADLINE · link pieces, rename, mentions |
 | `capture.rs` | Quick capture: where a note goes and appending it safely |
 | `capture_box.rs` | The capture box's platform-free rules (pre-fill, Enter guard, sizes, page list order) |
@@ -258,8 +258,10 @@ NSIS installer adds its own uninstall entry and shortcuts; CI's Rename check cov
 | Android only: SharedPreferences `lean_ai` + Keystore key `thinky-ai-keys` | Settings → AI's Save key (AiKeys.kt: the key sealed with AES-GCM; Remove key deletes it) | AiKeys.kt, when a request is sent |
 | WebView2 data (localStorage etc.) | the web engine | the page (section 4, "Browser storage") |
 
-**Inside the vault** (all Logseq-compatible): `logseq/bak/` (backups/History), `logseq/.recycle/`
-(the bin — nothing is ever deleted), `assets/` (pictures), `logseq/config.edn` (edited in place).
+**Inside the vault** (all Logseq-compatible), in thinky's own folder: `.thinky/` in a folder thinky made
+(Build 64), `logseq/` in an older one (`app::own_dir`; renaming `.thinky` to `logseq` is all Logseq needs):
+`bak/` (backups/History), `.recycle/` (the bin — nothing is ever deleted), `config.edn` (edited in place),
+`thinky.json`, `.safety-<device>/`; and `assets/` (pictures).
 Short-lived temp files next to the files they replace: `.<file>.<pid>-<n>.tmp` (saves; ones over a
 day old are removed on the first save into a folder), `.rename-<pid>.tmp`, Android's
 `.capture-*.tmp`; `.list.tmp` in a safety copy. The watcher ignores dot-files, so they never show.

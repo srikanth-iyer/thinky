@@ -282,7 +282,7 @@ export class Tabs {
     const off = a && q.el.contains(a) ? a.getBoundingClientRect().top - r.top : null;
     p.obs?.disconnect();
     p.seq++; // a page still being drawn there stops
-    for (const o of p.outlines) this.app.keepCopy(o); // typing that couldn't be saved: a copy in logseq/bak (as draw does)
+    for (const o of p.outlines) this.app.keepCopy(o); // typing that couldn't be saved: a copy in .thinky/bak (as draw does)
     p.outlines = [];
     if (pi === 0) {
       const y = q.el.scrollTop;

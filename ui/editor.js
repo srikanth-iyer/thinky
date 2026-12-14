@@ -3,7 +3,7 @@
 // Saving is debounced; the backend merges changes made elsewhere meanwhile, or refuses and
 // the user chooses (the other version is kept as a backup copy).
 
-import { call, today, nowTime, noteLinkUrl, store } from './api.js';
+import { call, today, nowTime, noteLinkUrl, store, own } from './api.js';
 import { renderBlock, propsHtml, datesHtml, esc, PROP, MARKERS, hiddenKey, parseStamp, stampText, withPictureSize, playVideo, drawStamp } from './render.js';
 import { pickDate, caretRect, noteMenu, menu, formBox, confirmBox, slashChoices, pickPage } from './popups.js';
 import { keyOf, keyText } from './keys.js';
@@ -3013,7 +3013,7 @@ export class Outline {
         this.saveError = String(err); // (the clash screen's "Keep mine" checks it)
         if (this.quiet) { this.app.toast('Could not save “' + this.name + '”: ' + err, 6000); return; } // (notes being moved: move.js puts this page back itself)
         // Not saved (the file is locked or offline…): until a save goes through, this typing exists
-        // only here, so a copy goes to logseq/bak now (backupPending; one per version), and the save
+        // only here, so a copy goes to .thinky/bak now (backupPending; one per version), and the save
         // is tried again by itself: after 5 s, then 10, 20, 40, then every minute, typing or not.
         // (the message only the first time: not once a minute while the file stays offline)
         // (not when trying again can't help: the page's file was renamed or moved, or a clash waits for
@@ -3027,7 +3027,7 @@ export class Outline {
           clearTimeout(this.timer);
           this.timer = setTimeout(() => { if (this.el.isConnected && this.app.outlines.includes(this)) this.save(); }, this.retryMs);
         }
-        if (first || !again) this.app.toast('Couldn’t save “' + this.name + '”' + (again ? ' yet' : '') + ' (' + err + '). ' + (again ? 'Trying again; a' : 'A') + ' copy of your typing is kept in logseq/bak.', 6000);
+        if (first || !again) this.app.toast('Couldn’t save “' + this.name + '”' + (again ? ' yet' : '') + ' (' + err + '). ' + (again ? 'Trying again; a' : 'A') + ` copy of your typing is kept in ${own()}/bak.`, 6000);
       }
     })();
     const all = this.saving.finally(() => {
@@ -3152,7 +3152,7 @@ export class Outline {
 
   /** The page was changed here and somewhere else in the same notes: the clash screen (clash.js)
    *  shows both versions to choose from; until he chooses, this banner offers it again. Nothing on
-   *  the page is saved meanwhile (backupPending keeps copies of it in logseq/bak instead). */
+   *  the page is saved meanwhile (backupPending keeps copies of it in .thinky/bak instead). */
   showConflict() {
     this.showBanner(`<span>This page was also changed ${this.elsewhere()}, in the same notes as here. Nothing on this page is saved until you choose.</span>
       <span class="btn-row"><button class="btn" data-a="choose">Choose what to keep…</button></span>`);
@@ -3165,7 +3165,7 @@ export class Outline {
    *  same page open there was saved meanwhile), else another device or app. */
   elsewhere() { return this.fromSide ? 'on the other side of this window' : 'somewhere else (your phone, Claude or another app)'; }
 
-  /** Keep this device's version of the page in logseq/bak, unless this exact version is kept there
+  /** Keep this device's version of the page in .thinky/bak, unless this exact version is kept there
    *  already (or on its way: two calls at once make one copy). Throws if it can't be kept. */
   async backupMine(keepalive = false) {
     const key = docKey(this.doc);
@@ -3182,7 +3182,7 @@ export class Outline {
   }
 
   /** While a clash waits for his choice, or while the last save failed (the file locked or offline),
-   *  this page exists only here: a copy goes to logseq/bak when the clash first shows or the save
+   *  this page exists only here: a copy goes to .thinky/bak when the clash first shows or the save
    *  fails, and again when the app is put away or closed if he typed more since.
    *  Never throws (a problem goes to the problems log). */
   async backupPending(keepalive = false) {

@@ -27,7 +27,10 @@ its own.
   back byte for byte, so Logseq opens every file it saves.
 - Logseq can keep using the same folder, on the desktop or the phone, even while thinky has it open.
   When both change a page, thinky merges the two and never silently overwrites.
-- Its safety copies sit in a hidden `logseq/.safety-…` folder, which Logseq ignores.
+- Its safety copies sit in a hidden `.safety-…` folder inside `logseq/`, which Logseq ignores.
+- A new notes folder made by thinky keeps the app's settings, backups and bin in a hidden `.thinky`
+  folder, with the same files Logseq keeps in `logseq/`. To open it in Logseq too, rename `.thinky` to
+  `logseq`; thinky follows the rename.
 
 It works with Logseq's Markdown folders (Logseq 0.10 and its file-based graphs). It doesn't read
 Org-mode (`.org`) files or whiteboards, or Logseq's newer database version.

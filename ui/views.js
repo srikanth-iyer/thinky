@@ -408,7 +408,7 @@ export async function propsView(app, view, key) {
 // ---------------------------------------------------------------------------
 const SHOW_SAY = { show: 'Show', quiet: 'Quiet', icon: 'Icon', hidden: 'Hidden' };
 /** How this property shows on notes (Build 43, he asked Nov 10: on its own page too, not only in
- *  Settings → Look → Property display, Build 48). The same saved rule (logseq/thinky.json "propertyDisplay"),
+ *  Settings → Look → Property display, Build 48). The same saved rule (.thinky/thinky.json "propertyDisplay"),
  *  so a change in either place is the other's too; read fresh before each save. */
 function propShowRow(app, key) {
   const row = h('div', 'prop-show-row');

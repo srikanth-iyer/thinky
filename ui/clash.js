@@ -7,8 +7,8 @@
 // nothing (unless one side already has all the other's notes: that side; or keeping both would put
 // a note's words on the page more times than either version has them: the usual suggestion).
 // Keeping a choice first saves a backup copy of each version that loses something
-// (logseq/bak), then saves the page as usual (merging anything newer).
-import { call } from './api.js';
+// (.thinky/bak), then saves the page as usual (merging anything newer).
+import { call, own } from './api.js';
 import { renderBlock, esc } from './render.js';
 import { h, ICON } from './dom.js';
 import { docKey } from './editor.js';
@@ -254,7 +254,7 @@ export async function openClash(o, copy = null) {
       ${copy ? '' : `<div class="cl-base"><span class="cl-h"><i class="base"></i>Before both changes</span><div class="cl-notes">${it.props ? propsHtml(it.base) : it.base.length ? notesHtml(it.base, minDepth(it)) : '<p class="cl-none">(not there yet)</p>'}</div></div>`}
     </section>`).join('')}</div>
     <footer class="panel-foot cl-foot">
-      <p class="note">${copy ? 'The page as it is now is saved as a backup copy in <code>logseq/bak</code> first, and the copy goes to the bin afterwards, so nothing is lost.' : 'The version you don’t keep is saved as a backup copy in <code>logseq/bak</code>, so nothing is lost.'}</p>
+      <p class="note">${copy ? `The page as it is now is saved as a backup copy in <code>${own()}/bak</code> first, and the copy goes to the bin afterwards, so nothing is lost.` : `The version you don’t keep is saved as a backup copy in <code>${own()}/bak</code>, so nothing is lost.`}</p>
       <div class="btn-row">
         <button type="button" class="btn ghost" data-c="later">${copy ? 'Cancel' : 'Decide later'}</button>
         ${whole ? `<button type="button" class="btn ghost" data-c="theirs">${copy ? 'Use the copy' : 'Use the other copy'}</button><button type="button" class="btn" data-c="mine">${copy ? 'Keep this page' : 'Keep this device’s'}</button>`
@@ -337,7 +337,7 @@ async function keep(o, c, asked, wholeSide, items, picks, sides, close = () => {
     doc = { preamble, blocks, indent: c.theirs.indent, crlf: c.theirs.crlf };
   }
   // a backup copy of each version that loses something (this device's: unless that exact version
-  // is in logseq/bak already, from when the clash showed); and this device's anyway if it changed
+  // is in .thinky/bak already, from when the clash showed); and this device's anyway if it changed
   // since it was compared (a note typed in while comparing isn't in the choices)
   try {
     if (copy) await o.backupMine(); // (the page as it was, before the copy's notes come in)
@@ -364,12 +364,12 @@ async function keep(o, c, asked, wholeSide, items, picks, sides, close = () => {
   if (copy) {
     if (o.conflict || o.dirty) { o.app.toast('The page couldn’t be saved yet, so the copy was left where it is.', 6000); return true; }
     try { await call('bin_copy', { copy: copy.copy }); } catch (err) { o.app.toast(String(err?.message ?? err), 6000); return true; }
-    o.app.toast('Merged. The copy is in the bin, and the page as it was is in logseq/bak.', 4500);
+    o.app.toast(`Merged. The copy is in the bin, and the page as it was is in ${own()}/bak.`, 4500);
     o.app.copyMerged?.(copy.copy);
     return true;
   }
   const lost = sides.includes('mine') || sides.includes('theirs'); // ("both" loses nothing)
-  if (!o.conflict) o.app.toast(lost ? 'Kept your choice; the other version is in logseq/bak.' : items.length ? 'Kept both.' : 'Saved.', 3500);
+  if (!o.conflict) o.app.toast(lost ? `Kept your choice; the other version is in ${own()}/bak.` : items.length ? 'Kept both.' : 'Saved.', 3500);
   return true;
 }
 
@@ -377,12 +377,12 @@ async function keep(o, c, asked, wholeSide, items, picks, sides, close = () => {
  *  before the clash screen, a whole version each, on the page's banner. */
 function wholeChoice(o, err) {
   if (err) o.app.toast('Couldn’t compare the two versions: ' + err, 6000);
-  o.showBanner(`<span>This page was also changed ${o.elsewhere()}, and the two versions couldn’t be compared note by note. Nothing on this page is saved until you choose. The version you don’t keep is saved as a backup copy in <code>logseq/bak</code>.</span>
+  o.showBanner(`<span>This page was also changed ${o.elsewhere()}, and the two versions couldn’t be compared note by note. Nothing on this page is saved until you choose. The version you don’t keep is saved as a backup copy in <code>${own()}/bak</code>.</span>
     <span class="btn-row"><button class="btn" data-a="choose">Try again</button><button class="btn ghost" data-a="theirs">Use the other version</button><button class="btn" data-a="mine">Keep mine</button></span>`);
   o.banner.onclick = async (e) => {
     const a = e.target.closest('[data-a]')?.dataset.a;
     if (a === 'choose') { o.showConflict(); return; }
-    if (a === 'mine') { // the file's version goes to logseq/bak first (app.rs save, with force)
+    if (a === 'mine') { // the file's version goes to .thinky/bak first (app.rs save, with force)
       while (o.saving) await o.saving; // a save already on its way finishes first, then this one, forced
       o.dirty = true;
       o.conflict = false;

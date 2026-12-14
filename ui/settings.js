@@ -5,7 +5,7 @@
 // shortcut key), Help (send feedback, problems log). The tab shows in the address (#/settings/look) and the last one
 // is remembered.
 
-import { call, store, nowTime, isApp, isAndroid, assetUrl, today } from './api.js';
+import { call, store, nowTime, isApp, isAndroid, assetUrl, today, own } from './api.js';
 import { esc, PROP_SHOWS, MARK_COLORS, builtinHidden, propsHtmlAs, renderBlock, whenText } from './render.js';
 import { h, ICON, BRAND, plural, SETTINGS_TABS, motionOn, smoothDetails, resize } from './dom.js';
 import { promptBox, confirmBox } from './popups.js';
@@ -291,7 +291,7 @@ function picturesBox(app, r) {
   // a click on a picture or its name shows it big (the notes' own picture view; a click or Esc closes it)
   box.addEventListener('click', (e) => { const o = e.target.closest('.pic-open'); if (o) app.showImage(o.dataset.src); });
   // "Where was it used?": no note uses it now, so its notes are looked for in the older copies of the
-  // pages (core older.rs: logseq/bak, the safety copies, the backups when on), shown under its row;
+  // pages (core older.rs: .thinky/bak, the safety copies, the backups when on), shown under its row;
   // "Open <page>" asks first (the note isn't on the page now). Again: closes it.
   box.addEventListener('click', async (e) => {
     const btn = e.target.closest('.pic-older');
@@ -315,7 +315,7 @@ function picturesBox(app, r) {
     try { hits = await call('picture_in_older', { picture: btn.dataset.p, kind: on ? bk.kind : '', dest: on ? bk.dest : '' }); }
     catch (err) { ctx.innerHTML = `<p class="err">${esc(said(err))}</p>`; return; }
     const FROM = { bak: 'backup by', copy: 'safety copy made by', zip: 'snapshot', git: 'git backup' };
-    const where = `<code>logseq/bak</code>, the safety copies${on ? ' and your backups' : ''}`;
+    const where = `<code>${own()}/bak</code>, the safety copies${on ? ' and your backups' : ''}`;
     ctx.innerHTML = !hits.length
       ? `<p class="note">Not in any older copy of your pages (looked in ${where}). It may have been pasted and never kept in a note, or it was used before the oldest copy.</p>`
       : `<p class="note">${hits.length === 1 ? 'A note used it' : `${hits.length} notes used it`} in older copies of your pages (newest first):</p>
@@ -331,7 +331,7 @@ function picturesBox(app, r) {
     if (!k) return;
     const ok = await confirmBox({
       title: k === 1 ? 'Move this picture to the bin?' : `Move these ${k} pictures to the bin?`,
-      body: `${k === 1 ? 'It goes' : 'They go'} to the bin, <code>logseq/.recycle</code> in your notes folder (where deleted pages go), so nothing is lost; there ${k === 1 ? 'its name says' : 'each one’s name says'} where it came from (it starts with “assets%2F”). To bring one back: Settings → Safety → Deleted pages and pictures → Pictures → Put back. A picture a note has started using since the check stays where it is.`,
+      body: `${k === 1 ? 'It goes' : 'They go'} to the bin, <code>${own()}/.recycle</code> in your notes folder (where deleted pages go), so nothing is lost; there ${k === 1 ? 'its name says' : 'each one’s name says'} where it came from (it starts with “assets%2F”). To bring one back: Settings → Safety → Deleted pages and pictures → Pictures → Put back. A picture a note has started using since the check stays where it is.`,
       ok: 'Move to the bin',
     });
     if (!ok) return;
@@ -345,7 +345,7 @@ function picturesBox(app, r) {
       r.unused_pictures = r.unused_pictures.filter(([p]) => !moved.has(p));
       r.unused_pictures_bytes = r.unused_pictures.reduce((n, [, b]) => n + b, 0);
       const left = res.skipped.length;
-      box.innerHTML = `<h4>Pictures nothing uses</h4>${okLine(`Moved ${plural(m, 'picture')} to the bin (<code>logseq/.recycle</code>).`)}
+      box.innerHTML = `<h4>Pictures nothing uses</h4>${okLine(`Moved ${plural(m, 'picture')} to the bin (<code>${own()}/.recycle</code>).`)}
         ${left ? `<p class="note"><b>${left} stayed where ${left === 1 ? 'it was' : 'they were'}:</b></p>${list(res.skipped.map(([p, why]) => `${p}: ${why}`))}` : ''}`;
       app.toast(`Moved ${plural(m, 'picture')} to the bin.`);
       app.binChanged?.();
@@ -507,8 +507,8 @@ async function useHere(app, list) {
   const ask = confirmBox({
     title: empty ? 'Start a new notes folder here?' : 'Start a notes folder among other things?',
     body: (empty
-      ? `${nm} is empty. It gets the folders <code>pages</code> and <code>journals</code> and a small settings file, <code>logseq/config.edn</code>: the layout Logseq uses, so Logseq can open it too.`
-      : `${nm} already holds ${things}, but no notes. The folders <code>pages</code>, <code>journals</code> and <code>logseq</code> would be added beside them; nothing that’s there is changed. <b>A folder of its own</b> keeps notes apart from everything else: Cancel, then <b>New folder</b>.`)
+      ? `${nm} is empty. It gets the folders <code>pages</code> and <code>journals</code> and a small settings folder, <code>.thinky</code>. To open it in Logseq too, rename <code>.thinky</code> to <code>logseq</code>.`
+      : `${nm} already holds ${things}, but no notes. The folders <code>pages</code>, <code>journals</code> and <code>.thinky</code> would be added beside them; nothing that’s there is changed. <b>A folder of its own</b> keeps notes apart from everything else: Cancel, then <b>New folder</b>.`)
       + '<label class="toggle pk-tour"><input type="checkbox" checked> Add the short tour (4 pages)</label>',
     ok: empty ? 'Start here' : 'Start here anyway',
   });
@@ -715,7 +715,7 @@ function captureCard(app) {
   const card = h('div', 'card');
   const where = free('where', (n) => document.querySelector(`[name="${n}"]`)); // (one choice per copy of Settings)
   card.innerHTML = `<h2>Quick capture</h2>
-    <p class="note">What gets added when you share something to the app (phone share menu, the widget’s +, the shortcut key and “Send to today’s journal” from the browser extension on the laptop). Same settings as Logseq’s, kept in <code>logseq/config.edn</code>, so Logseq uses them too.
+    <p class="note">What gets added when you share something to the app (phone share menu, the widget’s +, the shortcut key and “Send to today’s journal” from the browser extension on the laptop). Same settings as Logseq’s, kept in <code>${own()}/config.edn</code>, so Logseq uses them too.
     <br><code>{time}</code> = time, <code>{date}</code> = today’s date, <code>{text}</code> = what you shared or typed, <code>{url}</code> = its web address (or the picture).</p>
     <label class="field">Shared text and links<input data-f="text" value="${esc(c.capture_text)}"></label>
     <label class="field">Shared pictures<input data-f="media" value="${esc(c.capture_media)}"></label>
@@ -892,13 +892,13 @@ function windowsCard(app) {
   return card;
 }
 
-/** The bin (logseq/.recycle, like Logseq): deleted pages (the newest 50) and, in a section of their
+/** The bin (.thinky/.recycle, like Logseq): deleted pages (the newest 50) and, in a section of their
  *  own, every picture "Check this folder" moved there, newest move first; "Put back" returns one to
  *  exactly where it was (its name in the bin says so, see core/src/app/pictures.rs). */
 /** Property display (Build 37, he asked Nov 6): how each property shows on the notes, for any
  *  property: Show, Quiet (smaller, lighter), Icon (a small sign; its words on hover) or Hidden (like
  *  id::), and an optional mark (a thin coloured line down the note's left edge). Saved in the notes
- *  folder (logseq/thinky.json) so the laptop and the phone agree; render.js applies it. */
+ *  folder (.thinky/thinky.json) so the laptop and the phone agree; render.js applies it. */
 /** Settings' tab row on a phone (Build 43, he asked Nov 10: it wasn't plain that the tabs scroll): a small
  *  ‹ / › at an edge while tabs are hidden past it (a press scrolls the row that way; screen readers skip
  *  them, the tabs themselves are reachable), and the first time the row doesn't fit, a short nudge of it.
@@ -1093,7 +1093,7 @@ function propDisplayCard(app) {
     <div class="pd-note"${rule.mark ? ` data-mark="${rule.mark}"` : ''}><i class="pd-dot"></i><div class="pd-w">Draft the talk${propsHtmlAs(props, { by: { icon: '●', ...rule } })}</div></div></figure>`;
   card.innerHTML = `<h2>Property display</h2><p class="note">Choose how a property shows on your notes. Here is one note with <code>by:: claude</code> under each choice:</p>
     <div class="pd-demo" aria-label="Examples">${ex('Show', 'as usual', { show: 'show' })}${ex('Quiet', 'smaller, lighter', { show: 'quiet' })}${ex('Icon', 'its words on hover', { show: 'icon' })}${ex('Hidden', 'kept, not shown', { show: 'hidden' })}${ex('+ Mark', 'a line beside it', { show: 'show', mark: 'blue' })}</div>
-    <p class="note small">A mark goes with any of the four. A hidden property is still there: the note menu’s “Show hidden properties” shows it. Saved in your notes folder (<code>logseq/thinky.json</code>), so your laptop and phone agree. Each property’s own page (Properties → its name) has the same choice. Properties Logseq is told to hide (<code>:block-hidden-properties</code> in <code>config.edn</code>) are hidden here too.</p>
+    <p class="note small">A mark goes with any of the four. A hidden property is still there: the note menu’s “Show hidden properties” shows it. Saved in your notes folder (<code>${own()}/thinky.json</code>), so your laptop and phone agree. Each property’s own page (Properties → its name) has the same choice. Properties Logseq is told to hide (<code>:block-hidden-properties</code> in <code>config.edn</code>) are hidden here too.</p>
     <ul class="rows prop-rules"></ul>
     <form class="prop-add"><input class="prop-new" list="prop-keys" placeholder="A property’s name, e.g. by" aria-label="A property’s name" autocomplete="off" spellcheck="false"><datalist id="prop-keys"></datalist><button class="btn small" type="submit">Add</button></form>`;
   const list = $('.prop-rules', card), add = $('.prop-add', card), input = $('.prop-new', card);
@@ -1200,12 +1200,12 @@ function backupCard(app) {
 
 function binCard(app) {
   const card = h('div', 'card');
-  card.innerHTML = `<h2>Deleted pages and pictures</h2><p class="note">Pages you delete, and pictures moved here from “Check this folder”, wait in the bin (<code>logseq/.recycle</code> in your notes folder, like Logseq). Bring one back with Restore or Put back.</p>
+  card.innerHTML = `<h2>Deleted pages and pictures</h2><p class="note">Pages you delete, and pictures moved here from “Check this folder”, wait in the bin (<code>${own()}/.recycle</code> in your notes folder, like Logseq). Bring one back with Restore or Put back.</p>
     <ul class="rows bin bin-pages"></ul><h3 class="bin-pics-h" hidden>Pictures</h3><ul class="rows bin bin-pics" hidden></ul>`;
   const pages = $('.bin-pages', card);
   const pics = $('.bin-pics', card);
   const when = (r) => new Date(r.when * 1000).toLocaleDateString();
-  const thumb = (r) => `<img class="bin-th" src="${esc(assetUrl('logseq/.recycle/' + encodeURIComponent(r.file)))}" alt="" loading="lazy">`;
+  const thumb = (r) => `<img class="bin-th" src="${esc(assetUrl(own() + '/.recycle/' + encodeURIComponent(r.file)))}" alt="" loading="lazy">`;
   const draw = async () => {
     let items = [];
     try { items = await call('recycled'); } catch { /* none */ }
@@ -1213,7 +1213,7 @@ function binCard(app) {
     const q = items.filter((r) => r.picture); // newest move first (the list comes newest first)
     pages.innerHTML = p.slice(0, 50).map((r) => `<li><button type="button" class="bin-see" data-see="${esc(r.file)}" title="See this page">${esc(r.name)}</button><span class="meta">${when(r)}</span><button class="btn ghost small" data-f="${esc(r.file)}">Restore</button></li>`).join('')
       || '<li class="note">No deleted pages.</li>';
-    pics.innerHTML = q.map((r) => `<li><button type="button" class="bin-see bin-pic" data-src="${esc(assetUrl('logseq/.recycle/' + encodeURIComponent(r.file)))}" title="See this picture">${thumb(r)}${esc(r.picture.replace(/^assets\//i, ''))}</button><span class="meta">${when(r)}</span><button class="btn ghost small" data-f="${esc(r.file)}" data-pic>Put back</button></li>`).join('');
+    pics.innerHTML = q.map((r) => `<li><button type="button" class="bin-see bin-pic" data-src="${esc(assetUrl(own() + '/.recycle/' + encodeURIComponent(r.file)))}" title="See this picture">${thumb(r)}${esc(r.picture.replace(/^assets\//i, ''))}</button><span class="meta">${when(r)}</span><button class="btn ghost small" data-f="${esc(r.file)}" data-pic>Put back</button></li>`).join('');
     pics.hidden = $('.bin-pics-h', card).hidden = !q.length;
   };
   card.addEventListener('error', (e) => { if (e.target.tagName === 'IMG') e.target.classList.add('broken'); }, true);
@@ -1241,12 +1241,12 @@ function binCard(app) {
 
 /** Safety copies (core/src/app/safety.rs): the notes changed in the last 3 days, copied each time the
  *  folder opens, and a note's earlier text when it was changed or removed somewhere else; kept in the
- *  notes folder (logseq/.safety-<device>), so both devices' show, each saying who made it. Open a copy, then a
+ *  notes folder (.thinky/.safety-<device>), so both devices' show, each saying who made it. Open a copy, then a
  *  note, to read it as it was and put that version back. */
 function safetyCard(app) {
   const card = h('div', 'card');
   card.innerHTML = `<h2>Safety copies</h2>
-    <p class="note">Each time your notes folder opens, the app keeps a copy of the notes changed in the last 3 days. When a note is changed or removed somewhere else (your ${isAndroid ? 'computer' : 'phone'}, Claude, another app), the app also keeps its text from before. The copies are kept in your notes folder, in hidden folders in <code>logseq</code> (<code>.safety-computer-…</code>, <code>.safety-phone-…</code>, which Logseq leaves alone), so Google Drive keeps them in the cloud too, and your computer’s and your phone’s both show here. Each keeps its newest 15, one a day for the last week, and every earlier text from the last week; all of them together at most about 100 MB (the oldest go first). If a note gets damaged or overwritten, open a copy and put the earlier version back.</p>
+    <p class="note">Each time your notes folder opens, the app keeps a copy of the notes changed in the last 3 days. When a note is changed or removed somewhere else (your ${isAndroid ? 'computer' : 'phone'}, Claude, another app), the app also keeps its text from before. The copies are kept in your notes folder, in hidden folders in <code>${own()}</code> (<code>.safety-computer-…</code>, <code>.safety-phone-…</code>, which Logseq leaves alone), so Google Drive keeps them in the cloud too, and your computer’s and your phone’s both show here. Each keeps its newest 15, one a day for the last week, and every earlier text from the last week; all of them together at most about 100 MB (the oldest go first). If a note gets damaged or overwritten, open a copy and put the earlier version back.</p>
     <div class="sc"></div>`;
   const body = $('.sc', card);
   const when = (s) => new Date(s * 1000).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
@@ -1293,14 +1293,14 @@ function safetyCard(app) {
       if (!e.target.closest('[data-a="put-back"]')) return;
       const ok = await confirmBox({
         title: `Put back this version of “${n.name}”?`,
-        body: `The note will read as it did ${before ? 'before it was changed somewhere else' : `on ${esc(asOf)}`}. Its text as it is now is kept first, as a backup copy in <code>logseq/bak</code>.`,
+        body: `The note will read as it did ${before ? 'before it was changed somewhere else' : `on ${esc(asOf)}`}. Its text as it is now is kept first, as a backup copy in <code>${own()}/bak</code>.`,
         ok: 'Put it back',
       });
       if (!ok) return;
       try {
         const r = await call('safety_restore', { id, path, before });
         if (r.changed) {
-          app.toast(`Put back “${r.name}”. The text it replaced is in logseq/bak.`, 5000);
+          app.toast(`Put back “${r.name}”. The text it replaced is in ${own()}/bak.`, 5000);
           await app.refreshNames();
           for (const o of app.outlines) if (o.path === r.path) await o.reload(); // an open page shows it
         } else app.toast('The note already reads like this.');
@@ -1314,7 +1314,7 @@ function safetyCard(app) {
 
 // Settings → Typing & keys → Keyboard shortcuts (laptop). Build 48 (his requests of Nov 13): the keys
 // that can change, in groups, each with a Change button (press the new keys; a warning when another
-// action already has them; saved in logseq/config.edn :shortcuts, where Logseq reads them too, with
+// action already has them; saved in .thinky/config.edn :shortcuts, where Logseq reads them too, with
 // "Back to default" and "Turn off"), then the fixed keys as a table in groups (they were one long
 // sentence). The fixed editing keys stay fixed (his pick).
 /** @type {[string, [string, string][]][]} */ // (each group: its name, then [label, action] rows)
@@ -1349,11 +1349,11 @@ function keysCard(app) {
   const keysOf = (a) => (app.keyMap[a] || []);
   // (no keys: "turned off" when config.edn turned it off, "none" when it has no key to begin with)
   const cell = (a) => (keysOf(a).length ? keysOf(a).map(keyHtml).join(' <span class="or">or</span> ') : `<span class="note">${set.has(a) ? 'turned off' : 'none'}</span>`);
-  const row = ([label, a]) => `<tr data-a="${esc(a)}"><td>${esc(label)}</td><td class="kk">${cell(a)}${set.has(a) ? ' <span class="mine" title="Set in logseq/config.edn">changed</span>' : ''}</td>
+  const row = ([label, a]) => `<tr data-a="${esc(a)}"><td>${esc(label)}</td><td class="kk">${cell(a)}${set.has(a) ? ` <span class="mine" title="Set in ${own()}/config.edn">changed</span>` : ''}</td>
     <td class="kc"><button type="button" class="btn ghost small k-change" aria-label="Change the keys for ${esc(label)}">Change</button></td></tr>`;
   const groups = (list, fn, cols) => list.map(([g, rows]) => `<tbody><tr class="kg"><th colspan="${cols}" scope="colgroup">${esc(g)}</th></tr>${rows.map(fn).join('')}</tbody>`).join('');
   card.innerHTML = `<h2>Keyboard shortcuts</h2>
-    <p class="note">Change a shortcut: press <b>Change</b>, then the new keys (with Ctrl or Alt, an F-key, or for going places two keys one after the other like <kbd>g</kbd> <kbd>j</kbd>). It’s saved in <code>logseq/config.edn</code> (<code>:shortcuts</code>), where Logseq reads the ones it has too (a few do slightly different things there).</p>
+    <p class="note">Change a shortcut: press <b>Change</b>, then the new keys (with Ctrl or Alt, an F-key, or for going places two keys one after the other like <kbd>g</kbd> <kbd>j</kbd>). It’s saved in <code>${own()}/config.edn</code> (<code>:shortcuts</code>), where Logseq reads the ones it has too (a few do slightly different things there).</p>
     <table class="keys keys-change">${groups(KEY_ROWS, row, 3)}</table>
     <h3 class="keys-h">Fixed keys</h3>
     <table class="keys keys-fixed">${groups(FIXED, ([k, what]) => `<tr><td>${esc(what)}</td><td class="kk">${k.split(' / ').map((x) => x.split(' ').map((y) => `<kbd>${esc(y)}</kbd>`).join(' ')).join(' / ')}</td></tr>`, 2)}</table>`;

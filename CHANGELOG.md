@@ -14,6 +14,16 @@ From Build 41 these versions are the app's own: they show in Settings → About 
 title on GitHub, and updates compare them, so a release is newer when its version is higher, whichever part
 went up. Build 40 and older still update to it (each release keeps a signature file made their way).
 
+## Build 64 · version 0.6.13 (December 2026)
+
+- thinky's own folder (he asked Dec 12): a new notes folder keeps the app's settings, backups and bin in a
+  hidden folder `.thinky` instead of one named `logseq`, so nothing in it looks like another app's. Inside are
+  the same files as before (`config.edn`, `thinky.json`, `bak/`, `.recycle/`, `.safety-…`), so renaming
+  `.thinky` to `logseq` is all Logseq needs, and thinky follows the rename. A folder that already has
+  `logseq/` keeps using it: nothing moves. With both, `.thinky` is used when it holds `config.edn`, and
+  History still lists Logseq's own backups from `logseq/bak` (app.rs `own_dir`). The app's messages name the
+  folder in use, and the tour says where things live (tests: core/tests/own_folder.rs).
+
 ## Build 63 · version 0.6.12 (December 2026)
 
 - A new note at the top of a page (he asked in his notes, Dec 1): a small faint "+" sits in the first note's

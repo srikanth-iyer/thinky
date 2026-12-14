@@ -1,12 +1,12 @@
-// A page's History ("History…" in its ⋯ menu): its earlier versions, from the backups in logseq/bak
-// (Logseq's and this app's) and the safety copies in logseq/.safety-<device>, this device's and the other
+// A page's History ("History…" in its ⋯ menu): its earlier versions, from the backups in .thinky/bak
+// (Logseq's and this app's) and the safety copies in .thinky/.safety-<device>, this device's and the other
 // one's (core/src/app/history.rs), newest first, each with when, where it came from (which device
 // made a copy) and how it differs from the page now. One opens drawn like the
 // page, read-only (Outline with preview); "Put this version back" keeps the page's text as it is now
-// in logseq/bak first (history_keep), then the page's editor saves the version the usual way
+// in .thinky/bak first (history_keep), then the page's editor saves the version the usual way
 // (Outline.putBack: one Undo step; a change made elsewhere meanwhile is merged in, or the clash
 // screen asks). Refused while a clash on the page waits, or for a file that isn't UTF-8 text.
-import { call, isAndroid } from './api.js';
+import { call, isAndroid, own } from './api.js';
 import { esc, propsHtml, visibleProps, whenText } from './render.js';
 import { h, ICON, BRAND, plural, fadeAway } from './dom.js';
 import { Outline, docKey } from './editor.js';
@@ -23,7 +23,7 @@ const FROM = {
   'logseq-computer': 'Backup made by Logseq on your computer',
   logseq: 'Backup made by Logseq',
   app: 'Backup made by this app',
-  bak: 'Backup copy in logseq/bak',
+  bak: 'Backup copy',
   copy: 'Safety copy',
   before: 'Before a change made elsewhere',
 };
@@ -49,7 +49,7 @@ export async function openHistory(app, o) {
   box.setAttribute('aria-labelledby', 'hv-title');
   box.innerHTML = `<header class="panel-head"><div class="hv-top"><h2 id="hv-title">History of “${esc(o.name)}”</h2>
       <button type="button" class="icon-btn" data-h="close" aria-label="Close" title="Close (Esc)">${ICON.winClose}</button></div>
-      <p class="note">Earlier versions of this page, newest first: backups in <code>logseq/bak</code> and the safety copies (this ${DEVICE}’s and your ${isAndroid ? 'computer' : 'phone'}’s).</p></header>
+      <p class="note">Earlier versions of this page, newest first: backups in <code>${own()}/bak</code> and the safety copies (this ${DEVICE}’s and your ${isAndroid ? 'computer' : 'phone'}’s).</p></header>
     <div class="panel-body hv-body">${BRAND.wait('Looking for earlier versions…', 'p', 'hv-wait')}</div>
     <footer class="panel-foot" hidden></footer>`;
   back.append(box);
@@ -111,13 +111,13 @@ export async function openHistory(app, o) {
     if (!doc.blocks.length) host.before(h('p', 'note', 'This version of the page is empty.'));
     new Outline(host, { info: { name: o.name, path: o.path, exists: true, journal: o.journal }, doc, hash: '', readonly: true }, app, { preview: true });
     foot.hidden = r.same;
-    foot.innerHTML = `<p class="note">What the page says now is kept first, as a backup copy in <code>logseq/bak</code>.</p>
+    foot.innerHTML = `<p class="note">What the page says now is kept first, as a backup copy in <code>${own()}/bak</code>.</p>
       <div class="btn-row"><button type="button" class="btn" data-h="put">Put this version back</button></div>`;
     body.scrollTop = 0;
     body.querySelector('[data-h="list"]').focus({ preventScroll: true });
   };
 
-  // first the page's own text as it is now, kept in logseq/bak; then the editor saves the version
+  // first the page's own text as it is now, kept in .thinky/bak; then the editor saves the version
   const putBack = async () => {
     if (!shown || busy) return;
     const { v } = shown;

@@ -9,7 +9,7 @@ const HIDDEN_PROPS = new Set(['id', 'collapsed', 'ls-type', 'hl-type', 'hl-page'
   'template-including-parent', 'background-color', 'background_color']);
 // Property display (Build 37, he asked Nov 6): per property, Show (as usual), Quiet (smaller and
 // lighter), Icon (a small sign, the words on hover) or Hidden (like id::); and a mark, a thin
-// coloured line down the left of a note that has it. Kept in the notes folder (logseq/thinky.json,
+// coloured line down the left of a note that has it. Kept in the notes folder (.thinky/thinky.json,
 // "propertyDisplay": { key: { show, icon, mark } }) so every device agrees. Logseq's own
 // :block-hidden-properties (config.edn) hide too. Nothing about any one property is built in.
 let RULES = {};
