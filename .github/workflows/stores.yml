@@ -13,6 +13,14 @@
 #            Federation, and gives a 10-minute token for the Chrome Web Store only)
 # A store whose settings are missing is skipped with a note. The steps run scripts/extension_store.py
 # with no third-party action and nothing installed.
+#
+# The `play` job (he asked, Dec 17, 2026) sends the released Android bundle, thinky-play.aab, to a Google
+# Play test track (the closed test) with scripts/play_store.py. Same environment and the same Google
+# sign-in as Chrome (no stored key), plus:
+#   vars     PLAY_TRACK (the track's name: "alpha" is Play's own Closed testing track). Until it is set
+#            the job only says "not set up", so nothing reaches the testers before he switches it on.
+# After a release it sends that release (the newest build-N, made from the commit that was built); by
+# hand (Actions → stores → Run workflow) it sends the release whose number is typed in, or the newest.
 name: stores
 
 on:
@@ -21,6 +29,11 @@ on:
     types: [completed]
     branches: [main]
   workflow_dispatch:
+    inputs:
+      build:
+        description: "Google Play: the release to send (its number, e.g. 65; empty = the newest)"
+        required: false
+        default: ""
 
 # one at a time, never cancelled half way (a store could be left with an upload and no review asked)
 concurrency:
@@ -66,3 +79,57 @@ jobs:
           GCP_SERVICE_ACCOUNT: ${{ vars.GCP_SERVICE_ACCOUNT }}
           CWS_PUBLISHER_ID: ${{ vars.CWS_PUBLISHER_ID }}
         run: python3 scripts/extension_store.py chrome "$RUNNER_TEMP/thinky-highlights.zip"
+
+  # Google Play: the released bundle to the closed test track (scripts/play_store.py). A job of its own,
+  # so Play and the extension stores never hold each other up.
+  play:
+    # (the same runs as `stores`: after a build that passed, a push's on main, or by hand from main)
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' || github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    environment: stores
+    permissions:
+      contents: read # (read the releases)
+      id-token: write # GitHub's own sign-in token for this run, which Google is set up to trust
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # main as it is now (the script; the bundle comes from the release, not from this checkout)
+          sparse-checkout: scripts
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: The release's Play bundle
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PLAY_TRACK: ${{ vars.PLAY_TRACK }}
+          BUILD: ${{ github.event.inputs.build }}
+          RELEASED_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          # not switched on: nothing to fetch (play_store.py says "not set up")
+          if [ -z "$PLAY_TRACK" ]; then echo "tag=" >> "$GITHUB_OUTPUT"; exit 0; fi
+          if [ -n "$BUILD" ]; then
+            # by hand, a number typed in: that release (digits only)
+            [[ "$BUILD" =~ ^[0-9]+$ ]] || { echo "::error::\"$BUILD\" isn't a build number."; exit 1; }
+            TAG="build-$((10#$BUILD))" # (as a number: "065" is build-65)
+          else
+            # the newest build-N release here (all pages)
+            TAG=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" | jq -s -r '[(add // [])[] | select(.draft | not) | .tag_name | select(test("^build-[0-9]+$")) | ltrimstr("build-") | tonumber] | max // empty | "build-\(.)"')
+            [ -n "$TAG" ] || { echo "::error::No build-N release here."; exit 1; }
+          fi
+          REL=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG")
+          # after a release: it must be the one made from the commit that was just built
+          if [ -n "$RELEASED_SHA" ] && [ "$(jq -r .target_commitish <<< "$REL")" != "$RELEASED_SHA" ]; then
+            echo "::notice title=Google Play::The newest release, $TAG, wasn't made from the commit just built ($RELEASED_SHA): nothing sent."
+            echo "tag=" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p thinky-play.aab -D "$RUNNER_TEMP/play"
+          { echo "tag=$TAG"; echo "title=$(jq -r .name <<< "$REL")"; } >> "$GITHUB_OUTPUT"
+      - name: Google Play
+        if: steps.release.outputs.tag != '' || vars.PLAY_TRACK == ''
+        env:
+          GCP_WIF_PROVIDER: ${{ vars.GCP_WIF_PROVIDER }}
+          GCP_SERVICE_ACCOUNT: ${{ vars.GCP_SERVICE_ACCOUNT }}
+          PLAY_TRACK: ${{ vars.PLAY_TRACK }}
+          TITLE: ${{ steps.release.outputs.title }}
+        run: python3 scripts/play_store.py upload "$RUNNER_TEMP/play/thinky-play.aab" "${TITLE:-not set up}"

@@ -211,24 +211,26 @@ def edge(data, env=os.environ, http=http, sleep=time.sleep):
 
 # ---- Chrome
 
-def github_oidc_token(audience, env=os.environ, http=http):
-    """GitHub's own short-lived sign-in token for this workflow run (needs `id-token: write`)."""
+def github_oidc_token(audience, env=os.environ, http=http, who="Chrome"):
+    """GitHub's own short-lived sign-in token for this workflow run (needs `id-token: write`).
+    `who` names the store in the error lines (Chrome here, Google Play for play_store.py)."""
     url, bearer = env.get("ACTIONS_ID_TOKEN_REQUEST_URL"), env.get("ACTIONS_ID_TOKEN_REQUEST_TOKEN")
     if not url or not bearer:
-        fail("Chrome: no GitHub sign-in token (the job needs `permissions: id-token: write`).")
+        fail(f"{who}: no GitHub sign-in token (the job needs `permissions: id-token: write`).")
     sep = "&" if "?" in url else "?"  # (GitHub's address already has a query)
     status, _, text = http("GET", url + sep + "audience=" + urllib.parse.quote(audience, safe=""), {"Authorization": "bearer " + bearer})
     token = as_json(text).get("value")
     if status != 200 or not token:
-        fail(f"Chrome: GitHub gave no sign-in token (HTTP {status}).")
+        fail(f"{who}: GitHub gave no sign-in token (HTTP {status}).")
     return token
 
 
-def google_token(env=os.environ, http=http):
-    """A 10-minute Google access token for the Chrome Web Store, by Workload Identity Federation:
-    GitHub's token → Google's STS (a federated token) → the service account's token (chromewebstore only)."""
+def google_token(env=os.environ, http=http, scope=CWS_SCOPE, who="Chrome"):
+    """A 10-minute Google access token for one store, by Workload Identity Federation:
+    GitHub's token → Google's STS (a federated token) → the service account's token, good for `scope`
+    only (the Chrome Web Store here; play_store.py asks for Google Play's). `who` names the store in errors."""
     provider = env["GCP_WIF_PROVIDER"].strip().strip("/")  # projects/<number>/locations/global/workloadIdentityPools/<pool>/providers/<provider>
-    jwt = github_oidc_token("https://iam.googleapis.com/" + provider, env, http)
+    jwt = github_oidc_token("https://iam.googleapis.com/" + provider, env, http, who)
     status, _, text = http("POST", "https://sts.googleapis.com/v1/token", {"Content-Type": "application/json"}, json.dumps({
         "audience": "//iam.googleapis.com/" + provider,
         "grantType": "urn:ietf:params:oauth:grant-type:token-exchange",
@@ -238,14 +240,14 @@ def google_token(env=os.environ, http=http):
         "subjectToken": jwt}).encode("utf-8"))
     federated = as_json(text).get("access_token")
     if status != 200 or not federated:
-        fail(f"Chrome: Google didn't accept this run's GitHub sign-in (HTTP {status}): {text[:500]}")
+        fail(f"{who}: Google didn't accept this run's GitHub sign-in (HTTP {status}): {text[:500]}")
     sa = urllib.parse.quote(env["GCP_SERVICE_ACCOUNT"].strip(), safe="@.")  # the service account's email
     status, _, text = http("POST", f"https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/{sa}:generateAccessToken",
                            {"Content-Type": "application/json", "Authorization": "Bearer " + federated},
-                           json.dumps({"scope": [CWS_SCOPE], "lifetime": "600s"}).encode("utf-8"))
+                           json.dumps({"scope": [scope], "lifetime": "600s"}).encode("utf-8"))
     token = as_json(text).get("accessToken")
     if status != 200 or not token:
-        fail(f"Chrome: couldn't act as {env['GCP_SERVICE_ACCOUNT']} (HTTP {status}): {text[:500]}")
+        fail(f"{who}: couldn't act as {env['GCP_SERVICE_ACCOUNT']} (HTTP {status}): {text[:500]}")
     print(f"::add-mask::{token}")  # (never shown in the log, even by accident)
     return token
 

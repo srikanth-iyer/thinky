@@ -2017,6 +2017,17 @@ window can't be sent to another page.
   version must be higher: main stops, wip warns). So with every change to browser/ raise its version (1.1.2 in
   Build 59: the Nov 21 change had shipped as a second "1.1.1"). Tests: scripts/extension_store_test.py (stand-in
   stores, no network), release_check_test.py; both in CI's `test` job and pr.yml. The store ids are clip.rs's.
+- Google Play's closed test (he asked, Dec 17, 2026: each release to the Play test on its own). stores.yml's `play` job
+  (its own job, same runs and `stores` environment) downloads `thinky-play.aab` from the release (after a build: the
+  newest build-N, only if its tag points at the built commit; by hand: the number typed in Run workflow, or the newest)
+  and runs `scripts/play_store.py upload`: Play Developer API v3 in one edit, track `vars.PLAY_TRACK` ("alpha" = Play's
+  own Closed testing track), release named "Build N · version X", status completed, versionCode from the title by
+  ci_version.py's rule (checked against what Play reads from the bundle). Skips when the track already has that code
+  or Play has a higher one; a bundle Play already has is only put on the track. PLAY_TRACK unset = "not set up" (the
+  on-switch). Sign-in: the same Workload Identity Federation as Chrome (`google_token(scope=…)`, scope androidpublisher),
+  so no key is stored; the service account is invited in Play Console with release rights for thinky only, and the
+  Google Play Android Developer API is on in its Cloud project. Tests: scripts/play_store_test.py (CI `test`, pr.yml).
+  Play App Signing uses the release key, so a Play install and the GitHub APK carry the same certificate.
 - Pull before pushing.
 
 ## Android extras
