@@ -14,6 +14,11 @@ From Build 41 these versions are the app's own: they show in Settings → About 
 title on GitHub, and updates compare them, so a release is newer when its version is higher, whichever part
 went up. Build 40 and older still update to it (each release keeps a signature file made their way).
 
+## Build 66 · version 0.6.15 (December 2026)
+
+- Added Fastlane metadata (`fastlane/metadata/android/en-US/`) with screenshots, graphics, descriptions, and changelogs for F-Droid and IzzyOnDroid, and added `fastlane/**` to `build.yml`'s `paths-ignore`.
+- Updated `README.md` and the website (`site/index.html`, `site/privacy.html`) to highlight quiet-day `+` navigation, calm motion, word-level sync conflict view, native quick capture, and opt-in AI preview.
+
 ## Build 65 · version 0.6.14 (December 2026)
 
 - Linked and Unlinked references, and a day in Journals, glide shut and open without a jump at the end (his

@@ -37,13 +37,22 @@ Org-mode (`.org`) files or whiteboards, or Logseq's newer database version.
 
 ## What it does
 
-- Journals, pages, links, tags, properties, linked and unlinked references, search (Ctrl+K).
-- Edits Logseq's files in place: lines you didn't touch are written back byte for byte.
-- Works next to sync apps (Google Drive, Syncthing…): changes made elsewhere are merged, a real
-  clash shows both versions side by side, and nothing is ever silently overwritten.
-- Quick capture: a shortcut key and a browser button on Windows, widgets, a Quick Settings tile and
-  the share sheet on Android, and highlights from Edge or Chrome.
-- Tabs and two pages side by side, page history, safety copies, many looks.
+- Journals, pages, `[[links]]`, `#tags`, properties, linked and unlinked references (editable in
+  place), to-dos, and typo-tolerant search (Ctrl+K). Skipped journal days sit as a faint `+` that
+  slides open when you want to write on one—no file is created until you type.
+- Calm, smooth motion for folding notes, references, and menus, while typing and opening pages stay
+  instant (with an Animations off switch in Settings).
+- Safe alongside sync apps (Google Drive, Syncthing…): untouched lines write back byte for byte,
+  changes made elsewhere merge or highlight just the differing words side by side, failed saves
+  retry, and per-device safety copies feed each page's History.
+- Quick capture: an instant native Windows box on a shortcut key (~52 KB helper), formatted Android
+  widgets and share sheet, and an Edge/Chrome extension that sends highlights and marks passages
+  already in your notes when you revisit an article.
+- Optional AI, completely out of sight until you choose a provider (Claude, OpenAI, Gemini,
+  OpenRouter, or offline Ollama/LM Studio) in Settings › AI. Keys stay in Windows or Android, never
+  in your notes; suggestions preview in place and save nothing until you press Keep.
+- Tabs, two pages side by side, zip or git backups, 12 looks (light and dark), and signed updates—
+  all from one small Rust core (~3 MB Windows installer).
 
 ## Building
 
