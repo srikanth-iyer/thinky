@@ -20,7 +20,7 @@ name: build
 on:
   push:
     branches: [main, 'wip/**']
-    paths-ignore: ['**.md', 'ci/baseline.json', 'site/**', '.github/workflows/android-test.yml', '.github/workflows/pr.yml', 'scripts/android_test.sh', 'scripts/make_test_vault.py', 'scripts/ui_tap.py', 'scripts/android_cdp.mjs']
+    paths-ignore: ['**.md', 'ci/baseline.json', 'site/**', 'fastlane/**', '.github/workflows/android-test.yml', '.github/workflows/pr.yml', 'scripts/android_test.sh', 'scripts/make_test_vault.py', 'scripts/ui_tap.py', 'scripts/android_cdp.mjs']
   workflow_dispatch:
 
 # a newer push to a wip branch stops that branch's older run; main's runs (releases) always finish
