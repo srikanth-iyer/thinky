@@ -1,0 +1,6 @@
+Build 65 (0.6.14)
+• Smooth, calm animations across notes, references, menus, and days
+• Compact phone note menu with command search and Move to page
+• Quiet days in Journals: tap the faint + between days to open skipped dates
+• Faster opening of large notes folders
+• Safer sync conflict handling and reliability fixes
