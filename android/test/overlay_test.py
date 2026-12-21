@@ -147,7 +147,7 @@ def main():
         shutil.rmtree(r, ignore_errors=True)
     # the Play bundle: none of it (claim 10a), the rest as in the APK
     for word in ("startUpdate", "installUpdate", "downloadUpdate", "UpdateReceiver", "releases/download", "PackageInstaller",
-                 "testInstallSelf", "signedLikeThisApp", "keepUpdateTag", "github.com", "UPDATE_KEY", TEST_KEY, "apkSigProblem", "fun onResume", "import android.app.PendingIntent",
+                 "testInstallSelf", "signedLikeThisApp", "keepUpdateTag", "updateState", "lastUpdate", "github.com", "UPDATE_KEY", TEST_KEY, "apkSigProblem", "fun onResume", "import android.app.PendingIntent",
                  "import java.net.HttpURLConnection"):
         check(f"the Play version has no {word!r}", word not in play)
     check("the Play version may not install apps", "REQUEST_INSTALL_PACKAGES" not in play_man and "UpdateReceiver" not in play_man)
@@ -161,6 +161,8 @@ def main():
     for name, man in (("APK", apk_man), ("Play", play_man)):
         check(f"{name}: no Android backup", 'android:allowBackup="false"' in man and 'android:allowBackup="true"' not in man)
         check(f"{name}: one allowBackup", man.count("android:allowBackup") == 1)
+        # Android 12+: nothing to a new phone either (allowBackup alone doesn't stop that)
+        check(f"{name}: the data extraction rules", man.count('android:dataExtractionRules="@xml/data_extraction_rules"') == 1)
         qc = re.search(r'<activity android:name="\.QuickCaptureActivity"[^>]*>', man)
         check(f"{name}: the pop-up stays as it is when the phone turns", bool(qc) and "orientation|screenSize" in qc.group(0))
         sel = re.search(r'<activity android:name="\.SelectionCaptureActivity"[^>]*>', man)
@@ -169,6 +171,11 @@ def main():
     for kt in ("Checks.kt", "AiKeys.kt", "JournalWidget.kt", "QuickCaptureActivity.kt", "SelectionCaptureActivity.kt", "LeanCore.kt"):
         src = open(os.path.join(play_root, PKG_DIR, kt)).read()
         check(f"{kt} copied with its package", src.startswith("package com.srikanth.leanoutliner\n"))
+    rules = open(os.path.join(play_root, "src-tauri/gen/android/app/src/main/res/xml/data_extraction_rules.xml")).read()
+    for part in ("cloud-backup", "device-transfer"):
+        sec = re.search(rf"<{part}>(.*?)</{part}>", rules, re.S)
+        check(f"the rules leave every place out of {part}", bool(sec) and "<include" not in sec.group(1)
+              and all(f'<exclude domain="{d}" path="." />' in sec.group(1) for d in ("root", "file", "database", "sharedpref", "external", "device_root", "device_file", "device_database", "device_sharedpref")))
     check("the tests aren't copied into the app", not os.path.exists(os.path.join(play_root, PKG_DIR, "ChecksTest.kt")))
     for name, root in (("APK", apk_root), ("Play", play_root)):
         kts = sorted(os.path.join(root, PKG_DIR, f) for f in os.listdir(os.path.join(root, PKG_DIR)) if f.endswith(".kt"))
@@ -177,7 +184,21 @@ def main():
             print("SKIPPED the Kotlin syntax check: no Kotlin compiler here")
             break
         check(f"{name}: the Kotlin files ({len(kts)}) have no syntax errors {errs[:3]}", not errs and len(kts) >= 8)
-    for root in (apk_root, play_root):
+    # CI's own order: the APK's overlay, then the Play one in the same tree (build.yml). It must give
+    # exactly what a Play overlay on a fresh tree gives (the outside review of Dec 21, 2026, item B8:
+    # the APK's updater imports came back into the Play version)
+    both = tempfile.mkdtemp(prefix="overlay-test-")
+    shutil.rmtree(both)  # (copytree makes it again)
+    shutil.copytree(apk_root, both)  # the tree as the APK's overlay left it
+    env = {k: v for k, v in os.environ.items() if k != "LEAN_UPDATE_KEY"}
+    env.update(THINKY_PLAY="1", LEAN_UPDATE_KEY=TEST_KEY)  # the Play overlay, with the same key as above
+    r = subprocess.run([sys.executable, "scripts/android_overlay.py"], cwd=both, env=env, capture_output=True, text=True)
+    check(f"APK then Play in one tree: the overlay runs {r.stderr.strip()[-300:]}", r.returncode == 0)
+    both_act = open(os.path.join(both, PKG_DIR, "MainActivity.kt")).read()
+    both_man = open(os.path.join(both, "src-tauri/gen/android/app/src/main/AndroidManifest.xml")).read()
+    check("APK then Play in one tree: the same MainActivity.kt as a fresh Play run", both_act == play)
+    check("APK then Play in one tree: the same manifest as a fresh Play run", both_man == play_man)
+    for root in (apk_root, play_root, both):
         shutil.rmtree(root, ignore_errors=True)
     print("overlay_test:", "everything passed" if not failed else f"{failed} FAILED")
     sys.exit(1 if failed else 0)

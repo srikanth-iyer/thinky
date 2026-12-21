@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12 and later: nothing of the app's own data goes to a cloud backup or to a new phone.
+     android:allowBackup="false" (scripts/android_overlay.py) covers Android 11 and older, but on
+     Android 12+ it doesn't stop a phone-to-phone transfer (Android's "Back up user data with Auto
+     Backup" page), so these rules leave every place out of both (the outside review of Dec 21, 2026,
+     item C3). The app's own data: the notes folder's place, the widget's settings, the AI keys'
+     sealed bytes (useless on another phone: their Keystore key stays here), safety copies and
+     history. The notes themselves are in the notes folder, which has its own backups. -->
+<data-extraction-rules>
+    <!-- backups to Google's cloud: none -->
+    <cloud-backup>
+        <exclude domain="root" path="." />
+        <exclude domain="file" path="." />
+        <exclude domain="database" path="." />
+        <exclude domain="sharedpref" path="." />
+        <exclude domain="external" path="." />
+        <exclude domain="device_root" path="." />
+        <exclude domain="device_file" path="." />
+        <exclude domain="device_database" path="." />
+        <exclude domain="device_sharedpref" path="." />
+    </cloud-backup>
+    <!-- copying to a new phone: none -->
+    <device-transfer>
+        <exclude domain="root" path="." />
+        <exclude domain="file" path="." />
+        <exclude domain="database" path="." />
+        <exclude domain="sharedpref" path="." />
+        <exclude domain="external" path="." />
+        <exclude domain="device_root" path="." />
+        <exclude domain="device_file" path="." />
+        <exclude domain="device_database" path="." />
+        <exclude domain="device_sharedpref" path="." />
+    </device-transfer>
+</data-extraction-rules>

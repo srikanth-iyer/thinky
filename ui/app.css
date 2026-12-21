@@ -184,7 +184,7 @@ html.has-update #topbar [data-a="menu"]::after { position: absolute; top: 9px; r
    thinky turns over .3s on the slide's own curve (dom.js SLIDE_*), so arrow and slide move as one. */
 .side-h.side-fold { display: flex; align-items: center; gap: 6px; width: 100%; border: 0; background: none; font-family: inherit; text-align: left; cursor: pointer; border-radius: var(--r-m); }
 .side-h.side-fold:hover { color: var(--ink-soft); }
-.side-h.side-fold::after { content: ""; border-left: 4.5px solid currentColor; border-top: 4px solid transparent; border-bottom: 4px solid transparent; transform: rotate(90deg); transition: transform .3s cubic-bezier(.45, 0, .2, 1); opacity: .8; }
+.side-h.side-fold::after { content: ""; border-left: 4.5px solid currentColor; border-top: 4px solid transparent; border-bottom: 4px solid transparent; transform: rotate(90deg); transition: transform .34s cubic-bezier(.45, 0, .2, 1); opacity: .8; }
 .side-h.side-fold[aria-expanded="false"]::after { transform: none; }
 .side-sec.folded .side-list { display: none; }
 .side-sec { display: flex; flex-direction: column; min-height: 0; }
@@ -338,13 +338,13 @@ html.has-update #topbar [data-a="menu"]::after { position: absolute; top: 9px; r
    original.) A long run (2 days or more since Dec 2; more than 3 before) shows a small arrow above or below the dates where more days
    are (.can-up, .can-down; app.js quietRun). */
 .q-edge { position: absolute; left: 0; right: 0; border-top: var(--sheet-divider); opacity: 0; pointer-events: none;
-  transition: opacity .3s cubic-bezier(.45, 0, .2, 1); } /* (dom.js SLIDE_OPEN_MS, SLIDE_EASE) */
+  transition: opacity .34s cubic-bezier(.45, 0, .2, 1); } /* (dom.js SLIDE_OPEN_MS, SLIDE_EASE) */
 .q-edge.top { display: none; } /* (the day's own line is the top one: nothing drawn over it) */
 .q-edge.bot { bottom: 6.5px; }
 .quiet.open .q-edge { opacity: 1; }
-.quiet.open.closing .q-edge { opacity: 0; transition-duration: .26s; }
+.quiet.open.closing .q-edge { opacity: 0; transition-duration: .28s; }
 .q-arrow { position: absolute; left: calc(var(--q-x) + 50px); width: 7px; height: 7px; border: solid var(--accent); border-width: 1.5px 1.5px 0 0;
-  opacity: 0; pointer-events: none; transition: opacity .3s; }
+  opacity: 0; pointer-events: none; transition: opacity .34s cubic-bezier(.45, 0, .2, 1); }
 .q-arrow.up { top: 13px; transform: rotate(-45deg); }
 .q-arrow.down { bottom: 11px; transform: rotate(135deg); }
 .quiet.open.can-up:not(.closing) .q-arrow.up, .quiet.open.can-down:not(.closing) .q-arrow.down { opacity: .8; }
@@ -359,7 +359,7 @@ html.has-update #topbar [data-a="menu"]::after { position: absolute; top: 9px; r
    folded), at the right end of the weekday's line on phones; folded, only the date shows */
 .sheet.day > .day-head { position: relative; }
 .day-fold { position: absolute; left: -28px; bottom: 0; width: 24px; height: 46px; display: grid; place-items: center; border: 0; border-radius: var(--r-m); background: none; padding: 0; cursor: pointer; color: var(--ink-faint); opacity: 0; }
-.day-fold::before { content: ""; border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 7px solid currentColor; transition: transform .3s cubic-bezier(.45, 0, .2, 1); }
+.day-fold::before { content: ""; border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 7px solid currentColor; transition: transform .34s cubic-bezier(.45, 0, .2, 1); }
 .sheet.day.folded .day-fold::before { transform: rotate(-90deg); }
 .day-head:hover > .day-fold, .day-fold:focus-visible, .sheet.day.folded .day-fold { opacity: .75; }
 .day-fold:hover { opacity: 1 !important; color: var(--ink); }
@@ -432,7 +432,7 @@ html.has-update #topbar [data-a="menu"]::after { position: absolute; top: 9px; r
   position: absolute; left: calc(var(--d, 0) * var(--ind) - var(--fold-x, 11px)); top: calc(var(--bc-pad-y) + var(--lead, 0px)); width: 14px; height: var(--bul-h);
   border: 0; background: none; padding: 0; cursor: pointer; color: var(--ink-faint); opacity: 0; display: grid; place-items: center;
 }
-.fold::before { content: ""; width: 0; height: 0; border-left: 4.5px solid transparent; border-right: 4.5px solid transparent; border-top: 6px solid currentColor; transition: transform .3s cubic-bezier(.45, 0, .2, 1); }
+.fold::before { content: ""; width: 0; height: 0; border-left: 4.5px solid transparent; border-right: 4.5px solid transparent; border-top: 6px solid currentColor; transition: transform .34s cubic-bezier(.45, 0, .2, 1); }
 .blk.collapsed > .fold::before, .refhit.collapsed > .fold::before { transform: rotate(-90deg); }
 .blk.collapsed > .fold, .refhit.collapsed > .fold { opacity: .75; }
 @media (hover: hover) {
@@ -733,7 +733,7 @@ a.tag .hash { display: var(--hash); }
 /* a page's references fold away from its heading, and open again, as nested notes do (App.refGroup):
    the arrow in the box's left margin, so the name stays in line with its notes */
 .grp-fold { position: absolute; left: -17px; top: 0; bottom: 0; width: 16px; display: grid; place-items: center; border: 0; background: none; padding: 0; cursor: pointer; color: var(--ink-faint); opacity: 0; }
-.grp-fold::before { content: ""; border-left: 4.5px solid transparent; border-right: 4.5px solid transparent; border-top: 6px solid currentColor; transition: transform .3s cubic-bezier(.45, 0, .2, 1); }
+.grp-fold::before { content: ""; border-left: 4.5px solid transparent; border-right: 4.5px solid transparent; border-top: 6px solid currentColor; transition: transform .34s cubic-bezier(.45, 0, .2, 1); }
 .refgrp.folded .grp-fold::before { transform: rotate(-90deg); }
 .refgrp h3:hover .grp-fold, .grp-fold:focus-visible, .refgrp.folded .grp-fold { opacity: .75; }
 .grp-fold:hover { opacity: 1 !important; color: var(--ink); }
@@ -800,7 +800,7 @@ a.tag .hash { display: var(--hash); }
 .ns-fold, .ns-fold-gap { flex: none; width: 24px; }
 .ns-fold { border: 0; background: none; padding: 0; cursor: pointer; color: var(--ink-faint); display: grid; place-items: center; border-radius: var(--r-m); }
 .ns-fold:hover { background: var(--surface-2); color: var(--ink); }
-.ns-fold::before { content: ""; border-left: 4.5px solid transparent; border-right: 4.5px solid transparent; border-top: 6px solid currentColor; transform: rotate(-90deg); transition: transform .3s cubic-bezier(.45, 0, .2, 1); }
+.ns-fold::before { content: ""; border-left: 4.5px solid transparent; border-right: 4.5px solid transparent; border-top: 6px solid currentColor; transform: rotate(-90deg); transition: transform .34s cubic-bezier(.45, 0, .2, 1); }
 .ns-fold[aria-expanded="true"]::before { transform: none; }
 .ns-parent .pg-name { font-weight: 600; }
 .ns-sub .pg-name:not(.ghost) { color: var(--ink-soft); }
@@ -887,7 +887,7 @@ a.tag .hash { display: var(--hash); }
 .ns-path { margin: 0 0 2px; font-size: var(--fs-ui); color: var(--ink-faint); }
 .ns-path a { color: var(--ink-soft); text-decoration: none; }
 .disclose { font: inherit; font-weight: 600; border: 0; background: none; color: inherit; padding: 0; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
-.disclose::before { content: ""; border-left: 5px solid currentColor; border-top: 4.5px solid transparent; border-bottom: 4.5px solid transparent; transition: transform .3s cubic-bezier(.45, 0, .2, 1); }
+.disclose::before { content: ""; border-left: 5px solid currentColor; border-top: 4.5px solid transparent; border-bottom: 4.5px solid transparent; transition: transform .34s cubic-bezier(.45, 0, .2, 1); }
 .disclose[aria-expanded="true"]::before { transform: rotate(90deg); }
 /* "Linked references" folded from its heading (app.js foldableRefs): only the heading shows */
 .sec.shut > :not(.sec-h), .sec.shut .ref-acts { display: none !important; }
@@ -1400,13 +1400,13 @@ body.side-hidden #app { --sw: 0px; }
 @media (min-width: 861px) {
   #side { position: relative; z-index: 8; }
   body.side-hidden #side { transform: translateX(-100%); visibility: hidden; }
-  html.sliding #side { transition: transform .3s cubic-bezier(.45, 0, .2, 1); } /* (App.slide SLIDE_MS: the same time and curve) */
-  html.sliding body.side-hidden #side { transition: transform .3s cubic-bezier(.45, 0, .2, 1), visibility 0s linear .3s; }
+  html.sliding #side { transition: transform .34s cubic-bezier(.45, 0, .2, 1), box-shadow .28s ease, border-radius .28s ease; } /* (App.slide SLIDE_MS: the same time and curve) */
+  html.sliding body.side-hidden #side { transition: transform .34s cubic-bezier(.45, 0, .2, 1), box-shadow .28s ease, border-radius .28s ease, visibility 0s linear .34s; }
   html.sliding, html.sliding .pane { overflow-x: hidden; } /* (no scroll bar for what slides in from the side) */
   /* peeking out while the mouse rests on its button (App.peekSidebar): over the notes, nothing moves */
   body.side-hidden.side-peek #side { transform: none; visibility: visible; z-index: 30; box-shadow: 6px 0 28px rgb(0 0 0 / .16); border-radius: 0 var(--r-xl) var(--r-xl) 0; }
-  body.side-hidden.peeking #side { transition: transform .24s cubic-bezier(.45, 0, .2, 1), visibility 0s linear .24s; }
-  body.side-hidden.peeking.side-peek #side { transition: transform .24s cubic-bezier(.45, 0, .2, 1); }
+  body.side-hidden.peeking #side { transition: transform .28s cubic-bezier(.45, 0, .2, 1), visibility 0s linear .28s; }
+  body.side-hidden.peeking.side-peek #side { transition: transform .28s cubic-bezier(.45, 0, .2, 1); }
   /* the handles: the sidebar's right edge, and the line between two sides (App.grip) */
   .side-grip { display: block; grid-column: 1; grid-row: 2; justify-self: end; position: relative; z-index: 9; width: 8px; margin-right: -4px; cursor: col-resize; touch-action: none; }
   body.side-hidden .side-grip { display: none; }
@@ -1447,12 +1447,12 @@ body.fav-dragging, body.fav-dragging * { cursor: grabbing !important; }
     position: fixed; z-index: 45; left: 0; top: var(--topbar-h); bottom: 0; height: auto; width: min(70vw, 280px);
     background: var(--side-image) var(--side-image-pos, 0 0) / var(--side-image-size) var(--side-image-repeat, repeat), var(--bg); box-shadow: 6px 0 24px -10px rgba(0,0,0,.3); border-right: 1px solid var(--line-soft);
     /* closed: fully off screen, shadow included, and out of reach of the Tab key */
-    transform: translateX(calc(-100% - 48px)); visibility: hidden; transition: transform .3s cubic-bezier(.45, 0, .2, 1), visibility 0s linear .3s;
+    transform: translateX(calc(-100% - 48px)); visibility: hidden; transition: transform .34s cubic-bezier(.45, 0, .2, 1), visibility 0s linear .34s;
   }
-  body.drawer #side { transform: none; visibility: visible; transition: transform .3s cubic-bezier(.45, 0, .2, 1); }
+  body.drawer #side { transform: none; visibility: visible; transition: transform .34s cubic-bezier(.45, 0, .2, 1); }
   body.drawer::after { content: ""; position: fixed; inset: var(--topbar-h) 0 0 0; z-index: 44; background: rgba(0,0,0,.28); }
   /* (the dimming fades in with the drawer instead of appearing at once, Nov 27) */
-  @media (prefers-reduced-motion: no-preference) { body.drawer::after { animation: pop-in .3s cubic-bezier(.45, 0, .2, 1); } }
+  @media (prefers-reduced-motion: no-preference) { body.drawer::after { animation: pop-in .34s cubic-bezier(.45, 0, .2, 1); } }
   body.drawer #topbar { z-index: 46; }
   body.drawer #topbar [data-a="menu"] { background: var(--accent-tint); color: var(--ink); }
   /* the top bar: thin (44px buttons, nothing around them), the same buttons and places to tap */
@@ -1464,7 +1464,7 @@ body.fav-dragging, body.fav-dragging * { cursor: grabbing !important; }
   #topbar {
     display: flex; align-items: center; gap: 2px; position: sticky; top: 0; z-index: 30; height: var(--topbar-h);
     background: var(--bg); padding: 0 4px; line-height: 1.3;
-    transition: transform .2s ease, margin-bottom .2s ease, background-color .15s ease, box-shadow .15s ease;
+    transition: transform .26s cubic-bezier(.32, .72, 0, 1), margin-bottom .26s cubic-bezier(.32, .72, 0, 1), background-color .2s ease, box-shadow .2s ease;
   }
   /* back on the page mid-page: solid, its lower edge a soft fade into the page, no line (his pick "A",
      Nov 9). With pinned parents showing, the fade moves under them: the bar and the parents read as one
@@ -1860,7 +1860,7 @@ body.fav-dragging, body.fav-dragging * { cursor: grabbing !important; }
   background: var(--fab-bg, color-mix(in srgb, var(--surface) 86%, transparent)); color: var(--fab-ink, var(--ink));
   border: var(--fab-border, 1px solid color-mix(in srgb, var(--ink) 9%, transparent));
   box-shadow: var(--fab-shadow, 0 4px 14px -5px rgba(0,0,0,.32), 0 1px 3px rgba(0,0,0,.1));
-  transition: opacity .18s ease, transform .18s ease;
+  transition: opacity .26s cubic-bezier(.32, .72, 0, 1), transform .26s cubic-bezier(.32, .72, 0, 1);
 }
 #addnote svg { width: 26px; height: 26px; stroke-width: 2.3; } /* the logo's pen line in the ink (--fab-ink), its spark red */
 #addnote .fab-spark { fill: var(--spark, #FF4B2B); stroke: none; }
@@ -1938,23 +1938,23 @@ body.fav-dragging, body.fav-dragging * { cursor: grabbing !important; }
    (they change with every key). */
 @media (prefers-reduced-motion: no-preference) {
   @keyframes pop-in { from { opacity: 0; } }
-  @keyframes rise-in { from { opacity: 0; transform: translateY(6px); } }
-  .pop { animation: pop-in .2s cubic-bezier(.2, .8, .2, 1); }
+  @keyframes rise-in { from { opacity: 0; transform: translateY(7px) scale(.985); } }
+  .pop { animation: pop-in .26s cubic-bezier(.22, 1, .36, 1); }
   /* Dec 12 (his note of Dec 2: opening and closing the references "is jittery"): the small buttons at the
      right end of a references heading fade in as its box slides open (Linked: while it slides open, app.js
      foldableRefs .acts-in; Unlinked: when the mentions are there), instead of being there at once */
   :root:not([data-motion="off"]) .sec.acts-in.slide-real > .sec-h .ref-acts,
-  :root:not([data-motion="off"]) .sec.unlinked > .sec-h > .ref-acts { animation: pop-in .3s cubic-bezier(.45, 0, .2, 1); }
-  #search:not([hidden]), .modal-back { animation: pop-in .2s cubic-bezier(.2, .8, .2, 1); }
-  /* (Build 41: one feel for all, dom.js OPEN_MS/CLOSE_MS/EASE: opening 0.2 s, closing 0.15 s, one curve) */
-  #search:not([hidden]) .search-box, .modal-back > .modal { animation: rise-in .2s cubic-bezier(.2, .8, .2, 1); }
+  :root:not([data-motion="off"]) .sec.unlinked > .sec-h > .ref-acts { animation: pop-in .34s cubic-bezier(.45, 0, .2, 1); }
+  #search:not([hidden]), .modal-back { animation: pop-in .26s cubic-bezier(.22, 1, .36, 1); }
+  /* (Build 41: one feel for all, dom.js OPEN_MS/CLOSE_MS/EASE/CLOSE_EASE: opening 0.26 s, closing 0.21 s) */
+  #search:not([hidden]) .search-box, .modal-back > .modal { animation: rise-in .26s cubic-bezier(.22, 1, .36, 1); }
   /* Closing (Build 38, he asked: leave the way it came, a little quicker than it came): a copy of what
      closed (dom.js fadeAway: .fading, in a shadow root of its own) fades out over the page and goes. */
   @keyframes pop-out { to { opacity: 0; } }
-  @keyframes sink-out { to { opacity: 0; transform: translateY(4px); } }
-  .fading { pointer-events: none !important; animation: pop-out .15s cubic-bezier(.2, .8, .2, 1) forwards; }
-  .modal-back.fading, .search-ghost { animation: pop-out .15s cubic-bezier(.2, .8, .2, 1) forwards; }
-  .search-ghost .search-box, .modal-back.fading > .modal { animation: sink-out .15s cubic-bezier(.2, .8, .2, 1) forwards; }
+  @keyframes sink-out { to { opacity: 0; transform: translateY(5px) scale(.985); } }
+  .fading { pointer-events: none !important; animation: pop-out .21s cubic-bezier(.32, .72, 0, 1) forwards; }
+  .modal-back.fading, .search-ghost { animation: pop-out .21s cubic-bezier(.32, .72, 0, 1) forwards; }
+  .search-ghost .search-box, .modal-back.fading > .modal { animation: sink-out .21s cubic-bezier(.32, .72, 0, 1) forwards; }
 }
 /* Build 41: pop-ups that open out of their button (popups.js openFrom): no fade of their own (they grow,
    dom.js grow); from a small button the first line is that button's icon, a copy exactly over it (and a
@@ -2188,7 +2188,7 @@ html:not(.ai-on) #toolbar [data-t="polish"], html:not(.ai-on) .pz-spark { displa
 /* (the Suggest links bar sits above its list, Dec 9: the room goes under it, toward the list) */
 .pz-bar.pz-top { margin: 4px 0 8px; }
 /* Changes: opens under the buttons and moves the notes below down (smoothly), old words struck */
-.pz-diff { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .3s cubic-bezier(.45, 0, .2, 1); }
+.pz-diff { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .34s cubic-bezier(.45, 0, .2, 1); }
 .pz-diff.open { grid-template-rows: 1fr; }
 .pz-diff > div { overflow: hidden; }
 .pz-diff.open > div { margin-top: 6px; padding: 2px 0 2px 10px; border-left: 1px solid var(--line); font-size: var(--fs-sub); white-space: pre-wrap; }

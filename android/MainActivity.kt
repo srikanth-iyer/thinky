@@ -194,10 +194,20 @@ class MainActivity : TauriActivity() {
   @Volatile private var updateTag: String? = null // waiting for "Install unknown apps" to be allowed
   @Volatile private var updateApk: File? = null   // downloaded and checked, ready to install
   private val updating = AtomicBoolean(false)
+  // The newest update event, as the page's {stage, msg} (empty: none yet). Android may stop the app
+  // while its "Install unknown apps" screen is open; the update then carries on in onResume before a
+  // fresh page is listening, so the page asks for this when it starts (the bridge's updateState)
+  // instead of missing "ready" (the outside review of Dec 21, 2026, item A2).
+  // shortcut: never cleared, so a page reloaded in the same run of the app (the folder's "Try again")
+  // hears the newest event again; worth a clear-after-reading call if that ever shows up in practice
+  @Volatile private var lastUpdate = ""
 
   /** Tell the page how the update is going (Settings → About shows it). */
   fun updateEvent(stage: String, msg: String = "") {
-    val js = "document.dispatchEvent(new CustomEvent('lean-update',{detail:{stage:${JSONObject.quote(stage)},msg:${JSONObject.quote(msg)}}}))"
+    // the event's details as JSON text, e.g. {"stage":"ready","msg":""}
+    val detail = "{\"stage\":${JSONObject.quote(stage)},\"msg\":${JSONObject.quote(msg)}}"
+    lastUpdate = detail // kept, for a page that starts after this (see lastUpdate above)
+    val js = "document.dispatchEvent(new CustomEvent('lean-update',{detail:$detail}))"
     runOnUiThread { web?.evaluateJavascript(js, null) }
   }
 
@@ -499,6 +509,9 @@ class MainActivity : TauriActivity() {
      *  ("lean-update" events) and, once it has saved everything, calls installUpdate. */
     @JavascriptInterface fun update(tag: String) { this@MainActivity.startUpdate(tag) }
     @JavascriptInterface fun installUpdate() { this@MainActivity.installUpdate() }
+    /** The newest update event ({stage, msg} as JSON text, empty when there was none): a page that
+     *  starts while an update is under way (Android started the app again) picks it up from here. */
+    @JavascriptInterface fun updateState(): String = this@MainActivity.lastUpdate
     /** Test builds only (debuggable: the emulator test): hand this app's own APK to Android's
      *  installer, to check the steps after "ready" (the test then cancels). Does nothing in a release. */
     @JavascriptInterface fun testInstallSelf() {

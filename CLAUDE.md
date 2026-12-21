@@ -10,13 +10,13 @@ Keep it small and plain: no frameworks, one place per concern.
 **Motion: smooth and visible** (the maintainer's rule, Nov 27, 2026: "Anything that is drastic, sudden, or jittery is
 unrelaxing. I want the experience to be relaxing and pleasurable", and the movements should not be "too quick that I barely
 notice it"). Every movement in thinky (opening, shutting, folding, sliding, fading) is smooth and visible:
-- slow enough to follow with the eye (in-page slides 300 ms open, 260 ms shut, `SLIDE_*` in dom.js; small pop-ups 200/150);
+- slow enough to follow with the eye (in-page slides 340 ms open, 280 ms shut, `SLIDE_*` in dom.js; small pop-ups 260/210);
 - one even curve from start to end, with no jump, flash or redraw at its start or its end, and no stutter partway;
 - what it moves goes where the eye expects (grows from the button pressed, folds back into it), and the rest of the page
   glides along with it instead of snapping into place;
 - nothing moves by itself or out of the blue; with reduced motion turned on, nothing moves at all.
 - smooth and visible never means slow: what he does all the time (typing, moving between notes, opening a page, the
-  menus' quick 200/150) stays instant or quick, because waiting is unrelaxing too (he agreed, Nov 27).
+  menus' quick 260/210, his pick Dec 21: "Keep the new speed") stays instant or quick, because waiting is unrelaxing too (he agreed, Nov 27).
 A new movement reuses those constants, and gets a check like t41_build62_motion section 5 (stops the animation at its
 start, quarter, half, three quarters and end, and checks that what is below it moves evenly one way, with no jump).
 Name: **thinky** (all lowercase, always, even at the start of a sentence; the maintainer decided Oct 29, 2026; it was
@@ -347,11 +347,11 @@ outside closes it; the command list stays the centred box. Pop-ups (popups.js `o
 with `from` = the dot, `pickDate` with its button): from a small button (≤48px) the pop-up's corner on it, `.pop-head` with a
 copy of its icon (`.pop-hic`; a dot = `.pop-dot`) and its title or colours beside it; it grows out of it and folds back (a long
 one low down scrolls, `maxHeight`); else placed as before, growing from its corner nearest. A right-click on a dot opens the
-note menu from the dot. Motion: dom.js `OPEN_MS` 200 / `CLOSE_MS` 150 / `EASE` cubic-bezier(.2,.8,.2,1), also app.css's
+note menu from the dot. Motion: dom.js `OPEN_MS` 260 / `CLOSE_MS` 210 / `EASE` cubic-bezier(.22,1,.36,1) / `CLOSE_EASE` cubic-bezier(.32,.72,0,1), also app.css's
 opening/closing keyframes and `SLIDE_EASE`; tabs widen in / slide over (`paint`, WAAPI, by tab object `el.tab`).
 Things that slide open or shut in the page (note folds, references, a journal day, filter bars, the quiet days'
-room and lines, the phone menu's colours) use the gentler dom.js `SLIDE_OPEN_MS` 300 / `SLIDE_CLOSE_MS` 260 / `SLIDE_EASE`
-cubic-bezier(.45,0,.2,1) (since Nov 27, after he found the day fold jittery); their keyframes set
+room and lines, the phone menu's colours) use the gentler dom.js `SLIDE_OPEN_MS` 340 / `SLIDE_CLOSE_MS` 280 / `SLIDE_EASE`
+cubic-bezier(.45,0,.2,1) (since Nov 27, after he found the day fold jittery; Dec 21 he kept this curve when the times went to 340/280); their keyframes set
 `minHeight: 0`, or a min-height (a journal day's) holds the height partway and it jumps at the end.
 The quiet days' dates in the Journals list (app.js `quietRun`, Build 61, he asked Nov 25: "slide open ... instead of a quick
 cut") open the same way: `grow` out of the + (`quietSpot`) while the `.quiet` room's height and padding animate with
@@ -2114,7 +2114,11 @@ android/test/ChecksTest.kt with a fixture made by update_sig.py, and scripts/upd
 that it's this package with a higher versionCode and (`signedLikeThisApp`, failing closed
 since the outside review's claim 12: Android 9+ every signer of the download among this app's, below 9 the same
 signatures; anything unreadable is a no) the same signing certificate, reports `lean-update` events (permission, download %,
-check, ready, install, confirm, done, error) to the page; the page saves, then `installUpdate()` abandons
+check, ready, install, confirm, done, error) to the page and keeps the newest one (`lastUpdate`, read by
+`LeanAndroid.updateState()`: when Android started the app again while "Install unknown apps" was open,
+onResume carries on before the new page listens, so app.js, once `start()` is done, loads settings.js and
+`resumeAndroidUpdate` acts on that state, "ready" only once; the outside review of Dec 21, 2026, item A2);
+the page saves, then `installUpdate()` abandons
 this app's earlier sessions (`mySessions`) and writes a PackageInstaller session; `UpdateReceiver` (not
 exported) starts Android's "Update this app?" box and reports its answer. Android itself refuses an APK
 not signed with the release key (the `ANDROID_KEYSTORE_B64` secret, never in the repo): that is the genuineness check (ours only says it sooner).

@@ -80,6 +80,11 @@ def without_updater(src):
 
 if PLAY:
     body = without_updater(body)
+# gen_imports are read from the MainActivity.kt now in the tree. On a second run in the same tree (CI
+# runs the APK's overlay, then the Play one in place) that file is already ours, so its imports
+# include ours: those are left to our own list below, which drops the updater's for Play (the outside
+# review of Dec 21, 2026, item B8). Only the generated file's own imports are kept from it.
+gen_imports = [i for i in gen_imports if i not in our_imports]
 if PLAY:  # (the updater's imports go with it: only those the code still names)
     our_imports = [i for i in our_imports if re.search(r"\b" + re.escape(i.rsplit(".", 1)[1]) + r"\b", body)]
 imports = sorted(set(gen_imports) | set(our_imports))
@@ -219,6 +224,10 @@ if "android:allowBackup" in man:
     man = re.sub(r'android:allowBackup="[^"]*"', 'android:allowBackup="false"', man)
 else:
     man = man.replace("<application", '<application android:allowBackup="false"', 1)
+# Android 12 and later: allowBackup="false" doesn't stop a phone-to-phone transfer, so the rules in
+# android/res/xml/data_extraction_rules.xml (copied in above) leave everything out of both kinds
+if "android:dataExtractionRules" not in man:
+    man = man.replace("<application", '<application android:dataExtractionRules="@xml/data_extraction_rules"', 1)
 if PLAY and (INSTALL in man or ".UpdateReceiver" in man):
     sys.exit("the Play version's manifest still asks to install apps")
 open(man_path, "w").write(man)

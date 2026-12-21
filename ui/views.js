@@ -203,8 +203,8 @@ export async function pagesView(app, view) {
     if (!lis.length || !motionOn()) return Promise.resolve();
     const all = lis.map((li) => {
       const hh = heightOf(li), cs = getComputedStyle(li); // (its own height, with the fraction)
-      const full = { offset: 0, height: `${hh}px`, minHeight: '0px', borderBottomWidth: cs.borderBottomWidth };
-      const none = { offset: 1, height: '0px', minHeight: '0px', paddingTop: '0px', paddingBottom: '0px', borderBottomWidth: '0px' };
+      const full = { offset: 0, height: `${hh}px`, minHeight: '0px', borderBottomWidth: cs.borderBottomWidth, opacity: 1 };
+      const none = { offset: 1, height: '0px', minHeight: '0px', paddingTop: '0px', paddingBottom: '0px', borderBottomWidth: '0px', opacity: 0 };
       // (the browser draws a line thinner than a pixel a whole pixel thick, so its line under it went only
       // at the very end, three rows' lines a 3px jump; the line goes, or comes, near the closed end)
       const line = { offset: shut ? 0.85 : 0.15, borderBottomWidth: '0px' };

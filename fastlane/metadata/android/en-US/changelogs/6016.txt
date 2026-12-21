@@ -1,0 +1,6 @@
+Build 67 (0.6.16)
+• Gentler, more fluid animations across menus, folds, references, quiet days, and the drawer
+• Smoother search open/close and fixed sidebar toggle jump
+• Phone updates now resume if Android restarts the app after granting install permission
+• Quick capture handles backwards selections and replaces selected text on paste
+• Excluded app settings and sealed keys from Android 12+ device transfers

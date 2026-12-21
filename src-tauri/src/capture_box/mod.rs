@@ -2159,7 +2159,10 @@ unsafe extern "system" fn wndproc(h: isize, m: u32, w: usize, l: isize) -> isize
                 Some(0)
             }
             WM_SETCURSOR => {
-                if loword(l as usize) == HTCLIENT as u32 {
+                // only for the box itself: over the note or search box (child windows, whose own
+                // WM_SETCURSOR Windows passes up here first) the child sets its text cursor (the
+                // outside review of Dec 21, 2026, item A4). `w` is the window under the mouse.
+                if w as isize == h && loword(l as usize) == HTCLIENT as u32 {
                     let mut pt = POINT::default();
                     GetCursorPos(&mut pt);
                     ScreenToClient(h, &mut pt);

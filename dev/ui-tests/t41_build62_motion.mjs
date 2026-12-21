@@ -378,7 +378,7 @@ write('pages/Phone menu.md', '- a note with kids\n\t- kid one\n\t- kid two\n- ne
     const want = (sel, pseudo) => { const e = document.querySelector(sel); if (!e) return sel + ' missing'; const cs = getComputedStyle(e, pseudo); return cs.transitionDuration + ' ' + cs.transitionTimingFunction; };
     return [want('#main .disclose', '::before'), want('#side .side-h.side-fold', '::after')];
   });
-  check(arrows.every((a) => a === '0.3s cubic-bezier(0.45, 0, 0.2, 1)'), 'the fold arrows turn in .3s, on the same curve as the slides', JSON.stringify(arrows));
+  check(arrows.every((a) => a === '0.34s cubic-bezier(0.45, 0, 0.2, 1)'), 'the fold arrows turn in .34s, on the same curve as the slides', JSON.stringify(arrows));
   // the sidebar (laptop) and the drawer (phone): their rules in the stylesheet, whatever the window's size
   const rules = await page.evaluate(() => {
     const all = [];
@@ -387,9 +387,9 @@ write('pages/Phone menu.md', '- a note with kids\n\t- kid one\n\t- kid two\n- ne
     const of = (sel) => all.filter(([t]) => t === sel).map(([, v]) => v).filter(Boolean);
     return { side: of('html.sliding #side'), drawer: of('body.drawer #side') };
   });
-  const gentle = (v) => /0\.3s/.test(v) && /cubic-bezier\(0\.45, 0, 0\.2, 1\)/.test(v);
-  check(rules.side.length > 0 && rules.side.every(gentle), 'the laptop sidebar slides in .3s on the gentle curve', JSON.stringify(rules.side));
-  check(rules.drawer.length > 0 && rules.drawer.every(gentle), 'the phone drawer slides in .3s on the gentle curve', JSON.stringify(rules.drawer));
+  const gentle = (v) => /0\.34s/.test(v) && /cubic-bezier\(0\.45, 0, 0\.2, 1\)/.test(v);
+  check(rules.side.length > 0 && rules.side.every(gentle), 'the laptop sidebar slides in .34s on the gentle curve', JSON.stringify(rules.side));
+  check(rules.drawer.length > 0 && rules.drawer.every(gentle), 'the phone drawer slides in .34s on the gentle curve', JSON.stringify(rules.drawer));
   check(errors.length === 0, 'no errors', errors.join(' | '));
   await browser.close();
 }

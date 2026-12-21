@@ -29,7 +29,7 @@ const opening = await page.evaluate(() => {
   for (const a of [...room, ...dates]) a.finish();
   return { rooms: room.length, dates: dates.length, dur: t?.duration, ease: t?.easing, mid, clip, full: q.getBoundingClientRect().height, hidden: w.hidden };
 });
-check(opening.rooms === 1 && opening.dur === 300, 'a tap: the room under the + opens over 0.3 s (gentler since Nov 27, his words: nothing sudden or jittery)', JSON.stringify(opening));
+check(opening.rooms === 1 && opening.dur === 340, 'a tap: the room under the + opens over 0.34 s (gentle since Nov 27, his words: nothing sudden or jittery)', JSON.stringify(opening));
 check(/^cubic-bezier\(0?\.45,0,0?\.2,1\)$/.test(String(opening.ease).replace(/\s/g, '')), 'with the gentle curve: eases in and out', String(opening.ease));
 check(opening.mid > shut + 2 && opening.mid < opening.full - 2, 'partway, the room is between closed and open (the older days slide down, no jump)', JSON.stringify({ shut, ...opening }));
 check(opening.dates === 1 && opening.clip.startsWith('inset('), 'the dates grow out of the +', JSON.stringify(opening));
@@ -48,7 +48,7 @@ const closing = await page.evaluate(() => {
   for (const a of [...room, ...dates]) a.play();
   return r;
 });
-check(closing.rooms === 1 && closing.dur === 260 && closing.dates === 1, 'a second tap: the dates fold back into the + over 0.26 s', JSON.stringify(closing));
+check(closing.rooms === 1 && closing.dur === 280 && closing.dates === 1, 'a second tap: the dates fold back into the + over 0.28 s', JSON.stringify(closing));
 check(closing.shown && closing.mid > shut + 2 && closing.mid < opening.full - 2, 'partway, the dates are still there and the room is closing', JSON.stringify(closing));
 await sleep(400);
 const after = await page.evaluate(() => { const q = document.querySelector('#main .quiet'); return { h: q.getBoundingClientRect().height, hidden: q.querySelector('.q-wheel').hidden, open: q.classList.contains('open'), moving: q.classList.contains('moving') }; });
@@ -68,7 +68,7 @@ const turn = await page.evaluate(() => {
   return { at, from, n: back.length };
 });
 check(turn.n === 1 && Math.abs(turn.at - turn.from) < 1, 'a tap partway through opening closes from where it is, no jump', JSON.stringify(turn));
-await sleep(300);
+await sleep(380);
 check(await page.evaluate(() => document.querySelector('#main .quiet .q-wheel').hidden), '… and the dates are gone');
 
 // animations off: at once

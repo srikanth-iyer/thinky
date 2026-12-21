@@ -451,7 +451,7 @@ class App {
     // (he asked, Nov 27: nothing appears or goes in an instant; the message fades in, rising a little)
     if (was && motionOn() && t.animate) {
       t.animate([{ opacity: 0, transform: 'translateX(-50%) translateY(6px)' }, { opacity: 1, transform: 'translateX(-50%)' }],
-        { duration: OPEN_MS, easing: GENTLE });
+        { duration: OPEN_MS, easing: EASE });
     }
     clearTimeout(this.toastT);
     this.toastT = setTimeout(() => this.hideToast(), ms);
@@ -462,7 +462,7 @@ class App {
     clearTimeout(this.toastT);
     if (!t || t.hidden) return;
     if (!motionOn() || !t.animate) { t.hidden = true; return; }
-    const a = t.animate([{ opacity: 1 }, { opacity: 0 }], { duration: CLOSE_MS, easing: GENTLE, fill: 'forwards' });
+    const a = t.animate([{ opacity: 1, transform: 'translateX(-50%)' }, { opacity: 0, transform: 'translateX(-50%) translateY(4px)' }], { duration: CLOSE_MS, easing: GENTLE, fill: 'forwards' });
     t.toastOut = a;
     a.finished.then(() => { if (t.toastOut === a) { t.hidden = true; t.toastOut = null; a.cancel(); } }, () => {});
   }
@@ -2728,6 +2728,7 @@ class App {
     let openT, shutT;
     const shut = () => { clearTimeout(openT); clearTimeout(shutT); body.classList.remove('side-peek'); };
     const near = (e) => e.pointerType === 'mouse' || e.pointerType === 'pen';
+    hb.addEventListener('pointerdown', (e) => { if (e.target.closest('[data-a="side"]')) { clearTimeout(openT); openT = null; clearTimeout(shutT); } });
     hb.addEventListener('pointerover', (e) => {
       if (!near(e) || !e.target.closest('[data-a="side"]') || !can()) return;
       clearTimeout(shutT);
@@ -2768,6 +2769,7 @@ class App {
     for (const a of this.slideAnims ?? []) a?.cancel(); // (opened again while closing: from where it is)
     const root = document.documentElement;
     root.classList.add('sliding');
+    $('#side')?.getBoundingClientRect(); // flush so #side's transition is active before body.side-hidden toggles
     return () => {
       const anims = els.map((el, k) => {
         const r = el.getBoundingClientRect(), dx = was[k] - r.left;
@@ -3970,4 +3972,13 @@ class App {
 
 const app = new App();
 window.leanApp = app; // handy for debugging, and for the Android back button
-app.start();
+const started = app.start(); // (a promise: done once the notes folder is open)
+// Android: an update under way when the app was started again (Android may stop it while its
+// "Install unknown apps" screen is open) is picked up here, so it still installs (settings.js)
+if (isAndroid && window.LeanAndroid?.updateState) { // (not in the Play version, which has no updater)
+  // after the start, so the notes folder is open and saved before Android's installer takes over;
+  // settings.js is loaded only when needed, and reads the newest state itself when it runs
+  const pickUp = () => started.catch(() => {}).then(() => import('./settings.js')).then((m) => m.resumeAndroidUpdate(app));
+  if (window.LeanAndroid.updateState()) pickUp(); // already under way
+  else document.addEventListener('lean-update', pickUp, { once: true }); // or its first event comes just after this page starts
+}

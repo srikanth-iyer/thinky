@@ -92,12 +92,19 @@ class QuickCaptureActivity : AppCompatActivity() {
         )
       }
     }.start()
+    // the selected words as (first, past the last), or the cursor twice when none are selected. A
+    // selection made backwards (Shift+Left on a keyboard) has its start after its end, so the smaller
+    // end comes first (the outside review of Dec 21, 2026, item A5c); -1 (no cursor) counts as 0
+    fun sel(): Pair<Int, Int> {
+      val a = maxOf(0, input.selectionStart); val b = maxOf(0, input.selectionEnd) // the two ends, as Android has them
+      return Pair(minOf(a, b), maxOf(a, b)) // in order: first, then past the last
+    }
     // buttons first, so the pop-up always works (also when a one-tap share fails below)
     findViewById<ImageButton>(R.id.qc_paste).setOnClickListener {
       val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
       val clip = cm.primaryClip
       val t = if (clip != null && clip.itemCount > 0) clip.getItemAt(0).coerceToText(this)?.toString() else null
-      if (!t.isNullOrEmpty()) input.text.insert(maxOf(0, input.selectionStart), t)
+      if (!t.isNullOrEmpty()) { val (s, e) = sel(); input.text.replace(s, e, t) } // (in place of any selected words, as a paste does)
     }
     findViewById<ImageButton>(R.id.qc_add).setOnClickListener { add(input.text.toString()) }
     // Add is greyed until there's something to add
@@ -111,13 +118,13 @@ class QuickCaptureActivity : AppCompatActivity() {
     // :preferred-workflow says; again: any to-do word taken off; when adding, the core moves that word to
     // the very start of the note's line, before the quick capture template: android_capture.rs todo_words)
     fun put(text: String, back: Int = 0) {
-      val s = maxOf(0, input.selectionStart); val e = maxOf(s, input.selectionEnd)
+      val (s, e) = sel() // the selected words (or the cursor), first end first
       input.text.replace(s, e, text)
       input.setSelection(s + text.length - back)
       input.requestFocus()
     }
     findViewById<Button>(R.id.qc_link).setOnClickListener {
-      val s = maxOf(0, input.selectionStart); val e = maxOf(s, input.selectionEnd)
+      val (s, e) = sel() // the selected words (or the cursor), also when selected backwards
       if (e > s) { val w = input.text.substring(s, e); put("[[$w]]") } else put("[[]]", 2)
     }
     findViewById<Button>(R.id.qc_tag).setOnClickListener { put("#") }

@@ -1693,32 +1693,62 @@ async function saveFirst(app) {
  *  events); once it's ready the page saves everything and hands over to Android's installer,
  *  which asks him to confirm. Its answer (cancelled, refused, done) can come any time after. */
 function androidUpdate(app, tag) {
+  return new Promise((resolve, reject) => {
+    job.android = androidSteps(app, resolve, reject); // how each "lean-update" event is shown and acted on
+    window.LeanAndroid.update(tag); // MainActivity downloads and checks build `tag`
+  });
+}
+/** What the page does with each "lean-update" event of one update (resolve: Android has it from here;
+ *  reject: it stopped). Shared by androidUpdate and resumeAndroidUpdate. */
+function androidSteps(app, resolve, reject) {
   const shown = () => (document.visibilityState === 'visible' ? Promise.resolve() : new Promise((r) => {
     const f = () => { if (document.visibilityState === 'visible') { document.removeEventListener('visibilitychange', f); r(); } };
     document.addEventListener('visibilitychange', f);
   }));
-  return new Promise((resolve, reject) => {
-    job.android = async ({ stage, msg = '' }) => {
-      if (stage === 'permission') say(stage, `Android asks first: turn on <b>Allow from this source</b> for ${BRAND.word}, then come back here.`);
-      else if (stage === 'download') say(stage, `Downloading… ${esc(msg)}`);
-      else if (stage === 'check') say(stage, 'Checking it’s genuine…');
-      else if (stage === 'ready') {
-        try { await saveFirst(app); } catch (err) { job.android = null; return reject(err); }
-        await shown(); // Android only shows its installer over the app while it's on screen
-        say('install', `Installing: open ${BRAND.word} again when Android has finished.`);
-        window.LeanAndroid.installUpdate();
-      } else if (stage === 'confirm') {
-        say(stage, `Tap <b>Update</b> in Android’s box. When Android has finished, open ${BRAND.word} again.`);
-        job.android = null; // the rest is Android's (its answer goes to androidSaid)
-        resolve();
-      } else if (stage === 'error' || stage === 'done') {
-        job.android = null;
-        androidSaid({ stage, msg });
-        resolve();
-      }
-    };
-    window.LeanAndroid.update(tag);
-  });
+  let readied = false; // "ready" acted on once (a resumed update can hear it twice: as an event and from updateState)
+  return async ({ stage, msg = '' }) => {
+    if (stage === 'permission') say(stage, `Android asks first: turn on <b>Allow from this source</b> for ${BRAND.word}, then come back here.`);
+    else if (stage === 'download') say(stage, `Downloading… ${esc(msg)}`);
+    else if (stage === 'check') say(stage, 'Checking it’s genuine…');
+    else if (stage === 'ready') {
+      if (readied) return; // (already saving and installing)
+      readied = true;
+      try { await saveFirst(app); } catch (err) { job.android = null; return reject(err); }
+      await shown(); // Android only shows its installer over the app while it's on screen
+      say('install', `Installing: open ${BRAND.word} again when Android has finished.`);
+      window.LeanAndroid.installUpdate();
+    } else if (stage === 'confirm') {
+      say(stage, `Tap <b>Update</b> in Android’s box. When Android has finished, open ${BRAND.word} again.`);
+      job.android = null; // the rest is Android's (its answer goes to androidSaid)
+      resolve();
+    } else if (stage === 'error' || stage === 'done') {
+      job.android = null;
+      androidSaid({ stage, msg });
+      resolve();
+    }
+  };
+}
+/** Android started the app again while an update was under way (its "Install unknown apps" screen
+ *  was open): MainActivity carried on downloading before this page was listening, so the page picks
+ *  the update up from its newest event (the outside review of Dec 21, 2026, item A2). app.js calls
+ *  this at start when MainActivity has an update under way. */
+export async function resumeAndroidUpdate(app) {
+  if (job.busy || job.stage) return; // (this page started an update itself: its own steps heard it all)
+  const state = window.LeanAndroid?.updateState?.(); // the newest event as JSON text, or empty
+  if (!state) return;
+  const now = JSON.parse(state); // {stage, msg}
+  if (['install', 'confirm', 'done'].includes(now.stage)) return; // (Android's installer has it already: nothing to pick up)
+  job.busy = true;
+  job.app = app;
+  try {
+    await new Promise((resolve, reject) => {
+      job.android = androidSteps(app, resolve, reject); // set before anything waits, so no later event is missed
+      job.android(now); // act on where it has got to (e.g. "ready": save, then install)
+    });
+    job.busy = false;
+  } catch (e) {
+    fail(app, String(e?.message ?? e));
+  }
 }
 function androidSaid({ stage, msg = '' }) {
   if (stage === 'done') return say(stage, `Updated: open ${BRAND.word} again.`);

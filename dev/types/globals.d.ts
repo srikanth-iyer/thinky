@@ -47,6 +47,9 @@ interface LeanAndroid {
   update?(tag: string): void;
   /** Open Android's installer for the downloaded update. */
   installUpdate(): void;
+  /** The newest update event ({stage, msg} as JSON text, empty: none), for a page that starts while
+   *  an update is under way (Android started the app again). Not in the Play version. */
+  updateState?(): string;
   /** Whether this copy came from Google Play (which then does the updating). */
   fromPlay?(): boolean;
 }

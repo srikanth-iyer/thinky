@@ -14,6 +14,20 @@ From Build 41 these versions are the app's own: they show in Settings → About 
 title on GitHub, and updates compare them, so a release is newer when its version is higher, whichever part
 went up. Build 40 and older still update to it (each release keeps a signature file made their way).
 
+## Build 67 · version 0.6.16 (December 2026)
+
+- Gentler motion across the app: pop-ups, menus and search open over 260 ms and close over 210 ms (were 200 / 150), menus and pop-ups still growing out of their button and folding back into it; things that slide open or shut in the page (note folds, linked references, quiet days, filter bars, sidebar lists, namespaces) take 340 / 280 ms (were 300 / 260), and the sidebar and the phone drawer slide over 340 ms (were 300), all on the same gentle ease-in-out curve; and the rows and boxes that slide now fade in and out as they go; the message at the bottom sinks a little as it fades out.
+- The first time a menu or search closes it no longer hitches: the copy that folds away has its styles ready beforehand.
+- The sidebar button: pressing it cancels a hover peek that was about to open, and pinning a peeking sidebar fades its shadow and rounded corner away instead of dropping them at once.
+- Fixes from the outside review of Dec 21, 2026:
+  - Move undo/redo (`ui/move.js`): each step carries its part, so a failed save names the page and warns cleanly instead of throwing a `TypeError`, and the warning says redoing on redo.
+  - Android update after a restart (`MainActivity.kt`, `ui/app.js`, `ui/settings.js`): if Android restarts the app while "Install unknown apps" is open, thinky picks up the in-progress update after start and finishes installing.
+  - Windows capture box (`src-tauri/src/capture_box/mod.rs`): keeps the I-beam text cursor inside the note box.
+  - Android quick capture (`QuickCaptureActivity.kt`): `[[ ]]`, `#`, new line and paste handle backwards text selections properly, and paste replaces selected words.
+  - Edits after a wait (`ui/editor.js`): `Outline.stillHere()` checks the outline is still open before delayed edits (`editDate`, templates, `addFile`).
+  - Android 12+ device transfer (`data_extraction_rules.xml`): keeps app settings and sealed keys out of cloud backup and phone-to-phone transfer.
+  - Play build overlay (`scripts/android_overlay.py`): excludes our imports from generated files so building the Play bundle after the APK never brings updater imports back.
+
 ## Build 66 · version 0.6.15 (December 2026)
 
 - Added Fastlane metadata (`fastlane/metadata/android/en-US/`) with screenshots, graphics, descriptions, and changelogs for F-Droid and IzzyOnDroid, and added `fastlane/**` to `build.yml`'s `paths-ignore`.

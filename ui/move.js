@@ -172,7 +172,8 @@ class Link {
       if (!this.intact(undo)) { this.state = was; this.drop(); app.toast(`That ${this.what} can’t be ${undo ? 'undone' : 'redone'} any more: a page was changed elsewhere meanwhile.`, 6000); return; }
       // the page getting the notes back first: undo goes back through the parts, redo as they were done
       const order = undo ? [...this.parts].reverse() : this.parts;
-      const res = await inTurn(order.map((p) => ({ run: () => this.one(p, undo), back: () => this.one(p, !undo) })));
+      // each step carries its part (part: p), so a failed save below can name the page it was in
+      const res = await inTurn(order.map((p) => ({ part: p, run: () => this.one(p, undo), back: () => this.one(p, !undo) })));
       if (res.ok) {
         this.state = undo ? 'undone' : 'done';
         for (const o of this.outs) shift(o, undo ? app.steps : app.redoSteps, undo ? app.redoSteps : app.steps);
@@ -182,7 +183,7 @@ class Link {
       if (!this.intact(undo)) this.drop(); // (a page read again after a clash: its steps are gone)
       const name = res.step.part.o?.name ?? res.step.part.name;
       const why = res.why === 'clash' ? `“${name}” was changed elsewhere just now` : `couldn’t save “${name}” (${res.why})`;
-      if (res.stuck && this.what === 'move') app.toast(`Careful: undoing the move stopped half way (${why}), and going back failed too, so the notes are now in two pages. Delete them from one.`, 15000);
+      if (res.stuck && this.what === 'move') app.toast(`Careful: ${undo ? 'undoing' : 'redoing'} the move stopped half way (${why}), and going back failed too, so the notes are now in two pages. Delete them from one.`, 15000);
       else app.toast(`Couldn’t ${undo ? 'undo' : 'redo'} the ${this.what}: ${why}. Both pages are as they were.`, 8000);
     } finally {
       for (const o of this.outs) o.locked = false;

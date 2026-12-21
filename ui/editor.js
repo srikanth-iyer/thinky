@@ -2257,6 +2257,15 @@ export class Outline {
   }
   textOf(i) { return this.cur === i && this.ta ? joinHidden(this.ta.value, this.hiddenLines) : this.blocks[i].text; }
 
+  /** After a wait (a picker, the core): whether this outline can still take the change (still on
+   *  screen, not read-only, not held by a move, not showing a clash, as filedrop.js checks) and, given
+   *  a note's place and its words from before the wait, whether that note is still there with the same
+   *  words (the page may have been read again meanwhile). The outside review of Dec 21, 2026, item B9b. */
+  stillHere(i = null, text = null) {
+    if (!this.el.isConnected || this.readonly || this.locked || this.conflict) return false; // the outline itself
+    return i === null || (i >= 0 && i < this.blocks.length && this.textOf(i) === text); // the note, if one was named
+  }
+
   /** Polish note (the optional AI, ui/polish.js): the AI's tidier version shown in the note, kept only
    *  if the person presses Keep. */
   polish(i = this.cur ?? (this.sel ? this.selRange()[0] : null)) {
@@ -2329,6 +2338,8 @@ export class Outline {
     const anchor = this.ta ? caretRect(this.ta) : div.getBoundingClientRect();
     const pick = await pickDate(anchor, { title: kind === 'deadline' ? 'Deadline' : 'Scheduled for', date: st?.date, repeat: true });
     if (!pick) { this.ta?.focus(); return; }
+    // the picker waits for him: the note may have changed or moved meanwhile (the page read again)
+    if (!this.stillHere(i, text)) { this.app.toast('The note changed meanwhile, so the date wasn’t set. Please pick it again.', 5000); return; }
     this.snap();
     this.setText(i, (t) => {
       const lines = t.split('\n').filter((l) => !l.trim().startsWith(word + ':'));
@@ -2439,6 +2450,7 @@ export class Outline {
         let list = [];
         try { list = await call('templates'); } catch { /* none */ }
         if (!list.length) { this.app.toast('No templates yet. Add template:: name to a block to make one.', 4000); return; }
+        if (!this.ta || !this.stillHere()) return; // (no longer typing in this note meanwhile: nowhere to show the list)
         this.app.ac.show(this, 'template', this.ta.selectionStart, '', list.map((t) => ({ label: t.name, html: `${esc(t.name)}<span class="hint">${esc(t.page)}</span>`, value: t.name })));
         return;
       }
@@ -2449,10 +2461,12 @@ export class Outline {
   /** Insert a template's blocks after this block (or in place of it, when it's empty). */
   async insertTemplate(name) {
     const i = this.cur ?? this.end - 1;
+    const was = this.textOf(i); // the note's words now, to check it's still there after the wait
     let tpl;
     try { tpl = await call('template', { name, page: this.name, today: today(), time: nowTime() }); }
     catch (e) { this.app.toast(String(e)); return; }
     if (!tpl.length) return;
+    if (!this.stillHere(i, was)) { this.app.toast('The page changed meanwhile, so the template wasn’t added. Please try again.', 5000); return; }
     this.snap();
     const inRoot = i === this.root; // (the zoomed-in note itself: they go under it, in view)
     const base = this.blocks[i].depth + (inRoot ? 1 : 0);
@@ -2483,6 +2497,8 @@ export class Outline {
     let path;
     try { path = await call('save_asset', { name: file.name || (pic ? 'image.png' : 'file'), data }); }
     catch (e) { this.app.toast(`Couldn’t add ${pic ? 'the picture' : 'the file'}: ${e}`); return; }
+    // saving a big file takes a moment: the page may have changed meanwhile (as filedrop.js checks)
+    if (!this.stillHere()) { this.app.toast('The page changed meanwhile, so the file wasn’t linked (it’s in the assets folder).', 6000); return; }
     const md = fileLink(file, path, pic);
     if (this.ta) this.insertAtCaret(md);
     else {

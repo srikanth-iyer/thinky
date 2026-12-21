@@ -72,7 +72,8 @@ async function start({ update = {}, version = '0.5.2', latest = 'build-24', andr
     };
     if (!android) return;
     // the phone: MainActivity's update steps, reported the way updateEvent does
-    const fire = (stage, msg = '') => setTimeout(() => document.dispatchEvent(new CustomEvent('lean-update', { detail: { stage, msg } })), 0);
+    // (like MainActivity.updateEvent, the newest event is kept at once, for updateState)
+    const fire = (stage, msg = '') => { window.__last = JSON.stringify({ stage, msg }); setTimeout(() => document.dispatchEvent(new CustomEvent('lean-update', { detail: { stage, msg } })), 0); };
     window.__fire = fire;
     const download = async () => {
       for (const pc of ['', '0%', '50%', '100%']) { fire('download', pc); await wait(120); }
@@ -89,7 +90,10 @@ async function start({ update = {}, version = '0.5.2', latest = 'build-24', andr
         if (android.permission && !window.__allowed) { fire('permission'); window.__back = () => { window.__allowed = true; download(); }; return; }
         download();
       },
-      installUpdate() { rec('android.installUpdate'); fire('install'); setTimeout(() => fire('confirm'), 150); },
+      installUpdate() { rec('android.installUpdate'); fire('install'); if (!android.holdConfirm) setTimeout(() => fire('confirm'), 150); },
+      // the newest update event (empty: none); android.resumed: Android started the app again while
+      // an update was under way, so this page begins with that event already sent and missed
+      updateState() { return window.__last ?? android.resumed ?? ''; },
     };
   }, { update, version, android });
   await page.goto(BASE + '/');
@@ -305,6 +309,37 @@ check(!(await calls(page)).includes('android.installUpdate'), 'Android’s insta
 allErrors.push(...errors);
 await browser.close();
 
+console.log('the phone: Android started the app again during an update (review A2, Dec 21): the new page picks it up and installs');
+// the download finished ("ready") before this page was listening, and Settings was never opened
+// (holdConfirm: Android's box isn't answered yet, so the page is still listening when "ready" comes again)
+({ browser, page, errors } = await start({ android: { resumed: JSON.stringify({ stage: 'ready', msg: '' }), holdConfirm: true }, hash: '#/journals' }));
+await page.waitForFunction(() => window.__calls.some((x) => x[0] === 'android.installUpdate'), null, { timeout: 6000 }).catch(() => {});
+c = await calls(page);
+check(c.filter((x) => x === 'android.installUpdate').length === 1, 'Android’s installer is asked once', c.slice(-6).join(' '));
+check(c.indexOf('android.installUpdate') > c.lastIndexOf('persist') && c.includes('persist'), 'after saving everything', c.slice(-6).join(' '));
+check(!c.includes('android.update'), 'without downloading it again', c.join(' '));
+// the same "ready" arriving again as an event (it may come both ways) doesn't install twice
+await page.evaluate(() => window.__fire('ready'));
+await sleep(500);
+check((await calls(page)).filter((x) => x === 'android.installUpdate').length === 1, 'a second “ready” is ignored');
+allErrors.push(...errors);
+await browser.close();
+console.log('the phone: an update still downloading when the page starts carries on to the installer');
+({ browser, page, errors } = await start({ android: { resumed: JSON.stringify({ stage: 'download', msg: '50%' }) }, hash: '#/journals' }));
+await sleep(600);
+await page.evaluate(() => { window.__fire('check'); setTimeout(() => window.__fire('ready'), 150); });
+await page.waitForFunction(() => window.__calls.some((x) => x[0] === 'android.installUpdate'), null, { timeout: 6000 }).catch(() => {});
+c = await calls(page);
+check(c.filter((x) => x === 'android.installUpdate').length === 1 && !c.includes('android.update'), 'installed once the download is ready', c.slice(-6).join(' '));
+allErrors.push(...errors);
+await browser.close();
+console.log('the phone: an update Android already has (confirm) isn’t picked up again');
+({ browser, page, errors } = await start({ android: { resumed: JSON.stringify({ stage: 'confirm', msg: '' }) }, hash: '#/journals' }));
+await sleep(800);
+check(!(await calls(page)).includes('android.installUpdate'), 'nothing is installed');
+allErrors.push(...errors);
+await browser.close();
+
 console.log('an older phone app without one-click updates: the downloads page');
 ({ browser, page, errors } = await start({ android: {}, hash: '#/journals' }));
 await page.evaluate(() => { delete window.LeanAndroid.update; location.hash = '#/settings/about'; });
@@ -315,7 +350,7 @@ await browser.close();
 
 console.log('the Google Play version: updates come from Play, nothing offered here');
 ({ browser, page, errors } = await start({ android: {}, hash: '#/journals' }));
-await page.evaluate(() => { delete window.LeanAndroid.update; delete window.LeanAndroid.installUpdate; window.LeanAndroid.fromPlay = () => true; location.hash = '#/settings/about'; });
+await page.evaluate(() => { delete window.LeanAndroid.update; delete window.LeanAndroid.installUpdate; delete window.LeanAndroid.updateState; window.LeanAndroid.fromPlay = () => true; location.hash = '#/settings/about'; });
 await page.waitForSelector('.upd[data-stage]');
 check(await page.locator('.card [data-privacy]').getAttribute('href') === 'https://srikanth-iyer.github.io/thinky/privacy.html', 'About links to the privacy policy');
 check(await stage(page) === 'play' && await page.locator('.upd [data-a]').count() === 0 && /Updates come from Google Play/.test(await text(page)), 'no Update now or Check, "Updates come from Google Play"', await text(page));

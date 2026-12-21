@@ -139,28 +139,33 @@ export const SLASH_ICON = {
 
 /** Animations are on unless the system asks for less motion or Settings → Look turned them off
  * (html[data-motion="off"], boot.js before the first paint). */
-/** Build 41 (he asked: one feel for everything that opens and closes): opening takes 0.2 s, fast at
- *  first and settling gently; closing 0.15 s, the same curve. app.css has the same numbers. */
-export const OPEN_MS = 200, CLOSE_MS = 150, EASE = 'cubic-bezier(.2, .8, .2, 1)';
+/** Build 41 (he asked: one feel for everything that opens and closes): opening settles gently without
+ *  feeling abrupt; closing moves softly back into its button. app.css has the same numbers. */
+export const OPEN_MS = 260, CLOSE_MS = 210, EASE = 'cubic-bezier(.22, 1, .36, 1)', CLOSE_EASE = 'cubic-bezier(.32, .72, 0, 1)';
 /** Build 62 (he asked, Nov 27: "Anything that is drastic, sudden, or jittery is unrelaxing. I want the
  *  experience to be relaxing and pleasurable."): things that slide open or shut in the page (notes,
  *  references, days, the filter bar, the quiet days) take a little longer, and start and end gently
- *  (ease in and out), instead of the quick start of EASE. 0.3 s open, 0.26 s shut. */
-export const SLIDE_OPEN_MS = 300, SLIDE_CLOSE_MS = 260, SLIDE_EASE = 'cubic-bezier(.45, 0, .2, 1)';
+ *  (ease in and out), instead of the quick start of EASE. 0.34 s open, 0.28 s shut (Dec 21; the curve
+ *  stays the gentle one, his word Dec 21: "ok" to keeping it). */
+export const SLIDE_OPEN_MS = 340, SLIDE_CLOSE_MS = 280, SLIDE_EASE = 'cubic-bezier(.45, 0, .2, 1)';
 /** el (fixed on screen) opens out of a spot of it (from: {x, y, w, h} in el's own box, a corner) and grows
  *  to its whole size, its shadow too; back = it folds back into that spot. One movement, no fading
- *  until the very end of folding back. Returns the Animation (null when animations are off). */
+ *  until the very end of folding back (so a pop-up's copy of its button's icon sits exactly on the
+ *  button from the first frame). Returns the Animation (null when animations are off). */
 export function grow(el, from, back = false, slow = false) {
   if (!motionOn() || !el?.animate) return null;
   const W = el.offsetWidth, H = el.offsetHeight;
   const r = Math.min(9, from.w / 2, from.h / 2);
   const small = `inset(${from.y}px ${Math.max(0, W - from.x - from.w)}px ${Math.max(0, H - from.y - from.h)}px ${from.x}px round ${r}px)`;
-  const big = 'inset(-32px -32px -56px -32px round 22px)'; // (the shadow too)
+  const big = 'inset(-32px -32px -56px -32px round 22px)'; // (the shadow too: nothing of it appears at the end)
   const frames = back
     ? [{ clipPath: big, opacity: 1 }, { clipPath: small, opacity: 1, offset: 0.85 }, { clipPath: small, opacity: 0 }]
     : [{ clipPath: small }, { clipPath: big }];
   // (slow: in the slide times, to move together with something sliding: the quiet days' dates)
-  const a = el.animate(frames, slow ? { duration: back ? SLIDE_CLOSE_MS : SLIDE_OPEN_MS, easing: SLIDE_EASE } : { duration: back ? CLOSE_MS : OPEN_MS, easing: EASE });
+  const opts = slow
+    ? { duration: back ? SLIDE_CLOSE_MS : SLIDE_OPEN_MS, easing: SLIDE_EASE }
+    : { duration: back ? CLOSE_MS : OPEN_MS, easing: back ? CLOSE_EASE : EASE };
+  const a = el.animate(frames, opts);
   if (!back) a.finished.then(() => { el.style.clipPath = ''; }, () => {});
   return a;
 }
@@ -258,6 +263,7 @@ export function slide(el, shut, set) {
   // filter bar's 16px gap under it jumped, which he saw as a jitter (Nov 27).
   if (h0 < 1 || h1 < 1) {
     const cs = getComputedStyle(el); // (it is showing now: its own margins, padding and border)
+    /** @type {Record<string, string | number>} */
     const full = {}, none = {};
     for (const k of BOX_EDGES) {
       full[k] = cs[k]; // e.g. marginBottom: '16px'
@@ -290,7 +296,9 @@ export function slide(el, shut, set) {
       const z = el.getBoundingClientRect().height / (heightOf(el) || 1) || 1; // (a zoomed page: back to el's pixels)
       none.marginBottom = `${(yHidden - yZero) / z}px`; // (negative when the closed end drew it lower)
     }
-    Object.assign(h0 < 1 ? from : to, none); // the closed end: no margins, padding or border
+    full.opacity = 1;
+    none.opacity = 0;
+    Object.assign(h0 < 1 ? from : to, none); // the closed end: no margins, padding, border or opacity
     Object.assign(h0 < 1 ? to : from, full); // the open end: its own
   }
   const a = el.animate([from, to], { duration: shut ? SLIDE_CLOSE_MS : SLIDE_OPEN_MS, easing: SLIDE_EASE });
@@ -346,8 +354,8 @@ export function slideRowList(rows, closing, hiddenAfter = (_row) => true) {
     // opening: this row is closed until the edge reaches it, then grows to its height;
     // closing: the same backwards (the bottom row goes first, the top one last)
     const frames = closing
-      ? [{ height: `${hgt}px`, offset: 0 }, { height: `${hgt}px`, offset: 1 - a1 }, { height: '0px', offset: 1 - a0 }, { height: '0px', offset: 1 }]
-      : [{ height: '0px', offset: 0 }, { height: '0px', offset: a0 }, { height: `${hgt}px`, offset: a1 }, { height: `${hgt}px`, offset: 1 }];
+      ? [{ height: `${hgt}px`, opacity: 1, offset: 0 }, { height: `${hgt}px`, opacity: 1, offset: 1 - a1 }, { height: '0px', opacity: 0, offset: 1 - a0 }, { height: '0px', opacity: 0, offset: 1 }]
+      : [{ height: '0px', opacity: 0, offset: 0 }, { height: '0px', opacity: 0, offset: a0 }, { height: `${hgt}px`, opacity: 1, offset: a1 }, { height: `${hgt}px`, opacity: 1, offset: 1 }];
     if (closing) d.hidden = false; // (shown while it slides shut)
     d.style.overflow = 'clip'; // (nothing spills out of a row while it's shorter than its words)
     const a = d.animate(frames, { duration: closing ? SLIDE_CLOSE_MS : SLIDE_OPEN_MS, easing: SLIDE_EASE });
@@ -368,7 +376,10 @@ export function resize(el, change) {
   const h0 = heightOf(el);
   // the margin reaching out of it (marginOut above): none while a slide sets its height (just below)
   const m0 = el.slideAnim || h0 < 1 ? 0 : marginOut(el);
-  const from = { height: `${Math.max(0, h0 + m0)}px`, minHeight: '0px' }, to = { minHeight: '0px' };
+  /** @type {Record<string, string | number>} */
+  const from = { height: `${Math.max(0, h0 + m0)}px`, minHeight: '0px' };
+  /** @type {Record<string, string | number>} */
+  const to = { minHeight: '0px' };
   // Still sliding open (dom.js slide, e.g. Unlinked references opening while it looks through the
   // notes): the slide's own movement holds its height, so the new height can't be measured, and when
   // the slide ended the rest came all at once (a jump he saw, Nov 27). This movement takes over from
@@ -377,11 +388,13 @@ export function resize(el, change) {
   if (s && !el.slideShut) {
     const cs = getComputedStyle(el);
     for (const k of BOX_EDGES) from[k] = cs[k]; // (part way: as they are this moment)
+    from.opacity = cs.opacity;
     el.slideAnim = null; // (the slide's own ending does nothing now)
     el.sliding = false;
     s.cancel(); // (its movement stops; this one goes on from the same place)
     const cs1 = getComputedStyle(el);
     for (const k of BOX_EDGES) to[k] = cs1[k]; // (its own, at the end)
+    to.opacity = '1';
   }
   change();
   const h1 = heightOf(el);
@@ -464,18 +477,29 @@ function trimRoom(pad, box) {
  * (with the page's styles), so no code, test or screen reader looking for open pop-ups ever finds it,
  * and it takes no clicks. */
 let fadeSheets = null; // the page's styles, copied once for the shadow root
+function buildFadeSheets() {
+  if (!fadeSheets) {
+    try {
+      fadeSheets = [...document.styleSheets].map((ss) => {
+        const c = new CSSStyleSheet();
+        try { c.replaceSync([...ss.cssRules].map((r) => r.cssText).join('\n')); } catch { /* (another origin's: none) */ }
+        return c;
+      });
+    } catch { return null; }
+  }
+  return fadeSheets;
+}
+// Warm the cloned stylesheets while idle so the very first menu/search close doesn't stutter.
+if (typeof document !== 'undefined' && typeof matchMedia === 'function') setTimeout(() => { if (motionOn()) buildFadeSheets(); }, 1200);
 export function fadeAway(el, cls = '', anim = null) {
   if (!el?.isConnected || !motionOn()) return;
   try {
-    fadeSheets ??= [...document.styleSheets].map((ss) => {
-      const c = new CSSStyleSheet();
-      try { c.replaceSync([...ss.cssRules].map((r) => r.cssText).join('\n')); } catch { /* (another origin's: none) */ }
-      return c;
-    });
+    const sheets = buildFadeSheets();
+    if (!sheets) return;
     const host = document.createElement('div');
     host.className = 'fade-host';
     const root = host.attachShadow({ mode: 'closed' });
-    root.adoptedStyleSheets = fadeSheets;
+    root.adoptedStyleSheets = sheets;
     const g = el.cloneNode(true);
     g.removeAttribute('id');
     for (const x of g.querySelectorAll('[id]')) x.removeAttribute('id');
@@ -493,7 +517,7 @@ export function fadeAway(el, cls = '', anim = null) {
     const a = anim?.(g);
     if (a) { g.classList.add('folding'); a.finished.then(bye, bye); }
     else g.addEventListener('animationend', (e) => { if (e.target === g) bye(); });
-    setTimeout(bye, 500); // (whatever happens)
+    setTimeout(bye, 600); // (whatever happens)
   } catch { /* the closing animation is only a nicety */ }
 }
 
