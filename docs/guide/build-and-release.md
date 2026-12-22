@@ -149,8 +149,8 @@ search `docs/guide/`.
   tools) writes the keys from the secrets into the runner's temp folder (umask 077, deleted on exit),
   checks the update key matches `ci/update-key.pub`, reads the version from ui/version.js
   (`update_sig.py version`; refuses if the build claims another), signs the installer
-  (`thinky-update.sig` with the version and build N for Build 41 on; `thinky-setup.exe.sig`, and `LeanOutliner-setup.exe.sig` for
-  the same bytes under the old name, with 0.1.N from `update_sig.py legacy N` for Build 40 and older; checked
+  (`thinky-update.sig` with the version and build N for Build 41 on; `thinky-setup.exe.sig`
+  with 0.1.N from `update_sig.py legacy N` for Builds 35 to 40; checked
   with `update_sig.py check`; also one with another key, for `verify`) and the APK, whose certificate
   must equal `prev-cert`'s (it opens no downloaded file while it holds the keys), then the signed APK's
   `thinky-apk.sig` (`sign-update`, same key; checked with `check-update` and `apk-check`), and the Google Play bundle
@@ -180,8 +180,8 @@ search `docs/guide/`.
   (`higherVersion`); Windows reads `thinky-update.sig` (core update.rs `UPDATE_SIG_FILE`, `update_text`: its own first
   line "thinky-update-2", the version and "build N" signed, `update_text_to_verify`: made for the build asked for,
   version higher than its own); Android needs a higher versionCode (MainActivity, unchanged). Every release still
-  carries `thinky-setup.exe.sig`/`LeanOutliner-setup.exe.sig` signed the old way with version 0.1.N (`legacy N`),
-  which Build 40 and older read (they want a version ending in the build number); Build 41 was the bridge. CI: the
+  carries `thinky-setup.exe.sig` signed the old way with version 0.1.N (`legacy N`),
+  which Builds 35 to 40 read (they want a version ending in the build number); Build 41 was the bridge. CI: the
   `number` job refuses (main) or warns (wip) when VERSION isn't higher than the newest release's title; `sign` refuses
   an APK whose versionCode isn't higher than the last release's (`prev-cert` reads it); `verify` runs
   `--verify-update` (old kind) and `--verify-update-newer` (thinky-update.sig) cases. Suggest which number to raise.

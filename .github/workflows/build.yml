@@ -149,10 +149,10 @@ jobs:
             done
             echo "$best $from"
           }
-          read -r PREV FROM <<< "$(newest LeanOutliner-setup.exe.sig)"
+          read -r PREV FROM <<< "$(newest thinky-setup.exe.sig)"
           if [ "$PREV" -gt 0 ]; then
-            gh release download "build-$PREV" -R "$FROM" -p LeanOutliner-setup.exe.sig -D "$T"
-            python3 scripts/update_sig.py check "$PUB" "$T/LeanOutliner-setup.exe.sig" || {
+            gh release download "build-$PREV" -R "$FROM" -p thinky-setup.exe.sig -D "$T"
+            python3 scripts/update_sig.py check "$PUB" "$T/thinky-setup.exe.sig" || {
               echo "::error::build-$PREV's signature doesn't check out with ci/update-key.pub: installed apps would refuse this build."; exit 1; }
           fi
           echo "pub=$PUB" >> "$GITHUB_OUTPUT"
@@ -519,15 +519,15 @@ jobs:
             done
             echo "$best $from"
           }
-          read -r PREV FROM <<< "$(newest LeanOutliner.apk)"
+          read -r PREV FROM <<< "$(newest thinky.apk)"
           [ "$PREV" -gt 0 ] || { echo "::error::No release here or on $OLD_RELEASES has an APK to compare the signing certificate with."; exit 1; }
-          gh release download "build-$PREV" -R "$FROM" -p LeanOutliner.apk -D "$RUNNER_TEMP/prev"
-          OLD=$({ "$BT/apksigner" verify --print-certs "$RUNNER_TEMP/prev/LeanOutliner.apk" || true; } | awk -F': ' '/certificate SHA-256 digest/ { print $NF }' | tr -d ' \r' | sort -u | grep -E '^[0-9a-f]{64}$' | tr '\n' ' ' | sed 's/ $//' || true)
+          gh release download "build-$PREV" -R "$FROM" -p thinky.apk -D "$RUNNER_TEMP/prev"
+          OLD=$({ "$BT/apksigner" verify --print-certs "$RUNNER_TEMP/prev/thinky.apk" || true; } | awk -F': ' '/certificate SHA-256 digest/ { print $NF }' | tr -d ' \r' | sort -u | grep -E '^[0-9a-f]{64}$' | tr '\n' ' ' | sed 's/ $//' || true)
           [ -n "$OLD" ] || { echo "::error::build-$PREV's APK certificate couldn't be read."; exit 1; }
           echo "cert=$OLD" >> "$GITHUB_OUTPUT"
           echo "build=$PREV" >> "$GITHUB_OUTPUT"
           # (Build 41) its versionCode: a phone only installs a higher one (`sign` checks the new APK's)
-          CODE=$("$BT/aapt2" dump badging "$RUNNER_TEMP/prev/LeanOutliner.apk" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p" | head -1)
+          CODE=$("$BT/aapt2" dump badging "$RUNNER_TEMP/prev/thinky.apk" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p" | head -1)
           [ -n "$CODE" ] || { echo "::error::build-$PREV's APK versionCode couldn't be read."; exit 1; }
           echo "code=$CODE" >> "$GITHUB_OUTPUT"
 
@@ -584,13 +584,9 @@ jobs:
           mkdir -p sig checks
           # Build 41 and later read thinky-update.sig: the version, made for build N
           python3 scripts/update_sig.py sign-update "$KEY" built/thinky-setup.exe sig/thinky-update.sig "$VERSION" "$N"
-          # Build 40 and older read thinky-setup.exe.sig and want a version ending in the build number (0.1.N)
+          # Builds 35 to 40 read thinky-setup.exe.sig and want a version ending in the build number (0.1.N)
           python3 scripts/update_sig.py sign "$KEY" built/thinky-setup.exe sig/thinky-setup.exe.sig "$LEGACY"
-          # the same installer under its old name too, signed for that name: Build 34 and older look for
-          # LeanOutliner-setup.exe(.sig) (Build 35 renamed the downloads; the copies go when no one needs them)
-          cp built/thinky-setup.exe "$RUNNER_TEMP/LeanOutliner-setup.exe"
-          python3 scripts/update_sig.py sign "$KEY" "$RUNNER_TEMP/LeanOutliner-setup.exe" sig/LeanOutliner-setup.exe.sig "$LEGACY"
-          python3 scripts/update_sig.py check "$PUB" sig/LeanOutliner-setup.exe.sig || { echo "::error::The old-name signature doesn't check out."; exit 1; }
+          python3 scripts/update_sig.py check "$PUB" sig/thinky-setup.exe.sig || { echo "::error::thinky-setup.exe.sig doesn't check out."; exit 1; }
           python3 scripts/update_sig.py check-update "$PUB" sig/thinky-update.sig || { echo "::error::thinky-update.sig doesn't check out."; exit 1; }
           "$OPENSSL" genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out "$RUNNER_TEMP/other.pem"
           KEY_PASS= python3 scripts/update_sig.py sign "$RUNNER_TEMP/other.pem" built/thinky-setup.exe checks/other-key.sig "$LEGACY"
@@ -654,7 +650,7 @@ jobs:
           python3 scripts/update_sig.py check-update "$PUB" sig/thinky-apk.sig || { echo "::error::thinky-apk.sig doesn't check out."; exit 1; }
           python3 scripts/update_sig.py apk-check "$PUB" thinky.apk sig/thinky-apk.sig "$N" || { echo "::error::thinky-apk.sig isn't right for this APK and build."; exit 1; }
       - id: signed
-        run: echo "sums=$(sha256sum thinky.apk thinky-play.aab sig/thinky-update.sig sig/thinky-setup.exe.sig sig/LeanOutliner-setup.exe.sig sig/thinky-apk.sig | sed 's| sig/| |' | base64 -w0)" >> "$GITHUB_OUTPUT"
+        run: echo "sums=$(sha256sum thinky.apk thinky-play.aab sig/thinky-update.sig sig/thinky-setup.exe.sig sig/thinky-apk.sig | sed 's| sig/| |' | base64 -w0)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: update-signature, path: sig/* }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -707,9 +703,7 @@ jobs:
           mkdir -p sig checks
           python3 scripts/update_sig.py sign-update "$KEY" built/thinky-setup.exe sig/thinky-update.sig "$VERSION" "$N"
           python3 scripts/update_sig.py sign "$KEY" built/thinky-setup.exe sig/thinky-setup.exe.sig "$LEGACY"
-          cp built/thinky-setup.exe "$RUNNER_TEMP/LeanOutliner-setup.exe"
-          python3 scripts/update_sig.py sign "$KEY" "$RUNNER_TEMP/LeanOutliner-setup.exe" sig/LeanOutliner-setup.exe.sig "$LEGACY"
-          python3 scripts/update_sig.py check "$PUB" sig/LeanOutliner-setup.exe.sig || { echo "::error::The old-name signature doesn't check out."; exit 1; }
+          python3 scripts/update_sig.py check "$PUB" sig/thinky-setup.exe.sig || { echo "::error::thinky-setup.exe.sig doesn't check out."; exit 1; }
           python3 scripts/update_sig.py check-update "$PUB" sig/thinky-update.sig || { echo "::error::thinky-update.sig doesn't check out."; exit 1; }
           "$OPENSSL" genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out "$RUNNER_TEMP/other.pem"
           python3 scripts/update_sig.py sign "$RUNNER_TEMP/other.pem" built/thinky-setup.exe checks/other-key.sig "$LEGACY"
@@ -850,13 +844,7 @@ jobs:
           set -euo pipefail
           [ -n "$WIN" ] && [ -n "$SIGNED" ] || { echo "::error::A job didn't say what it made."; exit 1; }
           cd dist && { printf '%s' "$WIN" | base64 -d; printf '%s' "$SIGNED" | base64 -d; } | sha256sum -c -
-          [ "$(ls | wc -l)" = 8 ] || { echo "::error::Unexpected files to publish: $(ls)"; exit 1; }
-          # the old names as well (Build 35 renamed the downloads): Build 34 and older look for these
-          # to update, and old links point at them. LeanOutliner-setup.exe.sig is signed for that name.
-          cp thinky-setup.exe LeanOutliner-setup.exe
-          cp thinky-portable.exe LeanOutliner-portable.exe
-          cp thinky.apk LeanOutliner.apk
-          [ "$(ls | wc -l)" = 11 ] || { echo "::error::Unexpected files to publish: $(ls)"; exit 1; }
+          [ "$(ls | wc -l)" = 7 ] || { echo "::error::Unexpected files to publish: $(ls)"; exit 1; }
       - name: Release notes
         env:
           MSG: ${{ github.event.head_commit.message }}

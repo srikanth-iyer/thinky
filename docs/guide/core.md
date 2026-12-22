@@ -176,5 +176,5 @@ search `docs/guide/`.
     written over. `list_dir` (app.rs) also says `files` (how many) and `inside` (the notes folder above).
   - `update.rs` one-click update rules (tests in `tests/update.rs`): "build-N" → download address,
     the exact signed text (`thinky-update-2\n<file>\n<version>\nbuild <N>\n<sha256>\n` in `thinky-update.sig`,
-    `UPDATE_SIG_FILE`; the old `lean-outliner-update\n…` text in `thinky-setup.exe.sig`/`LeanOutliner-setup.exe.sig` is still made for Build 40 and older;
+    `UPDATE_SIG_FILE`; the old `lean-outliner-update\n…` text in `thinky-setup.exe.sig` is still made for Builds 35 to 40;
     JSON file/version/sha256/sig = base64 r‖s), version checks

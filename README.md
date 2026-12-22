@@ -10,9 +10,8 @@ you choose; thinky has no accounts, no servers and no tracking.
 **Download:** https://github.com/srikanth-iyer/thinky/releases/latest
 
 (Until Build 32 the app was called Lean Outliner. Since Build 35 the downloads are named thinky
-(`thinky-setup.exe`, `thinky-portable.exe`, `thinky.apk`); each release also carries them under the
-old names for older builds. The program's file name and its hidden id keep the old name, so updates
-install over older versions.)
+(`thinky-setup.exe`, `thinky-portable.exe`, `thinky.apk`). The program's
+file name and its hidden id keep the old name, so updates install over older versions.)
 
 ## Use it with your Logseq notes
 

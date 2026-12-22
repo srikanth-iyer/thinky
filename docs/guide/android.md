@@ -20,7 +20,7 @@ the updater…` markers (and the UpdateReceiver to the end of the file), drops i
 `const val PLAY` (`__PLAY__`); android/test/overlay_test.py checks both shapes. `sign` signs the bundle with jarsigner and the same release key (Play's
 upload key; its certificate must equal the APK's; its manifest checked for the install permission; `android` also
 searches its DEX for the updater's code, `releases/download` and `PackageInstaller$Session`, review claim 10c); `sign-wip` with the
-throw-away key; `release` publishes it with the others (8 files with thinky-apk.sig, 11 with the old names). Play App Signing reuses the
+throw-away key; `release` publishes it with the others (7 files with thinky-apk.sig). Play App Signing reuses the
 release key (he chose it, Nov 10): it is already set up in Play Console (Play's app signing key has the release
 certificate's SHA-256, checked Nov 22, 2026), so the export workflow (play-key.yml, PEPK) and Play's encryption key were
 taken out (he asked, Nov 22). Package name on Play: `com.srikanth.leanoutliner`.

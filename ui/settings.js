@@ -1620,8 +1620,8 @@ async function updateBox(app) {
     const name = `version ${esc(app.latest.version || '')}, Build ${esc(String(app.latest.tag).replace(/^build-/, ''))}`;
     if (!how.can) return draw('newer', `A newer version (${name}) is ready: get it from${page()}.${how.msg ? ' ' + esc(how.msg) : ''}`); // why not (update.rs)
     // how much it downloads (on the phone he may want to wait for Wi-Fi)
-    const sz = app.latest.sizes || {}; // (thinky-… since Build 35; the old names before it)
-    const bytes = isAndroid ? sz['thinky.apk'] ?? sz['LeanOutliner.apk'] : sz['thinky-setup.exe'] ?? sz['LeanOutliner-setup.exe'];
+    const sz = app.latest.sizes || {};
+    const bytes = isAndroid ? sz['thinky.apk'] : sz['thinky-setup.exe'];
     const size = bytes ? `about ${Math.max(1, Math.round(bytes / 1e6))} MB` : isAndroid ? 'about 8 MB' : 'about 2 MB';
     draw('newer', `A newer version (${name}) is ready. <b>Update now</b> downloads it (${size}), checks it’s genuine and installs it${isAndroid ? '' : `, then restarts ${BRAND.word}`}. Your notes are saved first. You can also get it from${page()}.`,
       '<button class="btn" data-a="update">Update now</button>');

@@ -8,7 +8,7 @@
       does that signature file check out with that public key (base64 X‖Y)? Uses only what the
       file itself says (file name, version, checksum), so an earlier release's .sig is enough.
   python3 scripts/update_sig.py legacy <N>
-      the version build N's thinky-setup.exe.sig names (0.1.N), for Build 40 and older, whose check
+      the version build N's thinky-setup.exe.sig names (0.1.N), for Builds 35 to 40, whose check
       wants a version ending in its build number
   python3 scripts/update_sig.py version
       the app's version (Build 41 on): the one in ui/version.js, read here exactly as ci_version.py

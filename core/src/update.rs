@@ -11,16 +11,15 @@
 //! Since Build 41 the app's version is the one people see (ui/version.js, any part may go up) and it
 //! reads `thinky-update.sig` ([`update_text`]: version higher than its own, made for build N). Every
 //! release also keeps `thinky-setup.exe.sig` ([`signed_text`], version 0.1.N, which must end in N)
-//! for Build 40 and older, which compare that way.
+//! for Builds 35 to 40, which compare that way.
 
 /// The Windows installer and its signature file, as named on the downloads page (since Build 35;
-/// releases also carry the same installer as `LeanOutliner-setup.exe` with its own signature file,
-/// signed for that name, for Build 34 and older, which look for it).
+/// Build 34 and older look for `LeanOutliner-setup.exe`, which releases carried up to Build 67).
 pub const SETUP_FILE: &str = "thinky-setup.exe";
 pub const SIG_FILE: &str = "thinky-setup.exe.sig";
 /// Since Build 41: the signature file Build 41 and later read ([`update_text`]), whose version is the
 /// one people see (ui/version.js). `SIG_FILE` stays on every release, signed the old way with
-/// version 0.1.N, for Build 40 and older.
+/// version 0.1.N, for Builds 35 to 40.
 pub const UPDATE_SIG_FILE: &str = "thinky-update.sig";
 /// The public downloads page's files: `<DOWNLOADS>/build-N/<file>`.
 const DOWNLOADS: &str = "https://github.com/srikanth-iyer/thinky/releases/download";

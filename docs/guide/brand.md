@@ -9,10 +9,9 @@ Android app's label); the hidden identifier `com.srikanth.leanoutliner`, the `le
 scheme, the cargo package and exe `lean-outliner(.exe)`, the repo names, hidden window classes/titles
 (`LeanOutlinerHotkey`, "Lean Outliner shortcut key…", the Run value's name, `LeanOutlinerLinks`, the
 capture box's owner) stay. The release files are named thinky since Build 35 (`thinky-setup.exe(.sig)`,
-`thinky-portable.exe`, `thinky.apk`: core/src/update.rs, MainActivity, site links); each release also
-carries copies under the old names `LeanOutliner-setup.exe(.sig)`/`-portable.exe`/`LeanOutliner.apk`
-(the old .sig signed for the old name), because Build 34 and older look for those to update; drop them
-only when the maintainer says so. Updates must install over older builds. The name the page shows comes from dom.js `BRAND` (`BRAND.word`), the one place to change it.
+`thinky-portable.exe`, `thinky.apk`: core/src/update.rs, MainActivity, site links). Up to Build 67 each release
+also carried copies under the old names (`LeanOutliner-…`) for Build 34 and older, which look for those to
+update; the maintainer dropped them on Dec 22, 2026, so those builds are updated by hand. Updates must install over older builds. The name the page shows comes from dom.js `BRAND` (`BRAND.word`), the one place to change it.
 Brand (the maintainer's picks on the "thnki + thinky · scribble to spark" board): `ui/brand/` — `icon.svg` (the
 "scribble to spark" icon: cream tile #F4EEE3, ink #1D1A2E, red spark #FF4B2B; the designer's three
 drawings by size: `icon.svg` fine lines for 128px and up, `icon-mid.svg` ~40–96px, `icon-small.svg`
