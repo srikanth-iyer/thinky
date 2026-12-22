@@ -4,11 +4,12 @@
 // welcome screen has the big icon on top and the name, drawn as the wordmark, in its title; the name's letters take the look's
 // ink (readable in night looks), its spark and [[ ]] stay red; the brand files stay small; the phone's
 // menu shows the icon with the name beside it; About: "About" + the wordmark (no [[thinky]], he said).
-import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
+import { chromium } from './lib.mjs';
 import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { check, failures, sleep, open, go, BASE, SHOTS } from './lib.mjs';
 
-const UI = new URL('../../ui/', import.meta.url).pathname;
+const UI = fileURLToPath(new URL('../../ui/', import.meta.url));
 const OLD = /Lean\s*Outliner/i;
 
 console.log('the brand files');

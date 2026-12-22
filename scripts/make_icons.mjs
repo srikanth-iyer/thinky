@@ -4,10 +4,9 @@
 // and up, icon-mid.svg for about 40–96px, icon-small.svg (thick lines, drawn a bit bigger) for 32px
 // and smaller. Android sizes go by how big the icon looks (48dp on the home screen: the mid one) at
 // every density. Run here (needs Playwright's Chromium):
-//   node scripts/make_icons.mjs [/path/to/playwright/index.mjs]
+//   node scripts/make_icons.mjs
 import fs from 'fs';
-const PW = process.argv[2] || '/opt/npm-tools/node_modules/playwright/index.mjs';
-const { chromium } = await import(PW);
+import { chromium } from '../dev/ui-tests/lib.mjs'; // (finds Playwright as the browser tests do)
 const read = (f) => fs.readFileSync('ui/brand/' + f, 'utf8');
 const SVG = { big: read('icon.svg'), mid: read('icon-mid.svg'), small: read('icon-small.svg') };
 const TILE = /<rect [^>]*\/>/;

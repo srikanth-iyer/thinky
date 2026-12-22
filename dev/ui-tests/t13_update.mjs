@@ -6,7 +6,7 @@
 // ones do: window.__TAURI__ (the Windows commands of src-tauri/src/update.rs; everything else goes
 // to the dev server) and, on the phone, window.LeanAndroid (android/MainActivity.kt, whose reports
 // arrive as "lean-update" events). GitHub's answer about the newest release is stood in for too.
-import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
+import { chromium } from './lib.mjs';
 import { check, failures, sleep, read, write, BASE, VAULT, SHOTS } from './lib.mjs';
 
 const RELEASE = 'https://github.com/srikanth-iyer/thinky/releases/tag/build-24';

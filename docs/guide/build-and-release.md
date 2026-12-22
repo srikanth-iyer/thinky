@@ -29,7 +29,7 @@ search `docs/guide/`.
   (its paths, Origin, AI keys). The outside review's fixes (Nov 21) in the browser: t34_review; in the core: tests/review_core.rs, tests/ai_keys.rs
   (where an AI key may go), tests/last_vault.rs (where quick capture adds notes).
   UI: `dev/ui-tests/run.sh [test…]` (Playwright against the dev server, fresh sample vault per test,
-  screenshots in `$UI_TEST_DIR/shots`; Playwright import `/opt/npm-tools/node_modules/playwright/index.mjs`).
+  screenshots in `$UI_TEST_DIR/shots`; Playwright found by lib.mjs: the `PLAYWRIGHT` folder, else the project's own, else `/opt/npm-tools`).
   Run them all after UI changes; they catch CSP blocks too. Two copies of the project (git worktrees)
   can test at once with their own `UI_TEST_PORT` and `UI_TEST_DIR`. run.sh gives the dev server a fresh
   `LEAN_DATA_DIR` per test (safety copies). Pictures/safety: `tests/pictures.rs`, `tests/safety.rs`,

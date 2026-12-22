@@ -35,15 +35,12 @@ Run the ones for what you changed, and add a test for it:
 | `scripts/` | `python3 scripts/<name>_test.py` |
 
 **Browser tests:** `dev/ui-tests/run.sh` runs all of them, `dev/ui-tests/run.sh t3_pages` one. They need bash (Git Bash on
-Windows), Pillow, and Playwright in the folder `/opt/npm-tools`:
+Windows), Pillow, and Playwright, in the project's folder (`npm ci` takes it out again, so run this after it):
 
 ```
-sudo mkdir -p /opt/npm-tools && sudo chown "$USER" /opt/npm-tools
-npm install --prefix /opt/npm-tools playwright@1.63.0
-/opt/npm-tools/node_modules/.bin/playwright install chromium
+npm install --no-save playwright@1.63.0
+npx playwright install chromium
 ```
-
-On Windows that folder is `C:\opt\npm-tools`; run the last two lines in PowerShell, with that path.
 
 The check on a pull request (`.github/workflows/pr.yml`) runs all of this and Clippy, but not the
 browser tests or the Windows-only one, so please run those yourself and say so.

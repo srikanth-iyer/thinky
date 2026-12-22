@@ -8,7 +8,7 @@
 // holding more dots), holding and dragging it (moved, in or out a level in place, edges scroll), a quick
 // tap or swipe on a dot as before, the toolbar's ⋯ while typing, and the sideways swipe on a note's words.
 // The Android bridge (window.LeanAndroid) is a stand-in that records what the app tells it.
-import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
+import { chromium } from './lib.mjs';
 import { check, failures, sleep, write, read, go, BASE, VAULT, SHOTS } from './lib.mjs';
 
 write('pages/Nest.md', '- ## heading parent\n\t- child one\n\t\t- grandchild\n\t- child two\n- plain parent\n\t- kid\n');

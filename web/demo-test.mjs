@@ -2,13 +2,14 @@
 // (Chromium through Playwright, as dev/ui-tests). The website's build (.github/workflows/pages.yml)
 // runs it before publishing, so a demo that doesn't start never goes live.
 //   node web/demo-test.mjs [demo folder]     (default web/demo-out)
-// Playwright is imported from /opt/npm-tools, as the UI tests do (PLAYWRIGHT changes where);
+// Playwright is imported from /opt/npm-tools (PLAYWRIGHT changes where);
 // CHROME names another Chromium to use instead of Playwright's own.
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const DIR = path.resolve(process.argv[2] || new URL('./demo-out', import.meta.url).pathname);
+const DIR = path.resolve(process.argv[2] || fileURLToPath(new URL('./demo-out', import.meta.url)));
 const { chromium } = await import((process.env.PLAYWRIGHT || '/opt/npm-tools/node_modules/playwright') + '/index.mjs');
 
 // A small web server for the demo folder, sending each file with the type a browser expects

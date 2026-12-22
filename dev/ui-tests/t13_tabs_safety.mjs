@@ -520,7 +520,7 @@ console.log('typing on the left while the right is scrolled (wheel, scroll bar, 
   write('pages/Notes.md', '- my note\n');
   write('pages/Reading.md', Array.from({ length: 200 }, (_, k) => `- reading line ${k}${k ? '' : ' [[Linked]]'}\n`).join(''));
   await page.evaluate(() => window.leanApp.rescan());
-  const { chromium } = await import('/opt/npm-tools/node_modules/playwright/index.mjs');
+  const { chromium } = await import('./lib.mjs');
   const b3 = await chromium.launch({ ignoreDefaultArgs: ['--hide-scrollbars'] }); // real scroll bars, as on Windows
   const p3 = await b3.newPage({ viewport: { width: 1280, height: 900 } });
   p3.on('pageerror', (e) => allErrors.push(e.message));

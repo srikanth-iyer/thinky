@@ -1,7 +1,20 @@
 // Shared helpers for the UI tests.
 // Run through run.sh, which makes a fresh sample vault and starts the dev server.
-import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
 import fs from 'node:fs';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+// Playwright (the test browser), for every test: they import `chromium` from here. The folder named in
+// PLAYWRIGHT if that is set, else the one npm finds from this folder (`npm install --no-save
+// playwright@1.63.0` in the project), else GitHub's (/opt/npm-tools, where build.yml puts it).
+async function findPlaywright() {
+  if (process.env.PLAYWRIGHT) return import(pathToFileURL(path.resolve(process.env.PLAYWRIGHT, 'index.mjs')).href);
+  for (const from of ['playwright', '/opt/npm-tools/node_modules/playwright/index.mjs']) {
+    // (only "not there" goes on to the next; a Playwright that is there but broken says so itself)
+    try { return await import(from); } catch (e) { if (e.code !== 'ERR_MODULE_NOT_FOUND') throw e; }
+  }
+  throw new Error('Playwright isn’t installed. In the project’s folder: npm install --no-save playwright@1.63.0 && npx playwright install chromium');
+}
+export const { chromium } = await findPlaywright();
 export const DIR = process.env.UI_TEST_DIR || '/tmp/lean-ui-test'; // vault, server log, screenshots
 export const VAULT = DIR + '/vault';
 export const SHOTS = DIR + '/shots';

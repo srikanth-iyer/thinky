@@ -3,7 +3,7 @@
 // phone's search box keeping its size when the keyboard comes; pages named under a page's alias in
 // its "Pages in …" (two at one place both listed) and in "Check this folder"; closing fades and the
 // Animations switch; YouTube videos written as Logseq writes them.
-import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
+import { chromium } from './lib.mjs';
 import { open, check, failures, sleep, go, write, read, BASE, VAULT, SHOTS } from './lib.mjs';
 
 // an aliased page with pages named under both of its names (one place taken twice)

@@ -2,7 +2,7 @@
 // is put away: closing the window (lean-close) and hiding it (visibilitychange: Android may then end
 // the app) keep a copy in logseq/bak, as closing a side does (t13_tabs_safety); and the save is tried
 // again by itself once the file can be written (review claim 1, Nov 22, 2026).
-import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
+import { chromium } from './lib.mjs';
 import { check, failures, sleep, VAULT, BASE } from './lib.mjs';
 import fs from 'node:fs';
 const all = (d) => (fs.existsSync(d) ? fs.readdirSync(d, { recursive: true }).map((f) => d + '/' + f).filter((f) => fs.statSync(f).isFile()) : []);

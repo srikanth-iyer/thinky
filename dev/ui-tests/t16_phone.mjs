@@ -6,7 +6,7 @@
 // under the top bar (its button lit, and closing it again; a tap beside it, a swipe to the left and
 // Back close it too); the "+" small and quiet, stepping aside while a finger scrolls down and back on
 // the way up. Laptop menus as before.
-import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
+import { chromium } from './lib.mjs';
 import { check, failures, sleep, write, read, BASE, VAULT, SHOTS } from './lib.mjs';
 
 write('pages/Phone menus.md', '- first note here\n- second note\n\t- its child\n- third note\n');

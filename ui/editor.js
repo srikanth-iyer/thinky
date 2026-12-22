@@ -2695,7 +2695,7 @@ export class Outline {
   /** A new note at the very top of the page, before its first note, and typing in it (the "+" above
    *  the first note, he asked Dec 1). The "+" has a row of its own where the first note's dot would
    *  be; the new note takes exactly that row and the "+" turns into its dot (it fades as the dot
-   *  comes, in the same spot), so nothing else on the page moves (CLAUDE.md: motion smooth and
+   *  comes, in the same spot), so nothing else on the page moves (AGENTS.md: motion smooth and
    *  visible). When writing stops, the "+" slides back in above (stopEdit). An empty first note
    *  there already is used. */
   addAtStart() {

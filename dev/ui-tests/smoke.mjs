@@ -1,5 +1,5 @@
 // Smoke test: every view loads without script errors; screenshots for a visual check.
-import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
+import { chromium } from './lib.mjs';
 import { BASE, VAULT, SHOTS } from './lib.mjs';
 const OUT = SHOTS;
 const browser = await chromium.launch();

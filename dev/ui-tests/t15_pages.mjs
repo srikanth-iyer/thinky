@@ -6,7 +6,7 @@
 // this note" (note menu: an id:: the Logseq way if needed); leanoutliner:// links opening a page or
 // a note (in a note, from another program, at start); "Show file in Explorer" (the Windows app only).
 // Every check of a file compares all of it, so untouched notes are proved byte for byte the same.
-import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
+import { chromium } from './lib.mjs';
 import fs from 'node:fs';
 import { open, read, write, exists, check, failures, sleep, go, SHOTS, BASE, VAULT } from './lib.mjs';
 

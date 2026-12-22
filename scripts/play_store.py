@@ -30,7 +30,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))  # this script's folder (scrip
 sys.path.insert(0, HERE)  # so extension_store.py next to it can be imported
 from extension_store import as_json, fail, google_token, http, note  # one way to talk to Google, one sign-in
 
-PACKAGE = "com.srikanth.leanoutliner"  # the app's package name on Play (CLAUDE.md "Android extras")
+PACKAGE = "com.srikanth.leanoutliner"  # the app's package name on Play (docs/guide/android.md)
 API = f"https://androidpublisher.googleapis.com/androidpublisher/v3/applications/{PACKAGE}/edits"  # edits
 UPLOAD = f"https://androidpublisher.googleapis.com/upload/androidpublisher/v3/applications/{PACKAGE}/edits"  # uploads
 SCOPE = "https://www.googleapis.com/auth/androidpublisher"  # the one right the Google token gets

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 // the steps for Edge's "Load unpacked"; once set up it says so.
 // The app's own commands are stand-ins (window.__TAURI__, as in t13_update); everything else goes
 // to the dev server.
-import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
+import { chromium } from './lib.mjs';
 import { check, failures, sleep, BASE, VAULT, SHOTS } from './lib.mjs';
 
 const browser = await chromium.launch();

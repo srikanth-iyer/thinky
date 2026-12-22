@@ -9,7 +9,7 @@
 // the phone's search box height when the phone is turned while typing. The Android timeout: unit.mjs.
 // (The extension's fixes: t16_browser. The modules alone: unit.mjs. The dev server's rules: cargo test -p devserver.)
 import http from 'node:http';
-import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
+import { chromium } from './lib.mjs';
 import { open, check, failures, go, sleep, write, read, BASE, VAULT } from './lib.mjs';
 
 // ---- two stand-in AI services on this computer: the one the key is saved for, and another one

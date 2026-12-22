@@ -395,7 +395,7 @@ await browser.close();
 
 console.log('the Windows app: the strip’s empty parts move the window, its buttons and tabs don’t');
 {
-  const { chromium } = await import('/opt/npm-tools/node_modules/playwright/index.mjs');
+  const { chromium } = await import('./lib.mjs');
   const b2 = await chromium.launch();
   const ctx2 = await b2.newContext({ viewport: { width: 1280, height: 900 } });
   await ctx2.addInitScript(() => {

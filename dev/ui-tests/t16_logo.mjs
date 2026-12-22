@@ -1,7 +1,8 @@
 // The logo in the app (Build 32, his "yes to all" list, each its own commit): the start-up drawing;
 // the red spark as a small mark (favourite, today, a new version, thanks); the saved spark; the scribble as the spinner; the phone's "+"; the look thinky; Calm's accent; the icon in each look's colours.
-import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
+import { chromium } from './lib.mjs';
 import zlib from 'node:zlib';
+import { fileURLToPath } from 'node:url';
 import { check, failures, sleep, open, go, read, BASE, VAULT, SHOTS } from './lib.mjs';
 
 const errors = [];
@@ -339,7 +340,7 @@ for (const [look, tile, spark] of [['calm', '#F4EEE3', '#FF4B2B'], ['plainnight'
 }
 {
   const fs = await import('node:fs');
-  const ui = new URL('../../ui/', import.meta.url).pathname;
+  const ui = fileURLToPath(new URL('../../ui/', import.meta.url));
   const small = fs.readFileSync(ui + 'brand/icon-small.svg', 'utf8');
   check(small.includes('fill="#F4EEE3"') && !small.includes('var(') && (await (await fetch(BASE + '/')).text()).includes('<link rel="icon" href="brand/icon-small.svg">'), 'the OS icons (and the browser tab\'s) stay the brand\'s cream ones');
   check(fs.readFileSync(ui + 'brand/icon-in.svg', 'utf8').length < 7000, 'the in-app drawing is small');

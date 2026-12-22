@@ -15,7 +15,7 @@
 //    coming back to the app checks after ~200 ms, never more than 5 s late; the phone's widget is
 //    redrawn only by a save of today's journal.
 // (The rules alone, without a browser: unit.mjs.)
-import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
+import { chromium } from './lib.mjs';
 import { open, check, failures, go, sleep, write, read, readWhen, editBlock, BASE, VAULT } from './lib.mjs';
 import fs from 'node:fs';
 

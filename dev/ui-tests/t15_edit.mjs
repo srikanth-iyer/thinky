@@ -6,7 +6,7 @@
 // plain); "Copy page as text…" (Text / OPML / HTML, options, clipboard, file); on a phone the "+"
 // button, the toolbar's "/" and its date menu. Every check of a file compares all of it, so
 // untouched notes are proved byte for byte the same.
-import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
+import { chromium } from './lib.mjs';
 import fs from 'node:fs';
 import { open, read, readWhen, write, exists, check, failures, sleep, go, editBlock, SHOTS, BASE, VAULT } from './lib.mjs';
 

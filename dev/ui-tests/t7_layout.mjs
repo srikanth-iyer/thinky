@@ -2,7 +2,7 @@
 // other text sizes, opening a page while older days are still loading, back/forward after a reload
 // and at the start, bar buttons and the keyboard focus, Recent re-fitting, a very long page,
 // the sidebar with many favourites or very little height, the phone's font list, printing.
-import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
+import { chromium } from './lib.mjs';
 import fs from 'node:fs';
 import { open, read, write, check, failures, sleep, go, BASE, VAULT } from './lib.mjs';
 const today = new Date();

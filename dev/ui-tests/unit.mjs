@@ -3,6 +3,7 @@
 // math.js (review claim 22a: a formula that would draw too much shows as its source) and render.js
 // (review, medium: a formula inside inline code is code; a link's label holds no other link), ai.js on
 // the phone (review, medium: an answer that never comes back ends the wait), in a process of its own.
+import { fileURLToPath } from 'node:url';
 globalThis.window = globalThis;
 globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
 if (process.argv[2] === '--android-ai') { await androidAi(); process.exit(0); }
@@ -160,7 +161,7 @@ console.log('ai.js on the phone: an answer that never comes back');
   // (a process of its own: api.js decides whether it's the phone once, when it is first loaded)
   const { execFileSync } = await import('node:child_process');
   let out;
-  try { out = execFileSync(process.execPath, ['--no-warnings', new URL(import.meta.url).pathname, '--android-ai'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 20_000 }); } catch (e) { out = (e.stdout || '') + (e.stderr || ''); }
+  try { out = execFileSync(process.execPath, ['--no-warnings', fileURLToPath(import.meta.url), '--android-ai'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 20_000 }); } catch (e) { out = (e.stdout || '') + (e.stderr || ''); }
   for (const line of out.trim().split('\n')) {
     const [ok, ...words] = line.split(' ');
     check(ok === 'ok', words.join(' '), ok === 'ok' ? '' : line);

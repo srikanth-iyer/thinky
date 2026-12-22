@@ -2,7 +2,7 @@
 // a reload, the toolbar box, sending them all to their article's page through native messaging
 // (the dev server stands in for the app's receiver: the same core code), and a passage straight to
 // the journal. Runs on its own (no dev server or sample vault needed): node t16_browser.mjs
-import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
+import { chromium } from './lib.mjs';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';

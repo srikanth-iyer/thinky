@@ -1,5 +1,5 @@
 #!/bin/bash
-# UI tests in a real browser against the dev server (see CLAUDE.md, "Build & test").
+# UI tests in a real browser against the dev server (CONTRIBUTING.md, "Tests", says what to install).
 #   dev/ui-tests/run.sh            all tests
 #   dev/ui-tests/run.sh t3_pages   one test
 # Each test gets a fresh sample vault in $UI_TEST_DIR (default /tmp/lean-ui-test); screenshots

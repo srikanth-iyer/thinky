@@ -4,7 +4,7 @@
 // folder opens, one inside a notes folder offers that one, an empty one is started after asking, one
 // holding other things warns first (Cancel leaves it untouched); "New folder" (names checked, never over
 // one that's there); Android without file access; nothing changes for someone with a notes folder.
-import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
+import { chromium } from './lib.mjs';
 import fs from 'node:fs';
 import { check, failures, sleep, BASE, DIR, VAULT, SHOTS } from './lib.mjs';
 

@@ -10,7 +10,6 @@
 // Each check reads the movement in the same step as the click (the page's own clock), so a slow machine
 // can't miss it.
 import { open, check, failures, sleep, go, write } from './lib.mjs';
-import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
 
 write('pages/Folding.md', '- parent\n\t- child one\n\t- child two\n\t\t- grandchild\n\t- child three\n- after\n');
 for (let k = 0; k < 4; k++) write(`pages/Ref ${k}.md`, `- line ${k} about [[Hub]] and [[Sourdough Bread]]\n`);

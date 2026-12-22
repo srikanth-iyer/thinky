@@ -2,7 +2,7 @@
 // picked and the page takes it when it's ready (App.openShortcut): at the end of start(), or at once
 // when the app was already open (onNewIntent calls openShortcut). The Android bridge
 // (window.LeanAndroid) is a stand-in that hands out window.__shortcut and records the rest.
-import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
+import { chromium } from './lib.mjs';
 import { check, failures, sleep, BASE, VAULT, SHOTS } from './lib.mjs';
 
 async function start(shortcut, vault = VAULT) {
