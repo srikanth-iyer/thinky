@@ -223,3 +223,37 @@ fn the_picker_says_what_a_folder_holds() {
     let deep = list_dir(&d.join("Notes/pages/deep").display().to_string()).unwrap();
     assert_eq!(deep.inside.as_deref(), Some(d.join("Notes").display().to_string().as_str()));
 }
+
+/// Dec 22, 2026 (the look at a new user's first day): Settings → Help opens the tour at any time.
+#[test]
+fn the_tour_comes_back_and_never_over_a_page_that_is_there() {
+    cache();
+    let v = tmp("tour_again");
+    std::fs::create_dir_all(v.join("pages")).unwrap();
+    std::fs::write(v.join("pages/Links and tags.md"), "- my own page\n").unwrap();
+    let mut state = Some(App::open(&v).unwrap());
+    assert_eq!(dispatch(&mut state, "tour", json!({})).unwrap(), json!(START_PAGE));
+    assert!(get(&v, "pages/Start here.md").starts_with("- Welcome!"));
+    assert_eq!(get(&v, "pages/Links and tags.md"), "- my own page\n", "his own page of that name stays");
+    let app = state.as_ref().unwrap();
+    assert!(app.vault.page_info("Finding things").exists, "the new pages are in the index");
+    // changed by him, then asked for again: his words stay
+    std::fs::write(v.join("pages/Start here.md"), "- tried it\n").unwrap();
+    dispatch(&mut state, "tour", json!({})).unwrap();
+    assert_eq!(get(&v, "pages/Start here.md"), "- tried it\n");
+    let _ = std::fs::remove_dir_all(&v);
+}
+
+/// ... and a folder of notes thinky can't read says so, instead of "no notes".
+#[test]
+fn the_picker_knows_notes_it_cant_read() {
+    let d = tmp("obsidian");
+    std::fs::create_dir_all(d.join("vault/.obsidian")).unwrap();
+    std::fs::create_dir_all(d.join("plain")).unwrap();
+    std::fs::write(d.join("plain/A note.MD"), "# hi\n").unwrap();
+    std::fs::create_dir_all(d.join("both/.obsidian")).unwrap();
+    std::fs::create_dir_all(d.join("both/pages")).unwrap();
+    let kind = |rel: &str| list_dir(&d.join(rel).display().to_string()).unwrap().other_notes;
+    assert_eq!((kind("vault"), kind("plain"), kind("both"), kind("")), ("obsidian", "markdown", "", ""));
+    let _ = std::fs::remove_dir_all(&d);
+}

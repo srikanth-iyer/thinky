@@ -3298,6 +3298,7 @@ fn run(state: &mut Option<App>, cmd: &str, args: &serde_json::Value) -> Result<s
             to_value(app.summary())
         }
         "rescan" => to_value(app.rescan()),
+        "tour" => Ok(json!(crate::start::add_tour(app)?)),
         "persist" => {
             app.persist();
             Ok(json!(true))
@@ -3365,6 +3366,9 @@ pub struct DirList {
     pub inside: Option<String>,
     /// It holds a `.git` (a git clone): the backups' folder picker says so (settings.js `backupCard`).
     pub git: bool,
+    /// Markdown notes kept in a way thinky can't read (it isn't a notes folder): "obsidian" (it holds
+    /// Obsidian's settings folder), "markdown" (`.md` files right in it), or "".
+    pub other_notes: &'static str,
 }
 
 /// A notes folder: Logseq's settings file, or a pages folder.
@@ -3392,6 +3396,7 @@ pub fn list_dir(path: &str) -> Result<DirList, String> {
     let rd = std::fs::read_dir(p).map_err(|e| format!("Can't open {path}: {e}"))?;
     let mut dirs: Vec<DirEntry> = vec![];
     let mut files = 0;
+    let mut md = false;
     for e in rd.flatten() {
         if e.file_name().to_string_lossy().starts_with('.') {
             continue;
@@ -3401,11 +3406,13 @@ pub fn list_dir(path: &str) -> Result<DirList, String> {
             dirs.push(DirEntry { name: e.file_name().to_string_lossy().into(), vault: is_vault(&pp), path: pp.display().to_string() });
         } else {
             files += 1;
+            md |= pp.extension().is_some_and(|x| x.eq_ignore_ascii_case("md"));
         }
     }
+    let other_notes = if is_vault(p) { "" } else if p.join(".obsidian").is_dir() { "obsidian" } else if md { "markdown" } else { "" };
     dirs.sort_by_key(|d| d.name.to_lowercase());
     let inside = p.parent().and_then(crate::start::notes_folder_of).map(|v| v.display().to_string());
-    Ok(DirList { path: p.display().to_string(), parent: p.parent().map(|x| x.display().to_string()), dirs, vault: is_vault(p), files, inside, git: p.join(".git").exists() })
+    Ok(DirList { path: p.display().to_string(), parent: p.parent().map(|x| x.display().to_string()), dirs, vault: is_vault(p), files, inside, git: p.join(".git").exists(), other_notes })
 }
 
 #[derive(Serialize)]

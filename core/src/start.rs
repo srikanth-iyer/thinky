@@ -138,6 +138,26 @@ pub fn start_notes(dir: &Path, today: Option<Date>, demo: bool) -> Result<Starte
     Ok(Started { path: dir.display().to_string(), made, start })
 }
 
+/// The tour's pages put (back) into the open notes folder (Settings → Help, "Open the tour"): each one that
+/// isn't there is made; a page of that name that is there, his own or the tour's, is left as it is.
+/// Returns the page to open.
+pub fn add_tour(app: &mut crate::app::App) -> Result<String, String> {
+    let mut made = false;
+    for (name, text) in DEMO {
+        let info = app.vault.page_info(name);
+        let Some(rel) = info.path.filter(|_| !info.exists) else { continue };
+        let path = app.root.join(&rel);
+        if let Some(d) = path.parent() {
+            std::fs::create_dir_all(d).map_err(|e| format!("Couldn’t make the folder “{}”: {e}", d.display()))?;
+        }
+        made |= write_new(&path, text)?;
+    }
+    if made {
+        app.rescan();
+    }
+    Ok(START_PAGE.to_string())
+}
+
 /// Write a new file; false (nothing written) when there's one by that name already.
 fn write_new(path: &Path, text: &str) -> Result<bool, String> {
     let mut f = match std::fs::OpenOptions::new().write(true).create_new(true).open(path) {
@@ -214,7 +234,7 @@ const DEMO: [(&str, &str); 4] = [
 \t- A note can have **sub-notes**, like this one: they sit under it, one step in.
 \t\t- Sub-notes can have their own. That’s an **outline**: big ideas on the left, details tucked under them.
 \t- **Computer:** **Tab** moves the note you’re writing in one step in, under the note above it. **Shift+Tab** moves it back out.
-\t- **Phone:** swipe a note’s words to the right to move it in, to the left to move it out (when you’re not writing in it). While writing, the first two buttons on the bar do the same (out, in).
+\t- **Phone:** swipe a note’s words to the right to move it in, to the left to move it out (when you’re not writing in it). While writing, the **Outdent** and **Indent** buttons further along the bar do the same (out, in).
 - ## Moving notes
 \t- A note always moves together with its sub-notes.
 \t- **Computer:** drag it by its dot. While writing in it, **Alt+Shift+↑** and **Alt+Shift+↓** move it up and down.
@@ -234,7 +254,7 @@ const DEMO: [(&str, &str); 4] = [
 \t- **The / list**: type **/** while writing for to-dos, dates, headings, bold, pictures, links and much more. Keep typing to narrow it down, then pick one. On a phone, the / button on the bar opens it too.
 - ## Undo
 \t- **Computer:** **Ctrl+Z** undoes, **Ctrl+Y** (or **Ctrl+Shift+Z**) redoes.
-\t- **Phone:** the ↶ and ↷ buttons near the end of the bar. After you delete a note or swipe one in or out, the message at the bottom has an **Undo** button too.
+\t- **Phone:** the first two buttons on the bar, ↶ and ↷. After you delete a note or swipe one in or out, the message at the bottom has an **Undo** button too.
 - ## Selecting several notes
 \t- **Computer:** **Esc** while writing selects that note. **Shift+↑** and **Shift+↓** add the notes above or below; **Shift+click** selects every note up to the one clicked. Then **Tab**, **Shift+Tab**, **Delete**, **Ctrl+C**, **Ctrl+X**, dragging or right-clicking a dot act on all of them. Esc lets go.
 \t- **Phone:** pick **Select** in the note menu, then hold another note’s dot and let go: the notes in between are selected too. The bar’s buttons and the note menu then act on all of them.

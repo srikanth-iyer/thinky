@@ -53,11 +53,14 @@ export function commandList(app, ed) {
     add('Go', 'random', 'Open a random page', () => app.randomPage());
   }
   // the Settings tabs (as settings.js shows them: Safety, Typing & keys and Capture with a folder open)
-  const SET_ALSO = { notes: 'folder check attachments missing files', safety: 'bin deleted safety copies backups restore', look: 'theme colours fonts text size dark night property display', typing: 'writing spelling spell check keyboard shortcuts keys change', capture: 'quick capture share', about: 'version update updates what’s new', help: 'problems log feedback bug' };
+  const SET_ALSO = { notes: 'folder check attachments missing files', safety: 'bin deleted safety copies backups restore', look: 'theme colours fonts text size dark night property display', typing: 'writing spelling spell check keyboard shortcuts keys change', capture: 'quick capture share', about: 'version update updates what’s new', help: 'problems log feedback bug tour tutorial guide learn' };
   for (const [id, label] of TABS) {
     if (!open && ['safety', 'typing', 'capture'].includes(id)) continue;
     add('Go', 'settings-' + id, `Settings: ${label}`, () => app.go('settings', id), { also: 'preferences options ' + (SET_ALSO[id] || '') });
   }
+
+  if (open) add('Go', 'tour', 'Open the tour', () => app.openTour(), { also: 'tutorial guide help learn introduction start here how to' });
+  add('Go', 'guide', 'Guide: the website', () => app.openGuide(), { also: 'tutorial tour help learn manual documentation how to' });
 
   if (open) {
     add('Page', 'new-page', 'New page…', async () => {

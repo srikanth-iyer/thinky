@@ -45,7 +45,7 @@ export async function settingsView(app, view, want = null) {
     typing: async () => [writingCard(), ...(isAndroid ? [] : [keysCard(app)])],
     capture: async () => [captureCard(app), ...(platform === 'windows' ? [browserCard(app), windowsCard(app)] : [])],
     ai: async () => [await aiCard(app)],
-    help: async () => [feedbackCard(app), problemsCard()],
+    help: async () => [learnCard(app), feedbackCard(app), problemsCard()],
   };
   // (Safety, Typing & keys and Capture once a notes folder is open)
   const tabs = TABS.filter(([id]) => app.vaultOpen || !['safety', 'typing', 'capture'].includes(id));
@@ -436,6 +436,7 @@ export async function folderPicker(app, card, start, opts = {}) {
         : l.vault ? 'This is a notes folder.'
           : l.inside ? `This folder is inside the notes folder <code>${esc(l.inside)}</code>.`
             : empty ? 'A new notes folder can start here.'
+              : l.other_notes ? cantRead(l)
               : 'No notes here yet: open the folder that holds <code>pages</code>, or start a new one.';
       const off = noAccess() ? ' disabled' : '';
       foot = `<div class="foot"><button class="btn" data-use${off}>Use this folder</button><button class="btn ghost pk-new" data-new${off}>${ICON.plus}New folder</button>
@@ -491,6 +492,10 @@ async function newFolder(list) {
   }
 }
 
+/** Why the notes in this folder can't be read (list_dir's `other_notes`: Obsidian's folders, or other Markdown
+ *  files), or ''. */
+const cantRead = (l) => (!l.other_notes ? '' : `${l.other_notes === 'obsidian' ? 'This is an Obsidian folder' : 'This folder has Markdown notes'}, but thinky can’t read ${l.other_notes === 'obsidian' ? 'Obsidian’s layout' : 'this layout'} yet: it reads notes kept in <code>pages</code> and <code>journals</code> folders, as Logseq keeps them.`);
+
 /** "Use this folder": a notes folder opens; inside one, that one is offered; any other folder can be
  *  started as a new notes folder (startHere). */
 async function useHere(app, list) {
@@ -504,10 +509,10 @@ async function useHere(app, list) {
   const nm = `“${esc(list.path.split(/[\\/]/).filter(Boolean).pop() || list.path)}”`; // (its name; the path is above)
   const things = [list.files && plural(list.files, 'file'), list.dirs.length && plural(list.dirs.length, 'folder')].filter(Boolean).join(' and ');
   const ask = confirmBox({
-    title: empty ? 'Start a new notes folder here?' : 'Start a notes folder among other things?',
+    title: empty ? 'Start a new notes folder here?' : list.other_notes ? 'Your notes here won’t show in thinky' : 'Start a notes folder among other things?',
     body: (empty
       ? `${nm} is empty. It gets the folders <code>pages</code> and <code>journals</code> and a small settings folder, <code>.thinky</code>. To open it in Logseq too, rename <code>.thinky</code> to <code>logseq</code>.`
-      : `${nm} already holds ${things}, but no notes. The folders <code>pages</code>, <code>journals</code> and <code>.thinky</code> would be added beside them; nothing that’s there is changed. <b>A folder of its own</b> keeps notes apart from everything else: Cancel, then <b>New folder</b>.`)
+      : `${list.other_notes ? cantRead(list) : `${nm} already holds ${things}, but no notes.`} The folders <code>pages</code>, <code>journals</code> and <code>.thinky</code> would be added beside them; nothing that’s there is changed. <b>A folder of its own</b> keeps notes apart from everything else: Cancel, then <b>New folder</b>.`)
       + '<label class="toggle pk-tour"><input type="checkbox" checked> Add the short tour (4 pages)</label>',
     ok: empty ? 'Start here' : 'Start here anyway',
   });
@@ -1517,6 +1522,19 @@ export function feedbackUrl(text, details) {
   return `${FEEDBACK_URL}?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`;
 }
 
+function learnCard(app) {
+  const card = h('div', 'card learn');
+  card.innerHTML = `<h2>Learn ${BRAND.word}</h2>
+    <p class="note">${app.vaultOpen ? 'The tour is four short pages of notes that you can try things in. They’re added to your notes folder if they aren’t there; delete them whenever you like. ' : ''}The guide is the website, with pictures of what ${BRAND.word} does.</p>
+    <div class="btn-row">${app.vaultOpen ? '<button class="btn" data-a="tour">Open the tour</button>' : ''}<button class="btn ghost" data-a="guide">Guide</button></div>`;
+  card.onclick = (e) => {
+    const a = e.target.closest('[data-a]')?.dataset.a;
+    if (a === 'tour') app.openTour();
+    if (a === 'guide') app.openGuide();
+  };
+  return card;
+}
+
 function feedbackCard(app) {
   const card = h('div', 'card fb');
   card.innerHTML = `<h2>Send feedback</h2><p class="note">Tell the app’s maker what works, what doesn’t, or what you’d like. This opens a new issue on GitHub in your browser, with your words and the app’s version filled in. You can read and change it there before you send it; issues are public, and you’ll need a GitHub account.</p>
@@ -1535,7 +1553,7 @@ function feedbackCard(app) {
 
 function problemsCard() {
   const card = h('div', 'card');
-  card.innerHTML = `<h2>Problems log</h2><p class="note">If something goes wrong, the details are noted here. Copy them and send them to Claude to fix.</p>
+  card.innerHTML = `<h2>Problems log</h2><p class="note">If something goes wrong, the details are noted here. To report it, copy them into your message above. Read them through first: they can name your pages, and what you send is public.</p>
     <pre class="log">…</pre><div class="btn-row"><button class="btn ghost" data-a="copy">Copy</button><button class="btn ghost" data-a="clear">Clear</button></div>`;
   const pre = $('.log', card);
   const load = async () => { try { pre.textContent = (await call('errors')).trim() || 'No problems recorded.'; } catch (e) { pre.textContent = String(e); } };

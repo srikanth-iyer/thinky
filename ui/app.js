@@ -228,7 +228,7 @@ function oneNoteApart(x, o) {
 export function accessCard(title) {
   const c = h('div', 'card');
   c.innerHTML = `<h2>${esc(title)}</h2>
-    <p class="note">Android needs your permission before the app can read the notes folder that Drive Sync keeps up to date. Turn on <b>Allow access to manage all files</b> for ${BRAND.word}, then come back.</p>
+    <p class="note">Android needs your permission before the app can read your notes folder. Turn on <b>Allow access to manage all files</b> for ${BRAND.word}, then come back.</p>
     <button class="btn">Open the setting</button>`;
   c.querySelector('button').onclick = () => window.LeanAndroid?.openAllFilesSettings();
   return c;
@@ -480,6 +480,17 @@ class App {
     t.toastOut = a;
     a.finished.then(() => { if (t.toastOut === a) { t.hidden = true; t.toastOut = null; a.cancel(); } }, () => {});
   }
+  /** The tour from the first start (start.rs), at any time (Settings → Help, the command list): pages of it
+   *  that are gone come back. */
+  async openTour() {
+    try {
+      const name = await call('tour');
+      await this.refreshNames();
+      this.go('page', name);
+    } catch (e) { this.toast(String(e?.message ?? e), 6000); }
+  }
+  /** The website, with pictures of what thinky does. */
+  openGuide() { this.openUrl('https://srikanthiyer.com/thinky/'); }
   async openUrl(url) {
     if (/^leanoutliner:/i.test(url) && (await this.openLink(url))) return; // (a page or note of these notes: here)
     const T = window.__TAURI__;
@@ -3378,6 +3389,11 @@ class App {
     if (!o && (act('editor/select-parent') || act('editor/select-all-blocks'))) {
       const t = this.mainOutline(); // (never a folded day's: they'd be deleted unseen)
       if (t) { e.preventDefault(); t.selectAll(); return; }
+    }
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'y') { // (redo, as while writing)
+      const last = this.active || this.pane.outlines[0];
+      if (last) { e.preventDefault(); this.redo(last); }
+      return;
     }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
       // right after a replace in find (several pages, maybe): undo it everywhere it changed things

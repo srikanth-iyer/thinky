@@ -562,3 +562,7 @@ which now lays out the words after the caret too). `copied`/`copyNotes`/`pasteOw
 same notes while the clipboard still holds their text (a copy without its id). `afterRemove` selects the note shown before;
 folding calls `keepSelShown`. A page's open properties box counts as in use (`propsBox` in `busy`; `propsFresh` shows a merge in it;
 `missed` = the file changed meanwhile, read when it closes).
+Also Build 68 (the look at a new user's first day, Dec 22; tested by t48_new_user, core tests/start.rs): Settings → Help opens with
+`learnCard`: "Open the tour" (`App.openTour` → core `tour`, start.rs `add_tour`: missing tour pages are made, ones there are left
+alone) and "Guide" (`App.openGuide`, the website), both also in the command list. `list_dir`'s `other_notes` ("obsidian", "markdown"):
+the folder picker says that thinky can't read that layout yet, never "no notes". Ctrl+Y also redoes with no note open.

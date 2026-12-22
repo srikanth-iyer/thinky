@@ -2103,7 +2103,7 @@ html[data-motion="off"] .fading { display: none !important; }
   .todo { position: relative; }
   .todo::before { content: ""; position: absolute; inset: -12px 0 -12px -6px; }
   .todo-item .todo::before { left: -12px; }
-  .chip, .btn, .icon-btn, .side-h.side-fold { position: relative; }
+  .chip, .btn, .icon-btn:not(.wl-close), .side-h.side-fold { position: relative; } /* (the welcome screen's × stays in its corner) */
   .chip::before, .btn::before, .icon-btn::before, .tab-arrow::before, .side-h.side-fold::before {
     content: ""; position: absolute; left: 0; right: 0; top: min(0px, calc((100% - 40px) / 2)); bottom: min(0px, calc((100% - 40px) / 2));
   }
