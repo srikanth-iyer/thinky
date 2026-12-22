@@ -7,7 +7,7 @@ import { Outline, EDGE, PIN_H, findAgain, caretAgain, foldedIn, lineLook } from 
 import { renderBlock, propsHtml, visibleProps, esc, pagesIn, setPropRules } from './render.js';
 import { Suggest, Preview, menu, confirmBox, promptBox, pickDate, place } from './popups.js';
 import { pagesView, tagsView, propsView, todosView, taskRow, taskClicks, taskDay, byDay, num, drawInParts } from './views.js';
-import { h, pageLink, ICON, BRAND, fadeAway, motionOn, grow, spotIn, keepPlace, slide, resize, slideRowList, heightOf, OPEN_MS, CLOSE_MS, EASE, SLIDE_OPEN_MS, SLIDE_CLOSE_MS, SLIDE_EASE as GENTLE } from './dom.js';
+import { h, pageLink, ICON, BRAND, fadeAway, motionOn, grow, spotIn, keepPlace, slide, resize, slideRowList, rowsInMotion, springTo, heightOf, OPEN_MS, CLOSE_MS, EASE, SLIDE_OPEN_MS, SLIDE_CLOSE_MS, SLIDE_EASE as GENTLE } from './dom.js';
 import { keyOf } from './calendar.js';
 import { Find } from './find.js';
 import { Tabs, placeOf, parsePlace, sideNav } from './tabs.js';
@@ -286,7 +286,7 @@ function foldableRefs(sec, host) {
   const show = (shut) => { sec.classList.toggle('shut', shut); btn.setAttribute('aria-expanded', String(!shut)); };
   show(refShut(host));
   btn.onclick = () => {
-    const shut = !sec.classList.contains('shut');
+    const shut = !(sec.sliding ? sec.slideShut : sec.classList.contains('shut')); // (pressed again mid-slide: the other way, Dec 21)
     setRefShut(host, shut);
     // closing: the heading stays under his finger (dom.js keepPlace), the page isn't pulled up;
     // either way the references slide open or shut (dom.js slide)
@@ -1319,7 +1319,7 @@ class App {
   /** Fold a day in the Journals list away to its date, or open it again (its sheet, its name). The
    *  note being typed in there stops first. Remembered for this session (sessionStorage). */
   foldDay(sec, name) {
-    const shut = !sec.classList.contains('folded');
+    const shut = !(sec.sliding ? sec.slideShut : sec.classList.contains('folded')); // (pressed again mid-slide: the other way, Dec 21)
     const pane = this.paneOf(sec);
     for (const o of pane?.outlines ?? []) {
       if (!shut || !sec.contains(o.el)) continue;
@@ -1341,7 +1341,10 @@ class App {
   }
 
   /** Does outline o show, to be acted on: not inside a day folded in the Journals list? */
-  shows(o) { return !!o && !o.el.closest('.sheet.day.folded'); }
+  shows(o) {
+    const d = /** @type {any} */ (o?.el.closest('.sheet.day'));
+    return !!o && !(d && (d.sliding ? d.slideShut : d.classList.contains('folded'))); // (one sliding shut counts as folded: unfoldFor)
+  }
   /** The outline that keys and commands which don't name one act on (Ctrl+A, t o): the one last used if
    *  it shows, else the active side's first that shows. Never one in a folded day: its notes can't be
    *  seen, so they're never selected, deleted or folded unseen. */
@@ -1352,8 +1355,9 @@ class App {
   /** Opens the folded day holding outline o, before something changes its notes where he can see it
    *  (Undo/Redo going back to a change there, the phone's "+", find going to a match there). */
   unfoldFor(o) {
-    const sec = o?.el.closest('.sheet.day.folded');
-    if (sec) this.foldDay(sec, sec.dataset.day ?? '');
+    const sec = /** @type {any} */ (o?.el.closest('.sheet.day'));
+    // (also one sliding shut, not yet marked folded: pressed mid-slide it turns around on a spring, about 0.6 s)
+    if (sec && (sec.sliding ? sec.slideShut : sec.classList.contains('folded'))) this.foldDay(sec, sec.dataset.day ?? '');
   }
 
   /** "Linked references" under a day in the Journals list (only shown when there are some). */
@@ -2191,19 +2195,23 @@ class App {
    *  box.tree.shut: the rows that go slide shut and the rows that come slide open, as one block, top to
    *  bottom, the way a note's sub-notes fold in its page (dom.js slideRowList). Returns the last Animation. */
   slideRefRows(box) {
+    const from = rowsInMotion(box.sliding); // (still sliding: the new slide turns around from where it is, Dec 21)
     for (const a of box.sliding ?? []) a.finish(); // (one still sliding: it ends now)
     box.sliding = [];
     const rowsOf = () => [...box.querySelectorAll(':scope > .refhit')];
-    const before = new Map(rowsOf().filter((r) => !r.hidden).map((r) => [r, heightOf(r)])); // (shown now, and how tall)
+    // shown now, and how tall; a row still sliding shut counts as shut, its height kept in case it goes on shutting
+    const before = new Map(), shutting = new Map();
+    for (const r of rowsOf()) if (!r.hidden) (/** @type {any} */ (r).slidingShut ? shutting : before).set(r, heightOf(r));
     drawRefs(box);
     if (!motionOn()) return null;
     /** @type {Array<[HTMLElement, number]>} */ const going = [];
     /** @type {Array<[HTMLElement, number]>} */ const coming = []; // [row, height], top to bottom
     for (const r of rowsOf()) {
-      if (before.has(r) && r.hidden) going.push([r, before.get(r)]);
-      else if (!before.has(r) && !r.hidden) coming.push([r, heightOf(r)]);
+      const hide = r.hidden || (shutting.has(r) && (box.tree?.hiddenKs.has(+r.dataset.k) ?? false)); // (still folded: it goes on shutting)
+      if ((before.has(r) || shutting.has(r)) && hide) going.push([r, before.get(r) ?? shutting.get(r)]);
+      else if (!before.has(r) && !hide) coming.push([r, heightOf(r)]);
     }
-    box.sliding = [...slideRowList(going, true, (d) => box.tree?.hiddenKs.has(+d.dataset.k) ?? true), ...slideRowList(coming, false)];
+    box.sliding = [...slideRowList(going, true, (d) => box.tree?.hiddenKs.has(+d.dataset.k) ?? true, from), ...slideRowList(coming, false, undefined, from)];
     return box.sliding.at(-1) ?? null;
   }
 
@@ -2980,25 +2988,107 @@ class App {
     });
     // the menu button says whether the menu (drawer) is open, whatever opened or closed it
     const menuBtn = $('[data-a="menu"]', top);
-    new MutationObserver(() => menuBtn.setAttribute('aria-expanded', String(document.body.classList.contains('drawer')))).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    new MutationObserver(() => {
+      const open = document.body.classList.contains('drawer');
+      menuBtn.setAttribute('aria-expanded', String(open));
+      // (only when there: classList.remove rewrites the class even when it isn't, and this observer would see that and loop forever)
+      if (!open && document.body.classList.contains('drawer-still')) document.body.classList.remove('drawer-still'); // (next time it opens, its dimming fades in: drawerEnd)
+    }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
     // phones: a swipe in from the left edge opens the menu, a swipe to the left closes it
     // (Android's Back gesture keeps the very edge; notes swipe in and out further in, editor.js)
-    let sw = null;
+    // Dec 21 (he asked for movement with "an organic natural feel", like the Claude app on the iPad): the
+    // menu follows the finger after a 10px first move instead of waiting for 50px and then sliding by itself.
+    // When the finger lets go it settles open or shut with a spring that starts at the finger's speed
+    // (dom.js springTo), so a quick flick opens or closes it from a short swipe (where the throw would
+    // carry it decides), and a finger can catch it again mid-way. Apple, WWDC18 "Designing Fluid
+    // Interfaces": one-to-one tracking, about 10px before a swipe counts, momentum, catchable mid-way;
+    // the Appllama app-design skill: "if a finger was involved, it's a spring". While the finger has it,
+    // body.drawer-drag draws it at --drawer-x and the dimming at --drawer-p (app.css). Reduced motion: as
+    // before, it opens or shuts at once after a 50px swipe.
+    let sw = null, settle = null, settleOpen = false;
+    const body = document.body, menuSide = $('#side');
+    const sideW = () => menuSide.offsetWidth || 280;
+    const drawAt = (x) => { // x: how far left of open it is (0 open, -(width + 48) shut, shadow included)
+      menuSide.style.setProperty('--drawer-x', `${x}px`); // (on the menu itself: set on body, every note would inherit it and be restyled at each finger move)
+      body.style.setProperty('--drawer-p', String(Math.max(0, Math.min(1, 1 + x / sideW()))));
+    };
+    const letGo = () => { body.classList.remove('drawer-drag'); menuSide.style.removeProperty('--drawer-x'); body.style.removeProperty('--drawer-p'); };
     document.addEventListener('touchstart', (e) => {
+      if (sw?.on) return; // (a second finger while one drags the menu: the first keeps it, and lifting either settles it)
       const t = e.touches[0];
-      const open = document.body.classList.contains('drawer');
-      sw = e.touches.length === 1 && matchMedia('(max-width: 860px)').matches && (open || t.clientX < EDGE) ? { x: t.clientX, y: t.clientY, open } : null;
+      const open = body.classList.contains('drawer');
+      sw = e.touches.length === 1 && matchMedia('(max-width: 860px)').matches && (open || t.clientX < EDGE || settle) ? { x: t.clientX, y: t.clientY, open, on: false, from: open ? 0 : -(sideW() + 20), cur: 0, pts: [] } : null; // (shut: from just out of sight, its shadow too)
+      if (sw && settle && !/** @type {HTMLElement} */ (e.target).closest?.('#side')) sw = null; // (settling: only a finger on the menu itself catches it, not the menu button)
+      if (sw && settle) { // (still settling: the finger catches it where it is)
+        sw.from = sw.cur = Math.min(0, settle.x);
+        sw.on = true;
+        settle.stop();
+        settle = null;
+      }
     }, { passive: true });
     document.addEventListener('touchmove', (e) => {
       this.touchedAt = Date.now(); // (the page scrolled by a finger: the "+" may step aside, fabScroll)
       if (!sw) return;
-      const dx = e.touches[0].clientX - sw.x, dy = Math.abs(e.touches[0].clientY - sw.y);
-      if (dy > 30 && dy > Math.abs(dx)) { sw = null; return; }
-      if (Math.abs(dx) < 50 || Math.abs(dx) < dy * 1.5) return;
-      if (!sw.open && dx > 0) document.body.classList.add('drawer');
-      if (sw.open && dx < 0) document.body.classList.remove('drawer');
-      sw = null;
+      const t = e.touches[0];
+      const dx = t.clientX - sw.x, dy = Math.abs(t.clientY - sw.y);
+      if (!sw.on) {
+        if (dy > 30 && dy > Math.abs(dx)) { sw = null; return; }
+        if (document.querySelector('.drag-on, .blk.lifted') || body.classList.contains('fav-dragging')) { sw = null; return; } // (a note or a favourite being dragged: that, not the menu)
+        if (!motionOn()) { // (reduced motion: at once, as before)
+          if (Math.abs(dx) < 50 || Math.abs(dx) < dy * 1.5) return;
+          if (!sw.open && dx > 0) body.classList.add('drawer');
+          if (sw.open && dx < 0) body.classList.remove('drawer');
+          sw = null;
+          return;
+        }
+        if (Math.abs(dx) < 10 || Math.abs(dx) < dy * 1.5 || (!sw.open && dx < 0)) return;
+        sw.on = true;
+        sw.x = t.clientX; // (it moves from here on, so it doesn't jump by the 10px)
+        sw.t0 = e.timeStamp;
+        // (where it is drawn now: still sliding after the menu button or Back, the finger takes it from there)
+        const m = getComputedStyle(menuSide).transform;
+        if (m && m !== 'none') sw.from = Math.min(0, Math.max(-(sideW() + 20), new DOMMatrixReadOnly(m).m41));
+        sw.from0 = sw.from;
+        body.classList.add('drawer-drag');
+      }
+      let x = sw.from + (t.clientX - sw.x);
+      if (x > 0) x *= 0.25; // (past fully open: it gives a little, then holds)
+      x = Math.max(-(sideW() + 48), x);
+      sw.cur = x;
+      drawAt(x);
+      sw.pts.push([e.timeStamp, t.clientX]);
+      while (sw.pts.length > 2 && e.timeStamp - sw.pts[0][0] > 100) sw.pts.shift(); // (the last tenth of a second)
     }, { passive: true });
+    const drawerEnd = (e) => {
+      const g = sw;
+      sw = null;
+      if (!g?.on) return;
+      const p = g.pts, a = p[0], b = p.at(-1);
+      const v = a && b && b[0] > a[0] && e.timeStamp - b[0] < 120 ? (b[1] - a[1]) / ((b[0] - a[0]) / 1000) : 0; // (px per second)
+      // a flick goes the way it was thrown, and so does a quick swipe of 50px or more (as before Dec 21);
+      // otherwise where the throw would carry it: open past half way
+      const went = g.cur - (g.from0 ?? g.from), quick = e.timeStamp - (g.t0 ?? 0) < 350 && Math.abs(went) >= 50;
+      const open = v > 200 ? true : v < -200 ? false : quick ? went > 0 : g.cur + v * 0.2 > -sideW() / 2;
+      settleOpen = open;
+      body.classList.toggle('drawer', open); // (open or shut from now on: the button, Back, Escape all know)
+      const most = Math.max(0, g.cur); // (never further out than it is: a fast flick's spring could carry it a little past open)
+      settle = springTo(g.cur, open ? 0 : -(sideW() + 48), v, (x) => drawAt(Math.min(most, x)), () => {
+        settle = null;
+        if (open) body.classList.add('drawer-still'); // (the dimming is there already: it doesn't fade in again)
+        letGo();
+      });
+    };
+    document.addEventListener('touchend', drawerEnd, { passive: true });
+    document.addEventListener('touchcancel', drawerEnd, { passive: true });
+    // opened or shut some other way while it settles (the menu button, Back, Escape, a link): the spring
+    // stops and the stylesheet's slide takes it from where it is to where it now belongs
+    new MutationObserver(() => {
+      if (!settle || body.classList.contains('drawer') === settleOpen) return;
+      settle.stop();
+      settle = null;
+      if (body.classList.contains('drawer') && (parseFloat(body.style.getPropertyValue('--drawer-p')) || 0) >= 0.5) body.classList.add('drawer-still'); // (mostly dimmed already: no fade in from nothing; barely out, the dimming fades in)
+      letGo();
+    }).observe(body, { attributes: true, attributeFilter: ['class'] });
 
     // phone editing toolbar: scrolls sideways, except "close keyboard", which stays at the end
     const tb = $('#toolbar');

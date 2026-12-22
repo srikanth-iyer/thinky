@@ -17,6 +17,10 @@ notice it"). Every movement in thinky (opening, shutting, folding, sliding, fadi
 - nothing moves by itself or out of the blue; with reduced motion turned on, nothing moves at all.
 - smooth and visible never means slow: what he does all the time (typing, moving between notes, opening a page, the
   menus' quick 260/210, his pick Dec 21: "Keep the new speed") stays instant or quick, because waiting is unrelaxing too (he agreed, Nov 27).
+- what a finger moves follows it one to one, and when it lets go it finishes with a spring (dom.js `springTo`, `springEase`,
+  `SPRING_S`; no bounce) from where the finger left it (the phone's menu: at the finger's speed too); a movement turned back
+  part way turns around from where it is, at its speed, never jumping to its end first (`rowsInMotion`, and `slide` when its
+  `el.sliding`: callers read `el.slideShut` then); moved notes glide to their new place (editor.js `glide`). (He asked Dec 21 for an "organic natural feel", like the Claude app on the iPad, and picked all five changes.)
 A new movement reuses those constants, and gets a check like t41_build62_motion section 5 (stops the animation at its
 start, quarter, half, three quarters and end, and checks that what is below it moves evenly one way, with no jump).
 Name: **thinky** (all lowercase, always, even at the start of a sentence; the maintainer decided Oct 29, 2026; it was
@@ -1945,7 +1949,7 @@ window can't be sent to another page.
   `gh api --paginate` (all pages, not only the newest 100). The first build with updates is installed by hand.
 - Versions and changelogs (rules from Build 40 on). Version numbers (he decided, Nov 9): the version's first number = released to the public, the middle = big changes,
   the last = small ones, back to 0 when the middle goes up. Versions given afterwards (he agreed, Nov 9; CHANGELOG.md's
-  headings): 0.1 = Builds 1–22, 0.2 = 23–28, 0.3 = 29–31, 0.4 = 32–38, 0.5 = 39–50 (Build 40 = 0.5.1, Build 41 = 0.5.2, Build 50 = 0.5.11), 0.6 = 51 on (Build 51 = 0.6.0).
+  headings): 0.1 = Builds 1–22, 0.2 = 23–28, 0.3 = 29–31, 0.4 = 32–38, 0.5 = 39–50 (Build 40 = 0.5.1, Build 41 = 0.5.2, Build 50 = 0.5.11), 0.6 = 51–66 (Build 66 = 0.6.15), 0.7 = 67 on (Build 67 = 0.7.0, a big change: motion redone across the app).
   Since Build 41 the version is `ui/version.js` `VERSION`, set by hand with every build (with CHANGELOG.md's heading),
   and it is the app's real version: ci_version.py stamps it into tauri.conf.json (and Android's versionCode =
   major·1,000,000 + minor·1,000 + patch, so it rises with it) and writes `ui/build.js` `BUILD` = N (null in the repo:

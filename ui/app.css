@@ -1455,6 +1455,12 @@ body.fav-dragging, body.fav-dragging * { cursor: grabbing !important; }
   @media (prefers-reduced-motion: no-preference) { body.drawer::after { animation: pop-in .34s cubic-bezier(.45, 0, .2, 1); } }
   body.drawer #topbar { z-index: 46; }
   body.drawer #topbar [data-a="menu"] { background: var(--accent-tint); color: var(--ink); }
+  /* Dec 21: while a finger has the menu, and while it settles after (app.js drawerEnd, a spring), it is drawn
+     where the finger put it (--drawer-x) and the page dims as much as it's open (--drawer-p) */
+  body.drawer-drag #side { visibility: visible; transition: none; transform: translateX(var(--drawer-x, 0px)); }
+  body.drawer-drag::after { --drawer-p: inherit; content: ""; position: fixed; inset: var(--topbar-h) 0 0 0; z-index: 44; background: rgba(0,0,0,.28); opacity: var(--drawer-p, 0); animation: none !important; pointer-events: none; }
+  body.drawer.drawer-drag::after { pointer-events: auto; } /* (settling open: a tap on the dimmed page still lands on the dimming) */
+  body.drawer-still::after { animation: none !important; } /* (opened by a finger: dimmed already, no fade in again) */
   /* the top bar: thin (44px buttons, nothing around them), the same buttons and places to tap */
   /* Build 39 (he picked each, Nov 9): lighter (42px, 19px softer icons, no line at the top of a page);
      Back and Forward only when there's somewhere to go, each in its place; one place beside Search that is
@@ -1864,7 +1870,14 @@ body.fav-dragging, body.fav-dragging * { cursor: grabbing !important; }
 }
 #addnote svg { width: 26px; height: 26px; stroke-width: 2.3; } /* the logo's pen line in the ink (--fab-ink), its spark red */
 #addnote .fab-spark { fill: var(--spark, #FF4B2B); stroke: none; }
-#addnote:active { transform: scale(.92); }
+#addnote:active { transform: scale(.96); } /* (Dec 21: a lighter squeeze, the Appllama skill's press: it was .92) */
+/* Dec 21 (the Appllama app-design skill: a press shows the moment the finger lands, in 100 to 150 ms;
+   Apple, WWDC18 "Designing Fluid Interfaces": highlight on touch-down): on a phone there is no hover, so
+   most buttons showed nothing at all when pressed. Icon buttons dim and take the accent's tint; rows of
+   a list take the tint (rows never shrink); it goes again as the finger lifts. */
+#topbar button:active:not(:disabled), #histbar button:active:not(:disabled), .icon-btn:active { background: var(--accent-tint); color: var(--ink); opacity: .7; }
+.nav a:active, .side-list a:active { background: var(--accent-tint); color: var(--ink); }
+#topbar button, #histbar button, .icon-btn, .nav a, .side-list a { transition: background-color .12s cubic-bezier(.23, 1, .32, 1), opacity .12s cubic-bezier(.23, 1, .32, 1); }
 #addnote.away { opacity: 0; transform: translateY(10px) scale(.9); pointer-events: none; }
 @media (max-width: 860px) and (any-pointer: coarse) {
   #addnote:not([hidden]) { display: grid; }
@@ -1938,7 +1951,7 @@ body.fav-dragging, body.fav-dragging * { cursor: grabbing !important; }
    (they change with every key). */
 @media (prefers-reduced-motion: no-preference) {
   @keyframes pop-in { from { opacity: 0; } }
-  @keyframes rise-in { from { opacity: 0; transform: translateY(7px) scale(.985); } }
+  @keyframes rise-in { from { opacity: 0; transform: translateY(7px); } }
   .pop { animation: pop-in .26s cubic-bezier(.22, 1, .36, 1); }
   /* Dec 12 (his note of Dec 2: opening and closing the references "is jittery"): the small buttons at the
      right end of a references heading fade in as its box slides open (Linked: while it slides open, app.js
@@ -1951,7 +1964,7 @@ body.fav-dragging, body.fav-dragging * { cursor: grabbing !important; }
   /* Closing (Build 38, he asked: leave the way it came, a little quicker than it came): a copy of what
      closed (dom.js fadeAway: .fading, in a shadow root of its own) fades out over the page and goes. */
   @keyframes pop-out { to { opacity: 0; } }
-  @keyframes sink-out { to { opacity: 0; transform: translateY(5px) scale(.985); } }
+  @keyframes sink-out { to { opacity: 0; transform: translateY(5px); } }
   .fading { pointer-events: none !important; animation: pop-out .21s cubic-bezier(.32, .72, 0, 1) forwards; }
   .modal-back.fading, .search-ghost { animation: pop-out .21s cubic-bezier(.32, .72, 0, 1) forwards; }
   .search-ghost .search-box, .modal-back.fading > .modal { animation: sink-out .21s cubic-bezier(.32, .72, 0, 1) forwards; }
@@ -2255,3 +2268,5 @@ html:not(.ai-on) .ai-chip { display: none; }
    so there the note ends a little sooner and the ✦ sits inside the box's own padding */
 .refgrp .outline { margin-right: 8px; }
 .refgrp .pz-spark { right: -14px; }
+/* (Build 67: the dimming's share, set on body at each finger move, inherited by nothing but the dimming itself, so the notes aren't restyled) */
+@property --drawer-p { syntax: '<number>'; inherits: false; initial-value: 0; }

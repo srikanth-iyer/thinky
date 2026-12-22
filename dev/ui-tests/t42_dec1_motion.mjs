@@ -53,7 +53,7 @@ check(top.moving === 2 && top.shown === 2, 'the reference itself folds with a sl
 await sleep(450);
 // quickly twice (opened again while still shutting): it ends open, nothing left hidden or clipped
 await page.evaluate(() => { const b = [...document.querySelectorAll('.refnote')].find((n) => n.textContent.includes('Talked to')).querySelector('.refhit > .fold'); b.click(); b.click(); b.click(); });
-await sleep(500);
+await sleep(800); // (pressed again mid-slide, it turns around on a spring that comes to rest gently, about 0.6 s since Dec 21: dom.js springEase)
 const end = await page.evaluate(() => [...document.querySelectorAll('.refnote .refhit')].filter((r) => /point/.test(r.textContent)).map((r) => !r.hidden && !r.style.overflow));
 check(end.length === 2 && end.every(Boolean), 'clicked three times fast: it ends open, nothing stuck', JSON.stringify(end));
 

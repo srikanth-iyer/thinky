@@ -289,10 +289,10 @@ for (let k = 0; k < 16 && await daysShown() < 25; k++) { await page.mouse.wheel(
 const shownNarrow = await daysShown();
 check(shownNarrow >= 25, 'older days still load by themselves after the window got narrow', shownNarrow);
 await page.locator('#topbar [data-a="menu"]').click();
-await sleep(350);
+await sleep(480);
 check(await page.evaluate(() => { const s = document.querySelector('#side'); return getComputedStyle(s).visibility === 'visible' && s.getBoundingClientRect().left === 0; }), 'the menu button opens it');
 await page.mouse.click(560, 400); // on the dimmed page beside it
-await sleep(350);
+await sleep(480);
 check(await page.evaluate(() => getComputedStyle(document.querySelector('#side')).visibility === 'hidden'), 'a click beside it closes it again');
 await page.setViewportSize({ width: 1280, height: 900 });
 await sleep(300);

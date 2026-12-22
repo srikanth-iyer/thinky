@@ -1,0 +1,7 @@
+Build 67 (0.7.0)
+• Gentler motion in menus, folds, references, quiet days and the drawer
+• The first menu or search close no longer hitches; the sidebar button no longer fights a hover peek
+• Updates resume if Android restarts the app on the install-permission screen
+• Quick capture handles backwards selections; paste replaces selected text
+• App settings and sealed keys stay out of Android 12+ device transfers
+• The phone menu follows your finger; moved notes glide; softer swipes and presses

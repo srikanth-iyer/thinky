@@ -8,7 +8,7 @@ import { renderBlock, propsHtml, datesHtml, esc, PROP, MARKERS, hiddenKey, parse
 import { pickDate, caretRect, noteMenu, menu, formBox, confirmBox, slashChoices, pickPage } from './popups.js';
 import { keyOf, keyText } from './keys.js';
 import { hoverSpark, startPolish, startPicture, PICTURE_IN } from './polish.js';
-import { heightOf, keepPlace, motionOn, slide, slideRowList } from './dom.js';
+import { heightOf, keepPlace, motionOn, slide, slideRowList, rowsInMotion, springEase, OPEN_MS, EASE } from './dom.js';
 // the clash screen loads when a clash first shows (Build 39: a faster start)
 const openClash = (...a) => import('./clash.js').then((m) => m.openClash(...a));
 
@@ -474,7 +474,7 @@ export class Outline {
       divs[i] = div;
       if (+div.dataset.i !== i) div.dataset.i = i;
       const hide = this.hidden.has(i);
-      if (div.hidden !== hide) div.hidden = hide;
+      if (div.hidden !== hide && !(hide && div.slidingShut)) div.hidden = hide; // (a row still sliding shut stays until its slide ends: dom.js slideRowList hides it, Dec 21)
       const sel = this.inSel(i);
       if (div.classList.contains('sel') !== sel) div.classList.toggle('sel', sel);
     };
@@ -817,6 +817,7 @@ export class Outline {
       // before moving is choosing words, not a swipe: `t0`)
       const typing = !!/** @type {HTMLElement} */ (e.target).closest('.ed');
       if (e.touches.length !== 1 || this.readonly || !blk || !(typing || /** @type {HTMLElement} */ (e.target).closest('.bc')) || t.clientX < EDGE || /** @type {HTMLElement} */ (e.target).closest('.fold, .todo, img, .pic-h, pre, .math, .tbl-wrap')) return;
+      /** @type {any} */ (blk).springBack?.cancel(); // (swiped again while it springs back: the finger has it, not the animation, which would win over the inline translate)
       sw = { blk, i: +blk.dataset.i, x: t.clientX, y: t.clientY, dx: 0, dy: 0, on: false, typing, t0: Date.now(), sy: scrollY + (this.el.closest('.pane')?.scrollTop ?? 0) }; // (its side's notes)
     }, { passive: true });
     this.el.addEventListener('touchmove', (e) => {
@@ -831,7 +832,9 @@ export class Outline {
       }
       sw.dx = dx; sw.dy = dy;
       if (Math.abs(dy) > 24) { swipeEnd(true); return; } // the finger went on up or down: scrolling after all
-      sw.blk.style.translate = `${Math.max(-40, Math.min(40, dx / 2))}px 0`;
+      // (Dec 21: it follows the finger, growing heavier the further it's pulled, with no hard stop: Apple's
+      // "rubber-banding", WWDC18 "Designing Fluid Interfaces"; it was half the finger's way, stopping dead at 40px)
+      sw.blk.style.translate = `${Math.sign(dx) * 64 * (1 - Math.exp(-Math.abs(dx) / 70))}px 0`;
       sw.blk.classList.toggle('swipe-in', dx >= SWIPE);
       sw.blk.classList.toggle('swipe-out', dx <= -SWIPE);
     }, { passive: true });
@@ -840,23 +843,28 @@ export class Outline {
       const { blk, i, dx, dy, on, sy, typing } = sw;
       sw = null;
       blk.classList.remove('swipe-in', 'swipe-out');
-      blk.style.transition = 'translate .15s ease';
-      blk.style.translate = '';
-      setTimeout(() => { blk.style.transition = ''; }, 200);
-      if (!on) return;
+      // Let go (Dec 21): the row springs back from where the finger left it (it went back over 0.15 s,
+      // then jumped to its new level). If it moves a level, glide() takes it there from this same spot
+      // (it measures the row before the translate below is undone, inside the move).
+      const tx = parseFloat(blk.style.translate) || 0;
+      const back = () => {
+        blk.style.translate = '';
+        if (Math.abs(tx) >= 0.5 && motionOn() && blk.animate) /** @type {any} */ (blk).springBack = blk.animate([{ translate: `${tx}px 0` }, { translate: '0px 0' }], springEase(0, { duration: 150, easing: 'ease' }));
+      };
+      if (!on) { back(); return; }
       this.swipedAt = Date.now(); // the touch that ends a swipe doesn't start editing
       const scrolled = Math.abs(scrollY + (this.el.closest('.pane')?.scrollTop ?? 0) - sy) > 4;
+      this.glidePrep = () => { blk.style.translate = ''; }; // (a move below: glide() undoes the translate after measuring)
       if (!cancel && !scrolled && typing && Math.abs(dx) >= SWIPE && Math.abs(dx) > 2 * Math.abs(dy)) {
         // the note being typed in: as Tab / Shift+Tab, typing goes on where it was (the toolbar has Undo)
         const before = this.blocks[i]?.depth;
         if (dx > 0) this.indent(i); else this.outdent(i);
         if (this.blocks[i]?.depth !== before) navigator.vibrate?.(10);
-        return;
-      }
-      if (!cancel && !scrolled && !typing && Math.abs(dx) >= SWIPE && Math.abs(dx) > 2 * Math.abs(dy) && this.shiftLevel(i, dx > 0 ? 1 : -1)) {
+      } else if (!cancel && !scrolled && !typing && Math.abs(dx) >= SWIPE && Math.abs(dx) > 2 * Math.abs(dy) && this.shiftLevel(i, dx > 0 ? 1 : -1)) {
         navigator.vibrate?.(10);
         this.undoToast(dx > 0 ? 'Moved in a level.' : 'Moved out a level.');
       }
+      if (this.glidePrep) { this.glidePrep = null; back(); } // (nothing moved: it springs back)
     };
     this.el.addEventListener('touchend', () => swipeEnd());
     this.el.addEventListener('touchcancel', () => swipeEnd(true));
@@ -877,7 +885,7 @@ export class Outline {
     this.snap();
     for (let j = a; j < z; j++) this.blocks[j].depth += dir;
     this.joinList(a, z);
-    this.render();
+    this.glide(() => this.render(), { spring: true }); // (a finger let go: a spring, Dec 21)
     this.markDirty();
     return true;
   }
@@ -1134,6 +1142,8 @@ export class Outline {
     cancelAnimationFrame(D.raf);
     document.removeEventListener('keydown', D.esc, true);
     document.removeEventListener('keyup', D.esc, true);
+    const gt = D.ghost.querySelector('.dg-t')?.getBoundingClientRect(); // (where the copy's words are: a drop glides from there, Dec 21)
+    D.dropAt = gt ? { x: gt.left, y: gt.top } : null;
     D.ghost.remove();
     D.line.remove();
     D.lit?.classList.remove('drop-to');
@@ -1155,6 +1165,7 @@ export class Outline {
     if (t.own && t.d === d0) return; // dropped where it was
     const span = this.sel ? Math.abs(this.sel.b - this.sel.a) : 0;
     this.snap();
+    const was = this.blocks.slice(); // (the order still on screen: glide measures by it)
     let at = a;
     if (t.own && t.d > d0) for (let j = a; j < z; j++) this.blocks[j].depth += t.d - d0;
     else if (t.own) {
@@ -1170,7 +1181,9 @@ export class Outline {
     }
     this.joinList(at, at + len);
     if (this.sel) this.sel = { a: at, b: at + span };
-    this.render();
+    // (the dropped notes glide from the dragged copy to their place, the others from where they were: Dec 21)
+    const moved = new Set(this.blocks.slice(at, at + len));
+    this.glide(() => this.render(), { spring: true, was, dropped: D.dropAt && !t.own ? { blocks: moved, ...D.dropAt } : null });
     this.markDirty();
     if (this.app.active?.cur == null) this.app.active = this; // Ctrl+Z (app.js) undoes it, on any journal day too
     if (D.touch) this.undoToast('Moved.');
@@ -2116,6 +2129,54 @@ export class Outline {
     this.reflow(at, 0);
   }
 
+  /** Dec 21 (he asked for movement with an organic, natural feel; his own rule: the rest of the page
+   *  "glides along with it instead of snapping into place"): notes that change() moves (Move up or down,
+   *  a level in or out, a swipe, a drop) slide from where they were to where they land, instead of jumping
+   *  there. Each row is measured by its words before and after (a level in or out moves the words, not the
+   *  row's box), then moves back by the difference and glides to nothing: quick, as for what he does
+   *  often (OPEN_MS, EASE), or a spring where a finger let go (spring). dropped: the dragged notes start
+   *  from the dragged copy instead ({ blocks, x, y }: where its words were). was: the notes in the order
+   *  still on screen, when this.blocks was reordered before glide (Move up or down, a drop): without it
+   *  each row would be measured as the note now in its place, and nothing would glide. Only rows near the screen. */
+  glide(change, { spring = false, dropped = null, was = null } = {}) {
+    if (!motionOn() || !this.el.animate) { this.glidePrep?.(); this.glidePrep = null; return change(); }
+    const vh = innerHeight;
+    // (measured from the notes' own top left, so a page that scrolls as the move ends doesn't slide every row)
+    // (by the row's words, or the box typing in it: not its last child, which can be the AI ✦ at its right end)
+    const words = (d) => d.querySelector(':scope > .bc, :scope > textarea.ed') ?? d.lastElementChild ?? d;
+    const at = (d) => { const r = words(d).getBoundingClientRect(), o = this.el.getBoundingClientRect(); return { left: r.left - o.left, top: r.top - o.top, bottom: r.bottom - o.top, sx: o.left, sy: o.top }; };
+    const before = new Map();
+    for (let j = this.start; j < this.end; j++) {
+      const d = this.divs?.[j];
+      if (!d || d.hidden || !d.isConnected) continue;
+      const r = at(d);
+      if (r.top + r.sy > vh + 60) break; // (the rest is below the screen: long pages stay quick)
+      if (r.bottom + r.sy > -60) before.set((was ?? this.blocks)[j], { x: r.left, y: r.top });
+    }
+    const prep = this.glidePrep; // (a swiped row: its finger offset goes now, so it glides from where the finger left it)
+    this.glidePrep = null;
+    prep?.();
+    const out = change();
+    const timing = spring ? springEase(0, { duration: OPEN_MS, easing: EASE }) : { duration: OPEN_MS, easing: EASE };
+    let first = null; // (the first dragged note where it landed: the copy's words go there)
+    let n = 0;
+    const z = zoomOf(this.el); // (measured on screen; a transform moves by the page's own pixels, which Text size scales)
+    for (let j = this.start; j < this.end && n < 80; j++) {
+      const d = this.divs?.[j], b = this.blocks[j];
+      if (!d || d.hidden || !d.isConnected) continue;
+      const r = at(d);
+      if (r.top + r.sy > vh + 60) break; // (below the screen)
+      let from = before.get(b);
+      if (dropped?.blocks.has(b)) { first ??= r; from = { x: dropped.x - r.sx + r.left - first.left, y: dropped.y - r.sy + r.top - first.top }; } // (the copy's spot on screen, in the notes' own terms)
+      if (!from) continue;
+      const dx = from.x - r.left, dy = from.y - r.top;
+      if ((Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) || Math.abs(dy) > vh || r.bottom + r.sy < -60 || r.top + r.sy > vh + 60) continue;
+      n++;
+      d.animate([{ transform: `translate(${dx / z}px, ${dy / z}px)` }, { transform: 'none' }], timing);
+    }
+    return out;
+  }
+
   indent(i) {
     const r = this.opRange(i);
     if (!r) return;
@@ -2126,7 +2187,7 @@ export class Outline {
     this.snap();
     for (let j = a; j < z; j++) this.blocks[j].depth++;
     this.joinList(a, z);
-    this.afterMove(a, caret);
+    this.glide(() => this.afterMove(a, caret));
   }
 
   outdent(i) {
@@ -2140,7 +2201,7 @@ export class Outline {
     this.snap();
     for (let j = a; j < z; j++) this.blocks[j].depth--;
     this.joinList(a, z);
-    this.afterMove(a, caret);
+    this.glide(() => this.afterMove(a, caret));
   }
 
   move(i, dir) {
@@ -2156,19 +2217,21 @@ export class Outline {
       while (j >= this.start && this.blocks[j].depth > d) j--;
       if (j < this.start || this.blocks[j].depth !== d || j === this.root) return;
       this.snap();
+      const was = this.blocks.slice(); // (the order still on screen: glide measures by it)
       const chunk = this.blocks.splice(a, z - a);
       this.blocks.splice(j, 0, ...chunk);
       this.joinList(j, j + chunk.length);
-      this.afterMove(j, caret, editing === null ? null : j + (editing - a), z - a);
+      this.glide(() => this.afterMove(j, caret, editing === null ? null : j + (editing - a), z - a), { was });
     } else {
       if (z >= this.end || this.blocks[z].depth !== d) return;
       this.snap();
+      const was = this.blocks.slice(); // (the order still on screen: glide measures by it)
       const nextEnd = this.subtreeEnd(z);
       const chunk = this.blocks.splice(a, z - a);
       const at = nextEnd - chunk.length;
       this.blocks.splice(at, 0, ...chunk);
       this.joinList(at, at + chunk.length);
-      this.afterMove(at, caret, editing === null ? null : at + (editing - a), z - a);
+      this.glide(() => this.afterMove(at, caret, editing === null ? null : at + (editing - a), z - a), { was });
     }
   }
 
@@ -2703,20 +2766,31 @@ export class Outline {
    *  the arrow; they used to appear and vanish at once). The rows that change needn't be next to each
    *  other (Expand all opens several notes at once): the movement runs down them in order. */
   slideRows(lo, hi, change) {
-    for (const a of this.sliding ?? []) a.finish(); // (one still sliding: it ends now)
-    this.sliding = [];
+    // Rows of these notes still sliding (Dec 21): where they are and how fast, so the new slide turns around
+    // from there; they end now. Rows of other notes still sliding go on as they were.
+    const mine = (a) => { const i = +(/** @type {HTMLElement} */ (a.effect?.target)?.dataset?.i ?? -1); return i >= lo && i < hi; };
+    const ours = (this.sliding ?? []).filter(mine);
+    this.slidFrom = rowsInMotion(ours);
+    for (const a of ours) a.finish(); // (one still sliding: it ends now)
+    this.sliding = (this.sliding ?? []).filter((a) => !mine(a) && a.playState === 'running');
     if (!motionOn() || !this.el.animate) { change(); return null; }
     const end = hi;
-    // the rows showing now, and their heights (those that are about to go)
-    const before = new Map();
-    for (let k = lo; k < end; k++) { const d = this.divs?.[k]; if (d && !d.hidden && d.isConnected) before.set(k, heightOf(d)); } // (exact heights: whole pixels added up to a small jump)
+    // the rows showing now, and their heights (those that are about to go); a row still sliding shut counts
+    // as shut, but its own height is kept, in case it is to go on shutting (shutting)
+    const before = new Map(), shutting = new Map();
+    for (let k = lo; k < end; k++) {
+      const d = this.divs?.[k];
+      if (!d || d.hidden || !d.isConnected) continue;
+      (d.slidingShut ? shutting : before).set(k, heightOf(d)); // (exact heights: whole pixels added up to a small jump)
+    }
     change(); // (folds or unfolds; the rows' hidden marks are set)
     const going = [], coming = []; // [row, height] in order, top to bottom
     for (let k = lo; k < end; k++) {
       const d = this.divs?.[k];
       if (!d?.isConnected) continue;
-      if (before.has(k) && d.hidden) going.push([d, before.get(k)]); // going
-      else if (!before.has(k) && !d.hidden) coming.push([d, heightOf(d)]); // newly showing
+      const hide = d.hidden || (shutting.has(k) && (this.hidden?.has(k) ?? false)); // (still folded: it goes on shutting)
+      if ((before.has(k) || shutting.has(k)) && hide) going.push([d, before.get(k) ?? shutting.get(k)]); // going
+      else if (!before.has(k) && !hide) coming.push([d, heightOf(d)]); // newly showing
     }
     // shortcut: past 400 rows the movement would be too much work for a phone to stay smooth, so they
     // change at once; upgrade if he folds very long pages often
@@ -2730,7 +2804,7 @@ export class Outline {
   slideSome(rows, closing) {
     // (dom.js slideRowList, shared with a note's arrow inside a linked reference; a row is hidden again at
     // the end unless unfolded meanwhile)
-    const as = slideRowList(rows, closing, (d) => this.hidden?.has(+d.dataset.i) ?? true);
+    const as = slideRowList(rows, closing, (d) => this.hidden?.has(+d.dataset.i) ?? true, this.slidFrom);
     this.sliding.push(...as);
     return as.at(-1) ?? null;
   }

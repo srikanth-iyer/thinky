@@ -184,6 +184,81 @@ export const spotIn = (el, r) => { const b = el.getBoundingClientRect(); return 
 
 export const motionOn = () => document.documentElement.dataset.motion !== 'off' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+/** Dec 21 (he asked for movement with "an organic natural feel", like the Claude app on the iPad; the
+ *  Appllama app-design skill and Apple's "Animate with springs", WWDC23, say the same): what a finger
+ *  lets go of, and a slide turned back part way, finish with a spring. A spring can start at any speed
+ *  (the finger's, or the slide's own), so the movement carries on from where it is instead of stopping
+ *  dead or jumping, and it comes to rest gradually. No bounce (damping 1): nothing overshoots.
+ *  SPRING_S is how quickly it gets there (Apple's "response"; the skill's 400 ms "settle"). */
+export const SPRING_S = 0.42;
+/** Simulates the spring from 0 to 1, starting at speed v0 (in "whole distances per second": a finger
+ *  moving 300 px/s over a 100 px distance is 3), in steps of 1/60 s. step(x, v) sees each step. */
+function springSteps(v0, step) {
+  const k = (2 * Math.PI / SPRING_S) ** 2, c = 4 * Math.PI / SPRING_S; // (stiffness and damping, mass 1)
+  let x = 0, v = Math.max(-20, Math.min(20, v0 || 0)), t = 0;
+  step(0, v);
+  for (let n = 0; n < 60; n++) { // (at most a second)
+    for (let s = 0; s < 8; s++) { const a = -k * (x - 1) - c * v; v += a / 480; x += v / 480; } // (8 small steps per frame: steady)
+    t += 1 / 60;
+    if (Math.abs(1 - x) < 0.002 && Math.abs(v) < 0.05) break;
+    step(x, v);
+  }
+  return t;
+}
+/** linear() easing (Chrome 113+: WebView2 and the phone's WebView) can draw any curve, a spring too. */
+const LINEAR_OK = typeof CSS !== 'undefined' && !!CSS.supports?.('transition-timing-function', 'linear(0, 1)');
+/** The spring as a Web Animations timing, for a movement that starts at speed v0 (as springSteps).
+ *  Where linear() can't be drawn: the gentle slide curve and times instead (fallback). */
+export function springEase(v0 = 0, fallback = { easing: SLIDE_EASE, duration: SLIDE_OPEN_MS }) {
+  if (!LINEAR_OK) return fallback;
+  const xs = [];
+  const t = springSteps(v0, (x) => xs.push(+x.toFixed(4)));
+  xs.push(1);
+  return { easing: `linear(${xs.join(', ')})`, duration: Math.round(t * 1000) };
+}
+/** A spring driven frame by frame, for what follows a finger and must be catchable again mid-way (the
+ *  phone's menu): from `from` to `to` (any unit) at speed v (units per second); frame(x) draws each step,
+ *  done() at rest. Returns { stop(), x, v } (x and v as they are now, for a finger catching it). */
+export function springTo(from, to, v, frame, done = () => {}) {
+  const k = (2 * Math.PI / SPRING_S) ** 2, c = 4 * Math.PI / SPRING_S;
+  const s = { x: from, v: v || 0, id: 0, stop() { cancelAnimationFrame(s.id); s.id = -1; } };
+  if (!motionOn() || Math.abs(to - from) < 0.5 && Math.abs(s.v) < 20) { s.x = to; s.v = 0; s.id = -1; frame(to); queueMicrotask(done); return s; } // (done after the caller has s)
+  let last = performance.now();
+  const tick = (now) => {
+    if (s.id === -1) return;
+    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)) / 8; last = now; // (the first frame's time can be before `last`)
+    for (let n = 0; n < 8; n++) { const a = -k * (s.x - to) - c * s.v; s.v += a * dt; s.x += s.v * dt; }
+    if (Math.abs(s.x - to) < 0.4 && Math.abs(s.v) < 8) { s.x = to; s.v = 0; frame(to); done(); return; }
+    frame(s.x);
+    s.id = requestAnimationFrame(tick);
+  };
+  s.id = requestAnimationFrame(tick);
+  return s;
+}
+/** Animations still running, read at this moment and 16 ms earlier (each put back where it was): what
+ *  read(el) gives for each animated element now and then, so a new movement can take over from where
+ *  they are, at their speed. null when none is running. */
+function inMotion(anims, read) {
+  const run = (anims ?? []).filter((a) => a?.playState === 'running' && a.effect?.target);
+  if (!run.length) return null;
+  const now = new Map(), was = new Map();
+  for (const a of run) now.set(a.effect.target, read(a.effect.target));
+  const ts = run.map((a) => Number(a.currentTime) || 0);
+  run.forEach((a, n) => { a.currentTime = Math.max(0, ts[n] - 16); });
+  for (const a of run) was.set(a.effect.target, read(a.effect.target));
+  run.forEach((a, n) => { a.currentTime = ts[n]; });
+  return { now, was, dt: 0.016 };
+}
+/** Rows still sliding open or shut (slideRowList's Animations): each row's height now, and how fast the
+ *  block of them grows (v, px per second; negative: shrinking). For slideRowList's `from`. */
+export function rowsInMotion(anims) {
+  const m = inMotion(anims, (el) => parseFloat(getComputedStyle(el).height) || 0);
+  if (!m) return null;
+  let a = 0, b = 0;
+  for (const [el, y] of m.now) { a += y; b += m.was.get(el) ?? y; }
+  return { heights: m.now, v: (a - b) / m.dt };
+}
+
 /** The parts of a box around its words that a slide grows from nothing, or shrinks to nothing. */
 const BOX_EDGES = ['marginTop', 'marginBottom', 'paddingTop', 'paddingBottom', 'borderTopWidth', 'borderBottomWidth'];
 
@@ -241,7 +316,14 @@ function marginOut(el) {
 }
 export function slide(el, shut, set) {
   if (!el?.isConnected || !motionOn() || !el.animate) { set(shut); return null; }
-  el.slideAnim?.finish(); // (one still sliding ends now)
+  // Turned back while still sliding (Dec 21: it jumped to the end of the old slide first, then slid
+  // back): where it is now and how fast it moves, so the new slide turns around from there (below)
+  const back = inMotion([el.slideAnim], (e) => { const cs = getComputedStyle(e); const o = { opacity: cs.opacity, height: parseFloat(cs.height) || 0 }; for (const k of BOX_EDGES) o[k] = cs[k]; return o; });
+  // (one still sliding ends now. Turned back, its own ending is skipped: the new slide below starts from
+  // where it was and does its own ending; otherwise its ending sets everything as it should be)
+  const old = el.slideAnim;
+  if (back) el.slideAnim = null;
+  old?.finish();
   el.classList.add('slide-real'); // (its parts at their real heights while it slides: app.css "slide-real")
   const h0 = heightOf(el); // its height now
   const m0 = h0 < 1 ? 0 : marginOut(el); // the margin that reaches out of it now (marginOut above)
@@ -249,7 +331,8 @@ export function slide(el, shut, set) {
   const h1 = heightOf(el); // its height after
   const m1 = h1 < 1 ? 0 : marginOut(el); // and after
   if (shut) set(false); // (open again while it slides shut)
-  if (Math.abs(h1 - h0) < 1) { if (shut) set(true); el.classList.remove('slide-real'); return null; }
+  const turned = back && Math.abs(h1 + (h1 < 1 ? 0 : m1) - back.now.get(el).height) >= 1; // (turned back: it moves even where h0 is h1)
+  if (Math.abs(h1 - h0) < 1 && !turned) { if (shut) set(true); el.classList.remove('slide-real'); el.style.overflow = ''; el.sliding = false; return null; }
   el.style.overflow = 'clip'; // (what doesn't fit yet is cut off, not spilled over what's below)
   el.sliding = true;
   // min-height 0 while it slides: a day in the Journals list has a minimum height (250 px, today's more),
@@ -264,7 +347,9 @@ export function slide(el, shut, set) {
   if (h0 < 1 || h1 < 1) {
     const cs = getComputedStyle(el); // (it is showing now: its own margins, padding and border)
     /** @type {Record<string, string | number>} */
-    const full = {}, none = {};
+    const full = {};
+    /** @type {Record<string, string | number>} */
+    const none = {};
     for (const k of BOX_EDGES) {
       full[k] = cs[k]; // e.g. marginBottom: '16px'
       none[k] = '0px'; // and nothing at the closed end
@@ -301,7 +386,27 @@ export function slide(el, shut, set) {
     Object.assign(h0 < 1 ? from : to, none); // the closed end: no margins, padding, border or opacity
     Object.assign(h0 < 1 ? to : from, full); // the open end: its own
   }
-  const a = el.animate([from, to], { duration: shut ? SLIDE_CLOSE_MS : SLIDE_OPEN_MS, easing: SLIDE_EASE });
+  let timing = { duration: shut ? SLIDE_CLOSE_MS : SLIDE_OPEN_MS, easing: SLIDE_EASE };
+  if (back) { // from exactly where the old slide was, carrying on at its speed, then turning (a spring)
+    const now = back.now.get(el), was = back.was.get(el);
+    const y1 = parseFloat(String(to.height)), dist = y1 - now.height;
+    if (Math.abs(dist) < 1) { // (turned back almost at once: from where it is, the last pixel at once, not from the far end)
+      from.height = `${now.height}px`;
+      if ('opacity' in to) from.opacity = now.opacity;
+      for (const k of BOX_EDGES) if (k in to) from[k] = now[k];
+      timing = { duration: 1, easing: 'linear' };
+    } else {
+      // its margins, padding, border and fading as they are now, to their own at the end (opening:
+      // as they are drawn once it's open; shutting: the closed end set above)
+      const cs = getComputedStyle(el);
+      from.height = `${now.height}px`;
+      from.opacity = now.opacity;
+      if (!('opacity' in to)) to.opacity = cs.opacity;
+      for (const k of BOX_EDGES) { from[k] = now[k]; if (!(k in to)) to[k] = cs[k]; }
+      timing = springEase((now.height - was.height) / back.dt / dist, timing);
+    }
+  }
+  const a = el.animate([from, to], timing);
   el.slideAnim = a;
   el.slideShut = shut; // (which way it goes: resize() may take over an opening slide)
   const done = () => {
@@ -330,7 +435,8 @@ export function smoothDetails(root) {
     if (!det || det.tagName !== 'DETAILS' || !root.contains(det) || e.target.closest('a')) return;
     if (!motionOn() || !det.animate) { if (!det.open) det.beforeOpen?.(); return; } // (the browser opens it)
     e.preventDefault(); // (not the browser's jump: the slide below)
-    slide(det, det.open, (shut) => { if (!shut && !det.open) det.beforeOpen?.(); det.open = !shut; });
+    // (pressed again mid-slide: the other way, Dec 21)
+    slide(det, det.sliding ? !det.slideShut : det.open, (shut) => { if (!shut && !det.open) det.beforeOpen?.(); det.open = !shut; });
   });
 }
 /** Rows that sit one after another on the page (not inside each other) slide shut (closing) or open as one
@@ -343,23 +449,39 @@ export function smoothDetails(root) {
  *  @param {Array<[HTMLElement, number]>} rows
  *  @param {boolean} closing
  *  @param {(row: HTMLElement) => boolean} [hiddenAfter] */
-export function slideRowList(rows, closing, hiddenAfter = (_row) => true) {
+export function slideRowList(rows, closing, hiddenAfter = (_row) => true, from = null) {
   const H = rows.reduce((t, [, hgt]) => t + hgt, 0); // the whole block's height
   if (!rows.length || !H || !motionOn()) return [];
+  // Dec 21: turned back while the block was still sliding (from: rowsInMotion, taken before the old
+  // slide was ended): the block starts at the height it had then (Y0) and at its speed, and a spring
+  // takes it to its end; each row keeps its share (the moving edge still passes over the rows in order)
+  let Y0 = closing ? H : 0, timing = { duration: closing ? SLIDE_CLOSE_MS : SLIDE_OPEN_MS, easing: SLIDE_EASE };
+  if (from && rows.some(([d]) => from.heights.has(d))) {
+    Y0 = rows.reduce((t, [d, hgt]) => t + Math.min(hgt, from.heights.get(d) ?? (closing ? hgt : 0)), 0);
+    const dist = (closing ? 0 : H) - Y0;
+    timing = Math.abs(dist) >= 1 ? springEase(from.v / dist, timing) : { duration: 1, easing: 'linear' }; // (already there, near enough: at once, from where it is)
+  }
+  const Y1 = closing ? 0 : H, span = Y1 - Y0;
   const out = [];
   let o = 0; // how far down the block this row starts
   for (const [d, hgt] of rows) {
-    const a0 = o / H, a1 = (o + hgt) / H; // the part of the movement that is this row's
+    const top = o;
     o += hgt;
-    // opening: this row is closed until the edge reaches it, then grows to its height;
-    // closing: the same backwards (the bottom row goes first, the top one last)
-    const frames = closing
-      ? [{ height: `${hgt}px`, opacity: 1, offset: 0 }, { height: `${hgt}px`, opacity: 1, offset: 1 - a1 }, { height: '0px', opacity: 0, offset: 1 - a0 }, { height: '0px', opacity: 0, offset: 1 }]
-      : [{ height: '0px', opacity: 0, offset: 0 }, { height: '0px', opacity: 0, offset: a0 }, { height: `${hgt}px`, opacity: 1, offset: a1 }, { height: `${hgt}px`, opacity: 1, offset: 1 }];
+    // the block's edge at Y: this row is closed until the edge reaches it, then grows to its height
+    // (closing: the same backwards, the bottom row going first). Keyframes where the edge crosses it.
+    const at = (Y) => Math.max(0, Math.min(hgt, Y - top));
+    const ps = [0, 1, (top - Y0) / span, (top + hgt - Y0) / span].filter((p) => p >= 0 && p <= 1).sort((p, q) => p - q);
+    const frames = [...new Set(ps)].map((p) => { const y = at(Y0 + span * p); return { height: `${y}px`, opacity: hgt ? y / hgt : (closing ? 1 - p : p), offset: p }; });
     if (closing) d.hidden = false; // (shown while it slides shut)
+    const mark = /** @type {any} */ (d); // (its own marks: slidingShut, rowAnim)
+    mark.slidingShut = closing; // (shown, but on its way out: a fold pressed again counts it as shut, Dec 21)
     d.style.overflow = 'clip'; // (nothing spills out of a row while it's shorter than its words)
-    const a = d.animate(frames, { duration: closing ? SLIDE_CLOSE_MS : SLIDE_OPEN_MS, easing: SLIDE_EASE });
+    const a = d.animate(frames, timing);
+    mark.rowAnim = a;
     const done = () => {
+      if (mark.rowAnim !== a) return; // (a newer slide took the row over: its ending is the one that counts)
+      mark.rowAnim = null;
+      mark.slidingShut = false;
       d.style.overflow = '';
       if (closing && d.isConnected) d.hidden = hiddenAfter(d); // (hidden again, unless opened meanwhile)
     };

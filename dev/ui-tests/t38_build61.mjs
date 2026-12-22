@@ -24,7 +24,7 @@ const opening = await page.evaluate(() => {
   q.querySelector('.q-mark').click();
   const room = q.getAnimations(), w = q.querySelector('.q-wheel'), dates = w.getAnimations();
   const t = room[0]?.effect.getComputedTiming();
-  for (const a of [...room, ...dates]) { a.pause(); a.currentTime = 40; }
+  for (const a of [...room, ...dates]) { a.pause(); a.currentTime = 80; }
   const mid = q.getBoundingClientRect().height, clip = getComputedStyle(w).clipPath;
   for (const a of [...room, ...dates]) a.finish();
   return { rooms: room.length, dates: dates.length, dur: t?.duration, ease: t?.easing, mid, clip, full: q.getBoundingClientRect().height, hidden: w.hidden };
@@ -43,7 +43,7 @@ const closing = await page.evaluate(() => {
   q.querySelector('.q-mark').click();
   const room = q.getAnimations(), dates = w.getAnimations();
   const t = room[0]?.effect.getComputedTiming();
-  for (const a of [...room, ...dates]) { a.pause(); a.currentTime = 30; }
+  for (const a of [...room, ...dates]) { a.pause(); a.currentTime = 70; }
   const r = { rooms: room.length, dates: dates.length, dur: t?.duration, mid: q.getBoundingClientRect().height, shown: !w.hidden };
   for (const a of [...room, ...dates]) a.play();
   return r;

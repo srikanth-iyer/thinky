@@ -39,7 +39,7 @@ jobs:
       - run: python3 scripts/extension_store_test.py
       # sending the released Play bundle to the closed test (scripts/play_store.py; a stand-in Google, no network)
       - run: python3 scripts/play_store_test.py
-      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with: { distribution: temurin, java-version: '17' }
       - run: bash android/test/run.sh
       - run: python3 android/test/overlay_test.py

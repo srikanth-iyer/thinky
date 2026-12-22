@@ -98,9 +98,9 @@ const slide = await page.evaluate(async () => {
   return { ms: Math.round(ms), props, n: anims.length, widths: [...new Set(widths.map(Math.round))] };
 });
 check(slide.n >= 1 && slide.props.join() === 'transform' && slide.widths.length === 1, 'the page moves by a transform; its size never changes during the slide', JSON.stringify(slide));
-await sleep(400);
+await sleep(500);
 await page.locator('#histbar [data-a="side"]').click();
-await sleep(400);
+await sleep(500);
 
 console.log('with reduced motion: no slide');
 await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -360,7 +360,7 @@ await page.waitForSelector('.sheet.day.today');
 await sleep(500);
 check(await page.locator('.sheet.day.today.folded').count() === 1, 'still folded after a reload (for the session)');
 await page.locator('.sheet.day.today .day-fold').click();
-await sleep(200);
+await sleep(500); // (all the way open: folded again mid-slide it would turn around on a spring, about 0.6 s, Build 67)
 check(await page.locator('.sheet.day.today .day-body').isVisible(), 'a click opens it again');
 
 console.log('a folded day is never acted on unseen: Ctrl+A and Delete, t o, Undo, find');
@@ -368,7 +368,18 @@ const todayFile = `Diary/${TODAY}.md`, yFile = `Diary/${YESTERDAY}.md`;
 const todayText = read(todayFile), yText = read(yFile);
 const foldToday = async () => { await page.locator('.sheet.day.today .day-fold').click({ force: true }); await sleep(300); await page.evaluate(() => document.activeElement?.blur()); };
 const todayFolded = () => page.evaluate(() => document.querySelector('.sheet.day.today').classList.contains('folded'));
-await foldToday();
+// (Build 67: a day still sliding shut, not yet marked folded, is already out of reach too)
+await page.locator('.sheet.day.today .day-fold').click({ force: true });
+await sleep(60);
+await page.evaluate(() => document.activeElement?.blur());
+await page.keyboard.press('Control+a');
+await sleep(50);
+const early = await page.evaluate(() => window.leanApp.pane.outlines.filter((o) => o.sel).map((o) => o.name));
+check(early.join() === YESTERDAY, 'Ctrl+A just after folding a day (still sliding shut): that day is left out too', early.join());
+await page.keyboard.press('Escape');
+await sleep(400);
+check(await todayFolded(), '… and it ends folded');
+await page.evaluate(() => document.activeElement?.blur());
 await page.keyboard.press('Control+a');
 await sleep(200);
 const picked = await page.evaluate(() => window.leanApp.pane.outlines.filter((o) => o.sel).map((o) => o.name));
