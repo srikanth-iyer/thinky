@@ -18,18 +18,22 @@ Only the newest release is supported; the app updates itself (Settings › About
 
 ## How updates are protected
 
-- Windows: each installer is signed with an ECDSA P-256 key that never leaves CI's secrets. The app
-  checks the signature, the file's SHA-256 and that the build number is newer before running it.
-- Android: Android itself only installs an update signed with the same certificate as the app.
+- Each installer and APK has a small signature file, signed with an ECDSA P-256 key that never leaves
+  CI's secrets. Before installing, the app checks that signature, the file's SHA-256, that the file was made for
+  the release it asked for, and that its version is higher than its own. Otherwise nothing is installed.
+- Android also only installs an update signed with the same certificate as the app; the app checks
+  that first too. The Google Play version is updated by Google Play alone.
 
 ## Known limits
 
 - thinky's receiver answers three extension IDs: the store copies' (Edge Add-ons, Chrome Web Store)
   and the one loaded by hand, whose ID is fixed by the public key in `browser/manifest.json`, so
-  another unpacked extension can claim it and talk to thinky's receiver. The receiver only ever adds highlights as
-  plain words (no links, tags, properties or HTML) to the last notes folder, so the worst it can do
-  is add notes.
-- Pictures on `https://` websites that a note links to are loaded from those websites when the note
-  is shown, so a website can tell its picture was viewed.
+  another unpacked extension can claim it and talk to thinky's receiver. The receiver adds highlights and journal
+  notes as plain words, with a link to the web page they came from, to the last notes folder. It also
+  answers that folder's name, the addresses of the articles you have a page or a waiting quick capture for, and the
+  words of the notes on those pages (your own too) and of those captures. So the worst such an extension can
+  do is add notes and read those, not the rest of your notes.
+- Pictures on `https://` websites that a note links to (and a YouTube video's small picture) are loaded from
+  those websites when the note is shown, so a website can tell its picture was viewed.
 - The release program keeps two self-test modes CI runs on it (`--capture-box-selftest`,
   `--hotkey-selftest`). Only a command typed on the computer reaches them; links can't.

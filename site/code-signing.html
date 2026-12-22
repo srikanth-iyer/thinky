@@ -4,11 +4,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>thinky code signing policy</title>
-<meta name="description" content="How thinky's Windows and Android releases are built and signed, who approves them, and what the app changes on your computer.">
+<meta name="description" content="How thinky's Windows and Android releases are built and signed, who releases them, and what the app changes on your computer.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="thinky">
 <meta property="og:title" content="thinky code signing policy">
-<meta property="og:description" content="How thinky's Windows and Android releases are built and signed, who approves them, and what the app changes on your computer.">
+<meta property="og:description" content="How thinky's Windows and Android releases are built and signed, who releases them, and what the app changes on your computer.">
 <meta property="og:url" content="https://srikanthiyer.com/thinky/code-signing.html">
 <meta property="og:image" content="https://srikanthiyer.com/thinky/og.png">
 <meta property="og:image:width" content="1200">
@@ -30,27 +30,27 @@
 
 <h2>Windows</h2>
 <p>The Windows files aren't signed with a code-signing certificate yet, so Windows may warn before installing them: choose <em>More info</em>, then <em>Run anyway</em>. When they are signed, this page will say who signs them.</p>
-<p>Every release is built by GitHub Actions from the <a href="https://github.com/srikanth-iyer/thinky">public source code</a> on the <code>main</code> branch and approved by hand before it is published. Nothing built on a personal computer is ever released. Once code signing starts, only thinky's own programs will be signed: the installer and the portable program.</p>
+<p>Every release is built by GitHub Actions from the <a href="https://github.com/srikanth-iyer/thinky">public source code</a> on the <code>main</code> branch. The maintainer decides what goes on that branch; once the build's automated tests have passed, the release is signed, checked again and published automatically. Nothing built on a personal computer is ever released. Once code signing starts, only thinky's own programs will be signed: the installer and the portable program.</p>
 <p>Separately, each Windows update carries a signature from thinky's own update key, and the installed app refuses any update that doesn't carry it.</p>
 
 <h2>Android</h2>
-<p>The Android app is signed with thinky's own release key, kept as a protected secret of the build and used only after the maintainer approves a release. Android only installs an update signed with the same key as the app you have.</p>
+<p>The Android app is signed with thinky's own release key, kept as a protected secret of the build and used only for releases from the <code>main</code> branch, after the build's tests have passed. Android only installs an update signed with the same key as the app you have.</p>
 
 <h2>Team and roles</h2>
 <ul>
-<li><strong>Committers and reviewers:</strong> <a href="https://github.com/srikanth-iyer">Srikanth Iyer</a>. Most of the code is written with Claude, Anthropic's AI assistant, and goes in only after the project's automated tests pass. Changes from anyone else come as pull requests, which are reviewed before they are merged.</li>
-<li><strong>Approvers:</strong> <a href="https://github.com/srikanth-iyer">Srikanth Iyer</a> approves every release before it is signed.</li>
+<li><strong>Committers and reviewers:</strong> <a href="https://github.com/srikanth-iyer">Srikanth Iyer</a>. Most of the code is written with AI assistants, mainly Anthropic's Claude, and is released only after the project's automated tests pass. Changes from anyone else come as pull requests, which are reviewed before they are merged.</li>
+<li><strong>Releases:</strong> <a href="https://github.com/srikanth-iyer">Srikanth Iyer</a> starts each one by putting a change on the <code>main</code> branch. There is no separate approval after that.</li>
 </ul>
 
 <h2>Privacy</h2>
-<p>thinky doesn't send your notes or anything about you anywhere. It uses the network only to check GitHub for a newer release once a day, to load pictures from the web that your notes show, and when you click a link or a button that says so. The <a href="privacy.html">privacy policy</a> has the details.</p>
+<p>thinky has no accounts, no servers and no tracking, and your notes leave your device only through something you set up yourself: an AI service, or a backup to your own git repository. Otherwise it uses the network to check GitHub for a newer release (when it starts, every two hours while open, when you come back to it, and in Settings › About), to load pictures and video thumbnails from the web that your notes show, and when you click a link or a button that says so. The <a href="privacy.html">privacy policy</a> has the details.</p>
 
 <h2>What thinky changes on your computer</h2>
 <ul>
 <li>The Windows installer puts thinky in your own user folder (no administrator rights), adds Start-menu shortcuts and registers <code>leanoutliner://</code> links, so a link to a thinky page opens the app.</li>
 <li>If you choose a shortcut key in Settings › Capture, a tiny helper starts with Windows to listen for it; Settings says so, and removing the key turns it off.</li>
 <li>If you click <em>Set up</em> under Settings › Capture › Highlights from your browser, thinky registers itself so the browser extension can reach it in Edge and Chrome.</li>
-<li><strong>Uninstalling:</strong> Windows Settings › Apps › Installed apps › thinky › Uninstall. It removes the program, its shortcuts, the helper, the links and the browser registration. Your notes folder is never touched; thinky's own settings stay in your user folder until you delete them. On Android, uninstall thinky like any app.</li>
+<li><strong>Uninstalling:</strong> Windows Settings › Apps › Installed apps › thinky › Uninstall. It removes the program, its shortcuts, the helper, the links and the browser registration. Your notes folder is never touched; thinky's own settings and its index, which holds a copy of your notes' text, stay in your user folder (<code>%LOCALAPPDATA%\<wbr>com.srikanth.<wbr>leanoutliner</code>), and any AI keys you saved stay in Windows Credential Manager, until you delete them. On Android, uninstall thinky like any app.</li>
 </ul>
 </main>
 <footer>
