@@ -12,6 +12,15 @@ try {
   skin = { grimoire: 'calm', screenplay: 'plain', azulejo: 'thinky', automaton: 'thinky' }[skin] || skin;
   // the website's demo has only Plain and Plain night (app.js WEB_LOOKS)
   if (document.documentElement.hasAttribute('data-web-demo') && skin !== 'plain' && skin !== 'plainnight') skin = (mode ? nightNow : matchMedia('(prefers-color-scheme: dark)').matches) ? 'plainnight' : 'plain';
+  // a look of his own (own-looks.js): its colours as last read; gone since, or of the other kind: thinky
+  var own = get1('ownLooks') || [];
+  if (own.length) {
+    var ownStyle = document.createElement('style');
+    ownStyle.id = 'own-looks';
+    ownStyle.textContent = own.map(function (l) { return '[data-skin][data-skin="' + l.id + '"] { ' + l.css + ' }'; }).join('\n');
+    document.head.append(ownStyle);
+  }
+  if (skin.slice(0, 4) === 'own-' && !own.some(function (l) { return l.id === skin && l.dark === !!nightNow; })) skin = nightNow ? 'thinkynight' : 'thinky';
   document.documentElement.dataset.skin = skin;
 } catch (e) {}
 // link colour and fonts picked in Settings (see App.applyTextStyle)

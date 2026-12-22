@@ -291,7 +291,7 @@ pub fn device(data: &Path) -> Result<String, String> {
 
 /// `root` and then `parts`, each one a real folder: never a link or (on Windows) a junction, so
 /// nothing is written or deleted through one. Missing ones are made when `make`.
-fn real_chain(root: &Path, parts: &[&str], make: bool) -> Result<PathBuf, String> {
+pub(super) fn real_chain(root: &Path, parts: &[&str], make: bool) -> Result<PathBuf, String> {
     let mut p = root.to_path_buf();
     let real = |p: &Path| std::fs::symlink_metadata(p).map(|m| m.file_type().is_dir());
     for part in parts {

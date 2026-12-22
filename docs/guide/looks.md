@@ -45,6 +45,17 @@ search `docs/guide/`.
   Grimoire, the phone's even sides in every look) and t16_looks2 (round 2: soft raised
   shadows, round 1's reference wells, Paper's grid on the sidebar, Calm's day gap, lines under wrapped
   notes).
+- Looks of the user's own (0.7.1, he asked Dec 22, "make sure it doesn't clutter up the settings page"): small text
+  files `<own folder>/looks/*.txt` in the notes folder (core `app/own_looks.rs`: `own_looks` reads at most 12 of 8 KB,
+  never through a link; `new_own_look` makes "my-colours.txt", never over a file; the Windows shell's `reveal_look`).
+  `ui/own-looks.js` reads them: `name:`, `kind: day|night`, and ten named colours (`NAMES`), each a plain #rgb or
+  #rrggbb; nothing else in the file ever reaches a style. A look is thinky's tokens (night: thinky night's) with those
+  over them, its id `own-<file name, URL-encoded>`, in `SKINS` after the built-in ones (`takeOwnLooks`). What was last
+  read is kept in localStorage `ownLooks`, so boot.js paints it first. `App.loadOwnLooks` reads again when the folder
+  opens, on Refresh, when he comes back to the app and when Settings → Look opens. A file that's gone, or now says the
+  other kind: thinky / thinky night shows in that slot (`lookState`). Settings gets one line under the cards
+  ("Start from this look"); a mistake is named on the look's own card. Not on the website's demo. Tested by
+  t45_own_looks and core/tests/own_looks.rs.
 - Starting fresh (Build 32; `ui/welcome.js`, settings.js `folderPicker`, core `start.rs`; t16_start):
   with no notes folder ever chosen (localStorage `vault` empty) the app opens at `#/welcome` (tabs.js
   `start`, and `App.draw` sends other places there; a chosen folder that can't be opened still goes to

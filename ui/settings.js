@@ -5,10 +5,11 @@
 // shortcut key), Help (send feedback, problems log). The tab shows in the address (#/settings/look) and the last one
 // is remembered.
 
-import { call, store, nowTime, isApp, isAndroid, assetUrl, today, own } from './api.js';
+import { call, store, nowTime, isApp, isAndroid, isWebDemo, assetUrl, today, own } from './api.js';
 import { esc, PROP_SHOWS, MARK_COLORS, builtinHidden, propsHtmlAs, renderBlock, whenText } from './render.js';
 import { h, ICON, BRAND, plural, SETTINGS_TABS, motionOn, smoothDetails, resize } from './dom.js';
 import { promptBox, confirmBox } from './popups.js';
+import { ownLine } from './own-looks.js';
 import { SKINS, accessCard, lookName, lookState, RUN_ACTIONS } from './app.js';
 import { fitChips } from './views.js';
 import { keyHtml, chordText, sameKey, SEQ_MS } from './keys.js';
@@ -569,14 +570,26 @@ function lookCard(app) {
       <div class="blk" style="--d:1"><span class="bul"></span><div class="bc">cold-proving is the <mark>key idea</mark></div></div>
       <div class="blk marker-done" style="--d:0"><span class="bul"></span><div class="bc"><input type="checkbox" class="todo" checked tabindex="-1">order more flour</div></div>
     </div></div>`;
-  for (const s of SKINS) {
-    const b = h('button', 'skin-card', `<div class="stage">${sample}</div><div class="label"><b>${lookName(s)}</b><span>${s.note}</span></div>`);
-    b.dataset.skin = s.id;
-    if (s.dark) b.dataset.dark = '1';
-    b.onclick = () => { app.setSkin(s.id); paint(); };
-    $(`.skin-cards[data-for="${s.dark ? 'night' : 'day'}"]`, sc).append(b);
+  const cards = () => {
+    sc.querySelectorAll('.skin-card').forEach((b) => b.remove());
+    for (const s of SKINS) {
+      const b = h('button', 'skin-card', `<div class="stage">${sample}</div><div class="label"><b>${lookName(s)}</b><span>${esc(s.note)}</span></div>`);
+      b.dataset.skin = s.id;
+      if (s.dark) b.dataset.dark = '1';
+      b.onclick = () => { app.setSkin(s.id); paint(); };
+      $(`.skin-cards[data-for="${s.dark ? 'night' : 'day'}"]`, sc).append(b);
+    }
+    paint();
+  };
+  cards();
+  // looks of his own (own-looks.js): one line under the cards, which are drawn again when a colours file changes
+  if (app.vaultOpen && !isWebDemo) {
+    sc.insertAdjacentHTML('beforeend', ownLine(own() + '/looks'));
+    const start = /** @type {HTMLButtonElement} */ ($('.own-start', sc));
+    start.onclick = () => { start.disabled = true; app.newOwnLook().then(paint).finally(() => { start.disabled = false; }); };
+    app.looksChanged = () => { if (sc.isConnected) cards(); };
+    app.loadOwnLooks();
   }
-  paint();
   const size = h('div', 'size-row');
   // Build 46 (he asked, Nov 11: the whole screen changed size while the slider was being dragged, so
   // it moved under the finger): while dragging only the sample line shows the new size; letting go

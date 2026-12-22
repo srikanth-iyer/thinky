@@ -34,6 +34,7 @@ pub fn data_dir() -> Option<PathBuf> {
 pub mod backup;
 pub mod history;
 pub mod older;
+pub mod own_looks;
 pub mod pictures;
 pub mod safety;
 
@@ -3146,6 +3147,8 @@ fn run(state: &mut Option<App>, cmd: &str, args: &serde_json::Value) -> Result<s
         "rename_property" => to_value(app.rename_property(&s("key"), &s("new_key"))?),
         // Build 37: settings kept in the notes folder (.thinky/thinky.json), shared by every device
         "folder_settings" => Ok(app.folder_settings()),
+        "own_looks" => to_value(app.own_looks()?),
+        "new_own_look" => Ok(json!(app.new_own_look(&s("text"))?)),
         // Build 37: backups (Settings → Backups; app/backup.rs)
         // Polish note (ai.rs): the question (with the pages and tags it may use), then its answer checked
         "ai_polish_request" => {

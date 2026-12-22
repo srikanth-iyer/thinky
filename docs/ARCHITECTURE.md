@@ -167,6 +167,7 @@ never) and when the app pushes new data; everything else runs only when opened.
 | `keys.js` | Key notation (Logseq's "mod+shift+up", "g j") against key presses; keycaps for the command list and Settings |
 | `calendar.js`, `dom.js` | Month grid · small DOM helpers and icons |
 | `skins.css`, `app.css` | Looks are only token values in `skins.css`; `app.css` reads tokens and never names a look |
+| `own-looks.js` | Looks of the user's own: colours files in the notes folder, read into tokens (core `app/own_looks.rs`) |
 | `brand/` | The icon and wordmark drawings |
 | `version.js`, `build.js` | This version's number (raised by hand each release) · the build's number (written by CI) |
 | `fonts.css`, `fonts/`, `skins/` | Bundled fonts (Inter since Build 31, Plex, Newsreader, Bricolage) · looks' background images |

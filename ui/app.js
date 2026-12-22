@@ -18,6 +18,7 @@ import { SearchBox } from './search.js';
 import { parseChord, evChord, same, SEQ_MS } from './keys.js';
 import { initFileDrop } from './filedrop.js';
 import { makeChips } from './chips.js';
+import { ownId, ownLook, START_TOKENS, startText, wearOwnLooks } from './own-looks.js';
 import { releaseVersion, higherVersion } from './version.js';
 
 // Looks: name and one-line note for the picker; the look itself lives in skins.css.
@@ -43,6 +44,15 @@ export const SKINS = isWebDemo ? ALL_SKINS.filter((s) => WEB_LOOKS.includes(s.id
 /** the looks shown when none is saved (or the saved one isn't offered here) */
 const FIRST_DAY = isWebDemo ? 'plain' : 'thinky', FIRST_NIGHT = isWebDemo ? 'plainnight' : 'thinkynight';
 const SKIN_IDS = new Set(SKINS.map((s) => s.id));
+/** His own looks (own-looks.js) after the built-in ones: as last read, until the notes folder is open. */
+const BUILT_IN = SKINS.length;
+function takeOwnLooks(looks) {
+  for (const s of SKINS.splice(BUILT_IN)) SKIN_IDS.delete(s.id);
+  SKINS.push(...looks);
+  for (const s of looks) SKIN_IDS.add(s.id);
+  wearOwnLooks(looks);
+}
+if (!isWebDemo) takeOwnLooks(store.get('ownLooks', []));
 /** A look's name as HTML: the look named after the app shows the wordmark (his rule: the name is never plain letters). */
 export const lookName = (s) => (s.word ? BRAND.word + (s.after ? ' ' + esc(s.after) : '') : esc(s.name));
 const skinOf = (id) => SKINS.find((s) => s.id === id);
@@ -55,7 +65,9 @@ const kept = (id) => REMOVED[id] || id;
  *  meant Dark, else Light, and its family's other half fills the other slot. */
 export function lookState() {
   const mode = store.get('lookMode', '');
-  const [d, n] = [kept(store.get('skinDay', '')), kept(store.get('skinNight', ''))];
+  // (a look of his own whose file isn't here, or now says the other kind: thinky in its place, the other slot as it was)
+  const slot = (id, dark, first) => (!id.startsWith('own-') ? kept(id) : skinOf(id)?.dark === dark ? id : first);
+  const [d, n] = [slot(store.get('skinDay', ''), false, FIRST_DAY), slot(store.get('skinNight', ''), true, FIRST_NIGHT)];
   if (mode && SKIN_IDS.has(d) && SKIN_IDS.has(n)) return { mode, day: d, night: n };
   const old = kept(store.get('skin', FIRST_DAY));
   const o = skinOf(old) || skinOf(FIRST_DAY);
@@ -78,7 +90,9 @@ function lookColors(extra = []) {
   document.body.append(probe);
   const g = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
   const paint = (token, under) => {
-    probe.style.color = `var(--${token})`;
+    // (Paper's highlighter is a drawn stroke, a gradient: its own colour then, not the words')
+    const v = getComputedStyle(probe).getPropertyValue('--' + token).trim();
+    probe.style.color = CSS.supports('color', v) ? v : v.match(/rgba?\([^)]*\)|#\w+/)?.[0] ?? '';
     g.fillStyle = under;
     g.fillRect(0, 0, 1, 1);
     g.fillStyle = getComputedStyle(probe).color;
@@ -363,6 +377,7 @@ class App {
     /** @type {MediaQueryList | undefined} */ this.narrowMQ; // whether the window is narrow (as app.css decides)
     /** @type {HTMLElement | undefined} */ this.savedMark; // the small "saved" mark
     /** @type {Map<string, boolean> | undefined} */ this.homeStates; // place → is it the Journals list (updateHome)
+    /** @type {(() => void) | undefined} */ this.looksChanged; // Settings → Look, while it shows: draw its cards again (loadOwnLooks)
   }
   /** The outlines (editors) on screen, on both sides. */
   get outlines() { return this.tabs.panes.flatMap((p) => p.outlines); }
@@ -2573,11 +2588,12 @@ class App {
    *  With Light or Dark it shows at once (a night look picked in Light turns Dark on: he chose it); with
    *  Match system it shows when the system is that way, and a message says so otherwise. */
   setSkin(id) {
+    if (id.startsWith('own-') && !SKIN_IDS.has(id)) return; // (a card still showing for a look whose file just went)
     if (!SKIN_IDS.has(id)) id = isWebDemo ? FIRST_DAY : 'calm'; // (Grimoire, taken out in Build 32, too; boot.js does the same before the first paint)
     const st = lookState(), dark = !!skinOf(id).dark;
     st[dark ? 'night' : 'day'] = id;
     if (st.mode !== 'system') st.mode = dark ? 'dark' : 'light';
-    this.saveLooks(st);
+    this.saveLooks(st, dark ? 'skinNight' : 'skinDay');
     if (st.mode === 'system' && dark !== darkSystem()) this.toast(`${dark ? 'Night' : 'Day'} look saved: it shows when your system is ${dark ? 'dark' : 'light'}.`);
   }
   /** Light, Dark or Match system (Settings → Look, the commands). */
@@ -2586,8 +2602,10 @@ class App {
     st.mode = mode;
     this.saveLooks(st);
   }
-  saveLooks(st) {
-    store.set('lookMode', st.mode); store.set('skinDay', st.day); store.set('skinNight', st.night);
+  saveLooks(st, picked = '') {
+    store.set('lookMode', st.mode);
+    // (a look of his own stays his pick while its file is away, unless he picks another in its place)
+    for (const [slot, id] of [['skinDay', st.day], ['skinNight', st.night]]) if (slot === picked || !store.get(slot, '').startsWith('own-')) store.set(slot, id);
     this.showSkin(shownLook(st));
   }
   /** Shows a look (the one lookState says): the page, the widgets, the bars, the capture box. */
@@ -2627,6 +2645,30 @@ class App {
       clearTimeout(this.lookTimer);
       this.lookTimer = setTimeout(() => call('save_look', { look: id, colors: lookColors() }).catch(() => {}), 700);
     }
+  }
+  /** His own looks, read again from the notes folder: when it opens, on Refresh, when he comes back to the
+   *  app and when Settings → Look opens. Only a change redraws anything. */
+  async loadOwnLooks() {
+    if (isWebDemo) return;
+    let files;
+    try { files = await call('own_looks'); } catch { return; } // (no folder open, or it can't be read just now: as they were)
+    const looks = files.map((f) => ownLook(f, own() + '/looks'));
+    if (JSON.stringify(looks) === JSON.stringify(SKINS.slice(BUILT_IN))) return;
+    store.set('ownLooks', looks);
+    takeOwnLooks(looks);
+    this.showSkin(shownLook(), true);
+    this.closeLooks?.(); // (the Look list, drawn from the old ones)
+    this.looksChanged?.(); // (Settings → Look, while it shows)
+  }
+  /** Settings → Look, "Start from this look": a colours file with the colours showing now, worn at once. */
+  async newOwnLook() {
+    const dark = !!skinOf(document.documentElement.dataset.skin)?.dark;
+    let file;
+    try { file = await call('new_own_look', { text: startText(dark, lookColors(START_TOKENS)) }); } catch (e) { this.toast(said(e), 5000); return; }
+    await this.loadOwnLooks();
+    this.setSkin(ownId(file));
+    const show = { label: 'Show file', run: () => call('reveal_look', { file }).catch((e) => this.toast(said(e), 5000)) };
+    this.toast(`Made ${own()}/looks/${file}. Change its colours in any text editor, and the look follows.`, 9000, isApp && !isAndroid ? show : null);
   }
   /** The look picker: a short list that opens from the sidebar's Look button. Each row has a
    *  small live sample (data-skin on the sample paints it with that look's own colours and
@@ -3231,7 +3273,7 @@ class App {
       const wait = Math.max(0, Math.min(pause, 5000 - (now - this.refreshFirst)));
       // the check itself (the burst ends); once the changed files are read, the Journals list moves on
       // to today if the date changed meanwhile (one after the other: both may draw the same notes)
-      const go = () => { this.refreshFirst = null; this.rescan().then(() => this.newDay()).catch(() => {}); };
+      const go = () => { this.refreshFirst = null; this.rescan().then(() => this.newDay()).catch(() => {}); this.loadOwnLooks(); };
       if (wait === 0) go(); else this.refreshT = setTimeout(go, wait); // now, or after the wait
     };
     listen('lean-files', () => refresh(true));
@@ -3988,6 +4030,7 @@ class App {
   /** Settings kept in the notes folder (Build 37: .thinky/thinky.json): Property display's rules, with
    *  config.edn's :block-hidden-properties. Read when a folder opens and on Refresh. */
   async loadFolderSettings() {
+    await this.loadOwnLooks();
     try { this.folderSettings = await call('folder_settings'); } catch { this.folderSettings = this.folderSettings || {}; }
     setPropRules(this.folderSettings?.propertyDisplay, this.summary?.config?.hidden_props || []);
   }

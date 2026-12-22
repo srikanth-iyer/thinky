@@ -102,6 +102,12 @@ fn call(app: tauri::AppHandle, state: tauri::State<'_, State>, cmd: String, args
             tauri_plugin_opener::reveal_item_in_dir(&file).map_err(|e| format!("Couldn’t show the file: {e}"))?;
             Ok(json!(true))
         }
+        // the same for a look of his own: its colours file
+        "reveal_look" => {
+            let file = lock(&state).as_ref().ok_or("no vault open")?.own_look_file(&s("file"))?;
+            tauri_plugin_opener::reveal_item_in_dir(&file).map_err(|e| format!("Couldn’t show the file: {e}"))?;
+            Ok(json!(true))
+        }
         // the browser extension (native_host.rs): set it up (its files, the receiver for Edge),
         // then show its folder in Explorer for Edge's "Load unpacked"
         "browser_setup" => {
