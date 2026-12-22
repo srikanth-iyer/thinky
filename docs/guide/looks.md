@@ -1,0 +1,92 @@
+# Looks, text sizes, the first start and the phone's chrome
+
+One of the guides listed in `AGENTS.md`; read that first. "Above" and "below" can mean another guide:
+search `docs/guide/`.
+
+- Looks (skins): a look is ONLY token values on `[data-skin="id"]` in `ui/skins.css` (colours, fonts,
+  sheet border/shadow/band image, bullet shape, tag decorations, weekday prefix…); `app.css` reads tokens
+  and never names a skin. Tokens inherit, so a sample with `data-skin` shows that look anywhere: the
+  sidebar's Look button opens a list with small samples, Settings shows large previews. Add a look:
+  token block + entry in `SKINS` (app.js: id, name, note, `dark: true` for a night look, `pair` = the other half of its family). Images live in `ui/skins/`. Looks: Plain, Plain night (near-black), Plain teal (Logseq's dark blue-green),
+  Calm, Night, Paper, Sticker, Sticker night (from the first mockups), thinky night (Build 39), Automaton (a rule 30
+  pattern around the cards), Calm plain (Calm without cards on a white page, a hairline between days); Azulejo went in Build 44. thinky (Build 32: the logo's
+  colours laid out like Calm plain (the maintainer asked: a white page, no cards, a hairline between days; the menu a hint of
+  cream #F4F2EE; the cream page was "too creamy"), ink #1D1A2E, its in-app icon an ink tile, accent #C2331A (a deeper red from the spark, so
+  words in it read ≥4.5:1; the spark's own red stays `--spark`), ink-blue links with a red line, Inter; the scribble
+  faint low in the sidebar, `ui/skins/thinky-corner.svg` as `--side-art` (Build 44: in room of its own, `.side-art`; no `--` in SVG comments: XML
+  refuses it); its name is drawn as the wordmark where looks are listed (`SKINS` `word: true`, `lookName`)). Grimoire was
+  taken out (Build 32, the maintainer asked): a saved "grimoire" opens as Calm (`setSkin`'s fallback, and boot.js's
+  small map of removed looks before the first paint). Automaton (refined, Build 32): a stronger
+  ultramarine (#1E56E6, also in `ui/skins/rule30.svg`, a real rule 30, rows fading 1→.3, round 2),
+  the rule 30 pattern on the page around plain white cards (round 3, the maintainer's pick of two: `--page-image` =
+  rule30.svg tiled at 576×38, twice its size, under a .72 wash of the #F5F5F6 page colour; no grid, no
+  `--sheet-band`), square dots, the weekday in the blue (`--weekday-ink`). Plain is
+  Logseq 0.10.9's default light theme (its "logseq" colours: page #FCFCFC, words #171717, links
+  #1B6898 with no underline, dots rgba(199,199,199,.8) 6px, guide rgba(46,27,5,.08), hairline #DBDBDB,
+  properties #F3F3F3, sidebar #F8F8F8, date 36px weight 500), Plain teal its default dark one (#002B36,
+  words #A4B5B6, links #9BD3D4), Plain night the same in near-black (#141414, links #8AB4F8); font
+  Inter, bundled in fonts.css (one upright variable file, 48 KB; italics slanted by the browser, as
+  IBM Plex Sans' since Build 32: its italic file, 24 KB, is gone). Plain's
+  accent (Build 32, the maintainer found it too black and white) is its links' blue, `--accent: var(--link)` (so a
+  link colour picked in Settings carries it along): ticked boxes, the sidebar's current place
+  (`--accent-tint`, a pale mix), pressed buttons, selections; quotes' bar (`--quote-bar`, default
+  `--line`) and the sidebar's and strips' icons (`--icon-ink`, default currentColor; app.css `.nav svg,
+  .hb-app button svg, .hb-nav svg, #topbar > button svg`) a softer share of it. Plain night the same in
+  its soft blue; Plain teal keeps its teal accent, quotes and icons in its links' teal. No look colours "today" differently (`--today-bg` = the sheet's; Sticker and Sticker night
+  had their own). Page links: `--link-deco` (the line under them; Plain/Plain night 0 = colour only),
+  `--link-open/-close` ("[[" "]]" in `--link-bracket`; never for `[words]([[Page]])`, class `lbl`);
+  Settings → Look → Page links (Look's own / Underlined / Colour only / Show [[ ]], localStorage
+  `linkStyle`) sets `html[data-links]` (boot.js before paint, `App.applyTextStyle`), whose token rules
+  at the end of skins.css win over every look and its samples; tags stay as they are. The Android widget gets the
+  look's colours via `LeanAndroid.setWidgetColors`. Boxes and section headings (today's "Scheduled &
+  deadline", references) read `--sec-font`, `--box-bg/-border/-radius`, `--refgrp-*`. Paper's notes sit
+  on plain grained paper (round 2: the dot grid there distracted the maintainer); the first mockups' dot grid is on the
+  sidebar, faint (`--side-image` + `--side-image-size`, a pattern on `#side` and the phone's menu); no ruled
+  lines, no red margin (the maintainer asked); Sticker's today is no longer yellow (the maintainer asked). Plain/Plain night have their own link colour
+  (Logseq's); the colour picked in Settings overrides every look's. Looks and the Logseq feel are
+  tested by t15_looks (every look's today and done line, Plain's numbers, hover, cursors, properties,
+  Page links, sidebar, phone) and t16_looks (Build 32: thread-line gaps in pixels, Plain's accent, no
+  Grimoire, Automaton, the phone's even sides in every look) and t16_looks2 (round 2: soft raised
+  shadows, round 1's reference wells, Paper's grid on the sidebar, Calm's day gap, lines under wrapped
+  notes, Automaton's neutral page and pattern).
+- Starting fresh (Build 32; `ui/welcome.js`, settings.js `folderPicker`, core `start.rs`; t16_start):
+  with no notes folder ever chosen (localStorage `vault` empty) the app opens at `#/welcome` (tabs.js
+  `start`, and `App.draw` sends other places there; a chosen folder that can't be opened still goes to
+  Settings, saying why). It's loaded only then (dynamic import); `html.welcome` puts the sidebar and the
+  bars' buttons away (a Windows window keeps its own buttons and drag strip). Logo, "Welcome to
+  thinky" (`BRAND.word`), one line, two choices:
+  Open an existing notes folder → `folderPicker(…, {mode: 'open'})`; Create a new notes folder →
+  `{mode: 'new'}` (starts in Documents when home has one; a name, "Notes" or the next free "Notes 2";
+  the tour ticked; `new_folder` + `start_notes`, then `useVault(app, path, place)` at "Start here").
+  × or Esc → Settings. Android: the access card first, as before (android_test.sh taps "Open an
+  existing notes folder" first). The picker in either place: any folder can be used: a notes folder
+  opens; one inside a notes folder offers that one; any other → `useHere` asks "Start a new notes folder
+  here?" (empty) or warns "among other things" (what's there counted; Cancel changes nothing), with a
+  tour tick box; "New folder" (`newFolder`: asks again with the reason when a name can't be used).
+  Tine's welcome was the idea only (AGPL): our own layout and words.
+- Phone chrome (Build 32, the maintainer asked for it quieter; t16_phone; laptop menus as before). On `(pointer:
+  coarse)`: pop-up menus are compact and stay by what opened them. Round 2 (the maintainer's words: "one column,
+  much smaller gaps between lines, not just cut smaller"): the note menu (popups.js `noteMenu`), the
+  "/" list (`#ac`) and the toolbar's date menu (`.tb-menu`) are one column with 32px rows (shorter
+  than 44 because the maintainer asked; keep ≥32 and the whole row tappable); the note menu 272px wide with 20px
+  colour dots whose buttons reach 6px past them (`.nm-sw::before`; on a phone the colours and headings wait behind the small ○H
+  button `.nm-style-btn` by the filter, Nov 27, so the whole menu shows at once with nothing to scroll); `#ac` 280px tall (8½ rows, the
+  rest scrolls). The toolbar's ⋯ opens the note menu by its button (`at`); other `menu()`s (a page's ⋯)
+  ≤280px wide, ≤62vh, rows 44px (`{head}` items are small headings: the date menu's); the look list ≤60vh.
+  The search box (`(pointer: coarse), (max-width: 640px)`): where it always was (10vh down, over the
+  28% darkening; the maintainer didn't want it at the top), compact: 44px input, 36px rows, results ≤42vh; on a
+  touch screen 6 and 22 hundredths of the height without the keyboard (`--sb-vh`, set by search.js) so it stays whole above it. The phone bar: `--topbar-h` 42px (was 55, then 45; 44px buttons, no padding; the find
+  bar and scroll-padding follow it); the editing toolbar 45px (was 51). The drawer: `min(70vw, 280px)`, starting under the top bar, which
+  stays usable above the dimming (`body.drawer #topbar` z 46; the menu button lit, `aria-expanded` kept
+  by a MutationObserver on body's class); a tap beside it, the button again, a swipe left or Back close
+  it. The "+": 46px, a see-through disc in the page's colour with a hairline and soft shadow, the logo's pen line
+  in the ink and its spark red (tokens `--fab-bg/-ink/-border/-shadow`); `App.fabScroll` (in the scroll handler's frame)
+  adds `.away` while a finger scrolls down (`touchedAt`, within 1 s of a touchmove: the app's own
+  scrolling never hides it) and drops it scrolling up, near the top, on another page or when typing
+  stops.
+- Text sizes and roundings (Build 44): one scale (skins.css `--fs-tiny/small/sub/ui/read/big/head/top` = 11–16, 18, 22px and
+  `--r-line/s/m/l/xl/pill` = 2, 4, 6, 8, 12px, 999px): every fixed text size and rounding in app.css is one of them
+  (17 sizes and 13 roundings before; halves went up, except `.chip`, `.chip-find input`, `.crumbs`, `.sec-h .n`, `.pg-col`
+  and `#side`, a step down: he wanted filter buttons small, and the sidebar's menu now matches its lists); t26 fails on a
+  fixed px size or rounding in app.css, so new rules take a step. The looks' own tokens (`--body-size`, `--title-size`,
+  `--props-size`, `--btn-radius`…) and em sizes are as they were.
