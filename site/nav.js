@@ -9,7 +9,7 @@
     ['index.html', 'Home', 'home'],
     ['try/index.html', 'Try it in your browser', 'try'],
     ['markdown.html', 'What is a Markdown note?', 'page'],
-    ['highlights.html', 'Highlights from the web', 'page'],
+    ['highlights.html', 'Browser extension', 'page'],
     ['changelog.html', 'Changelog', 'page'],
     ['privacy.html', 'Privacy', 'page'],
     ['code-signing.html', 'Code signing policy', 'page'],

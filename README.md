@@ -33,7 +33,8 @@ its own.
   `logseq`; thinky follows the rename.
 
 It works with Logseq's Markdown folders (Logseq 0.10 and its file-based graphs). It doesn't read
-Org-mode (`.org`) files or whiteboards, or Logseq's newer database version.
+Org-mode (`.org`) files, whiteboards or Logseq's newer database version, `{{query …}}` shows as plain
+text, and Obsidian's folder layout can't be read yet.
 
 ## What it does
 
