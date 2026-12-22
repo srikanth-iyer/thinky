@@ -6,7 +6,7 @@ Journals, `[[links]]`, `#tags`, `key:: value` properties, linked references, to-
 capture, on the same plain Markdown files Logseq uses. Your notes stay ordinary files in a folder
 you choose; thinky has no accounts, no servers and no tracking.
 
-**Website:** https://srikanth-iyer.github.io/thinky ·
+**Website:** https://srikanthiyer.com/thinky/ ·
 **Download:** https://github.com/srikanth-iyer/thinky/releases/latest
 
 (Until Build 32 the app was called Lean Outliner. Since Build 35 the downloads are named thinky
@@ -45,7 +45,7 @@ Org-mode (`.org`) files or whiteboards, or Logseq's newer database version.
 - Safe alongside sync apps (Google Drive, Syncthing…): untouched lines write back byte for byte,
   changes made elsewhere merge or highlight just the differing words side by side, failed saves
   retry, and per-device safety copies feed each page's History.
-- Quick capture: an instant native Windows box on a shortcut key (~52 KB helper), formatted Android
+- Quick capture: an instant native Windows box on a shortcut key (its helper waits in about 52 KB of memory), formatted Android
   widgets and share sheet, and an Edge/Chrome extension that sends highlights and marks passages
   already in your notes when you revisit an article.
 - Optional AI, completely out of sight until you choose a provider (Claude, OpenAI, Gemini,
@@ -60,13 +60,14 @@ You need Rust (stable), Node.js and, for the apps, the Tauri 2 prerequisites.
 
 ```
 cargo test -p outline_core                 # the core's tests
-cargo run -p devserver -- <notes folder>   # the app in a browser at http://127.0.0.1:8765
+cargo run -p devserver -- <notes folder>   # the app in a browser at http://127.0.0.1:8765 (CONTRIBUTING.md has sample notes)
 dev/ui-tests/run.sh                        # the browser tests (Playwright)
 npm ci && npx tauri build --bundles nsis  # the Windows installer
 ```
 
-The Android app is built by CI (`.github/workflows/build.yml`). `CLAUDE.md` is the detailed guide
-to how everything works, and `docs/ARCHITECTURE.md` the map; read them before changing anything.
+The Android app is built by CI (`.github/workflows/build.yml`). Want to change something? Start with
+`CONTRIBUTING.md`; `AGENTS.md` has the rules (for people and AI assistants alike), `docs/ARCHITECTURE.md`
+is the map and `docs/guide/` the details. Publishing your own version: `docs/FORKING.md`.
 
 ## Feedback and problems
 

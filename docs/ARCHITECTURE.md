@@ -2,10 +2,10 @@
 
 **Read this first, before building anything new.** It is the top-down map: what programs exist,
 what runs in the background on a Windows computer and an Android phone, what the app leaves outside its own folder,
-and which file owns which job. `CLAUDE.md` holds the detailed rules and history for each part;
-this file tells you which part to look up there.
+and which file owns which job. `AGENTS.md` has the rules and `docs/guide/` the details and history of each
+part; this file tells you which part to look up there.
 
-Written Oct 29, 2026 from `main` at Build 31, then checked line by line against the code by a separate review. When you add or remove a component, a background
+Written Oct 29, 2026 (Build 31) and kept up since; the parts and jobs listed were checked against the code again on Dec 22, 2026. When you add or remove a component, a background
 process, or a footprint outside the repo, **update this file in the same commit**.
 
 > Name: "thinky" (hand-lettered wordmark, picked late Oct 2026) is what the screen, the installer and the
@@ -22,9 +22,9 @@ flowchart LR
     HK["lean-outliner.exe --hotkey<br/>(shortcut-key helper, running while a key is set)"]
     BOX["lean-outliner.exe --capture-box<br/>(native Win32 box, one-shot)"]
     APP["lean-outliner.exe<br/>(main app: Tauri + WebView2)"]
-    EXT["Edge extension<br/>(highlights, Send to today's journal)"]
+    EXT["Browser extension, Edge or Chrome<br/>(highlights, Send to today's journal)"]
     HK -- "key pressed" --> BOX
-    EXT -- "native host: exe started by Edge" --> VAULT
+    EXT -- "native host: exe started by the browser" --> VAULT
   end
   subgraph Phone["Android phone"]
     AAPP["thinky APK<br/>(Tauri + Android WebView)"]
@@ -75,13 +75,14 @@ On Android there is one app (the APK) plus Kotlin extras (section 4). The Google
 | Thing | When it runs | How to spot it | Why it exists |
 |---|---|---|---|
 | **Shortcut-key helper** `lean-outliner.exe --hotkey` | From Windows start-up while a key is set (installed copy only; exits at once if `hotkey.txt` is empty) | Hidden message-only window, class `LeanOutlinerHotkey`, title `Lean Outliner shortcut key: <key>` (or `… (starting)`) | Windows' own shortcut-key way took ~3 s; this answers in ~0.1 s. Uses 52 KB RAM, no CPU, no polling. |
-| **Start-up threads** (inside the main app, every start: `lib.rs` `setup`; Windows only) | Once per start | — | `hotkey::at_start` (installed copy only) checks and **repairs** the helper: may start one, rewrite the Run value, write `hotkey.txt`, delete the old `.lnk`. `update::tidy` clears an old download. `win::register_link_handler` points `leanoutliner://` at *this* exe. |
+| **Start-up threads** (inside the main app, every start: `lib.rs` `setup`; Windows only) | Once per start | — | `hotkey::at_start` (installed copy only) checks and **repairs** the helper: may start one, rewrite the Run value, write `hotkey.txt`, delete the old `.lnk`. `update::tidy` clears an old download. `native_host::refresh` renews the browser extension's files once set up; `ai::sweep_temp` clears an AI request's leftover files. `win::register_link_handler` points `leanoutliner://` at *this* exe. |
 | **Link listener** (inside the main app) | While the main window is open | Hidden window class `LeanOutlinerLinks`, title "Lean Outliner links" | Lets a clicked `leanoutliner://page/…` link reach the open app instead of opening a second one. |
 | **File watcher** (a thread inside the main app) | While a vault is open | — | Notices `.md` changes in `pages/` and `journals/` (sync apps, the phone, other tools) within ~400 ms and tells the page (`lean-files` event → `rescan`). Windows change notifications / inotify on Android (folders inside, and ones made or moved in later, too); dot-files ignored. A watch replaced by a newer one (another vault, reloaded settings) ends within about a second. The page *also* rescans when the window regains focus or becomes visible (and polls every 30 s under the dev server). |
-| **Safety-copy thread** (inside the main app) | Once, in the background after a vault opens | — | Copies recently changed notes into `.thinky/.safety-<device>/` (`logseq/` in an older folder) inside the notes folder (falls back to the app's data folder only when the notes folder can't be written; CLAUDE.md "app/safety.rs"). |
+| **Safety-copy thread** (inside the main app) | Once, in the background after a vault opens | — | Copies recently changed notes into `.thinky/.safety-<device>/` (`logseq/` in an older folder) inside the notes folder (falls back to the app's data folder only when the notes folder can't be written; docs/guide/core.md, "app/safety.rs"). |
+| **Backup check** (inside the page; laptop, only when backups are turned on) | A minute after the notes folder opens, then once an hour | `git` or zip work only when a backup is due | Settings → Safety; core `app/backup.rs`, `ui/app.js`. |
 | **Close guard thread** | When the window is closing | — | Gives the page 5 s to save (`lean-close`), then saves the index cache (if the app's lock is free within a second) and exits anyway. The main window never closes by itself: a second click on × while it saves is ignored (`shell_rules::close_step`). |
-| **AI requests** (Build 51, optional: only once Settings → AI is set up) | Only when the person presses one of the AI features (Polish note, Picture to text, Ask about this page, Suggest links, Suggest aliases and a description), Test, or opens Settings → AI with a key saved. **Never on a timer or by itself.** | `ai_send`: one Windows curl.exe process per request (no console window), gone when it answers; Android: one thread in MainActivity | Sends what that one feature needs (a note with nearby page names and tags in use; a picture; or one page with the notes that link to it) to the AI service the person chose, with their key (Credential Manager / Keystore). |
-| **Update check** (inside the page) | At start, every 2 hours and when the window comes back (an answer under 30 minutes old is reused), and from Settings → About. Laptop and phone. | The check talks to `api.github.com`; "Update now" downloads from `github.com/…/releases/download` (curl.exe on Windows, MainActivity on Android) | Looks for a newer "Build N" among this repo's releases (Build 33 and older: the old downloads repo). |
+| **AI requests** (Build 51, optional: only once Settings → AI is set up) | Only when the person presses one of the AI features (Polish note, Picture to text, Ask about this page, Suggest links, Suggest aliases and a description), Test, or opens Settings → AI with a key saved. **Never on a timer or by itself.** | `ai_send`: one Windows curl.exe process per request (no console window), gone when it answers; Android: one thread in MainActivity | Sends what that one feature needs (a note with nearby page names and tags in use; a picture with its note's words and up to 120 page names; or one page with the notes that link to it, for Suggest links also up to 40 that only mention it; the privacy page, `site/privacy.html`, says the same) to the AI service the person chose, with their key (Credential Manager / Keystore). |
+| **Update check** (inside the page) | At start, every 2 hours and when the window comes back (an answer under 30 minutes old is reused), and from Settings → About. Laptop and phone, not the Google Play version. | The check talks to `api.github.com`; "Update now" downloads from `github.com/…/releases/download` (curl.exe on Windows, MainActivity on Android) | Looks for a newer "Build N" among this repo's releases (Build 33 and older: the old downloads repo). |
 
 Rules that follow from this:
 - **Anything that must react to a key press, a link or a file change already has a home.** Add to
@@ -110,7 +111,10 @@ never) and when the app pushes new data; everything else runs only when opened.
 |---|---|
 | `app.rs` | `App` (an open vault) and **`dispatch(cmd, args)` = the whole API** the UI calls. Index cache, saving, rename/merge, assets, last-vault. |
 | `ai.rs` | The optional AI features (Build 51): the services' presets, both request formats (Claude's, OpenAI-style), reading answers, allowed addresses (`check_base`), where a key may go (`key_header`, `key_may_go`), `send_with_curl`/`send_keyed` (used by the Windows shell and the dev server), and Polish note's fixed instructions and answer checks. Never holds a key. |
-| `app/safety.rs`, `app/history.rs`, `app/pictures.rs` | Safety copies · a page's History · finding/binning unused pictures |
+| `app/safety.rs`, `app/history.rs`, `app/pictures.rs`, `app/older.rs` | Safety copies · a page's History · finding/binning unused pictures · where a picture was used before |
+| `app/backup.rs` | Optional backups (off until turned on, laptop only): dated zips, or a git repository |
+| `start.rs` | A new notes folder and its first pages |
+| `clip.rs` | Web highlights from the browser extension, filed on the article's page |
 | `parse.rs` | Text → blocks, properties, links, tags |
 | `vault.rs` | The index: backlinks, tags, properties, to-dos, search, linked/unlinked references |
 | `doc.rs` | Split a file into bullets and join back; **untouched bullets come back byte-for-byte** |
@@ -136,6 +140,7 @@ never) and when the app pushes new data; everything else runs only when opened.
 | `hotkey.rs` | The shortcut-key helper and the app's side of it (`set`, `state`, `at_start`, `stop`) |
 | `capture_box/` | Native Win32 capture box (`mod.rs` the window, `ffi.rs` = the Windows functions declared by hand, once for the whole app (win.rs, hotkey.rs, update.rs, ai_key.rs, links.rs and watch.rs use it too, with its one `wide`/`wide_os` and `system_dir`); `files.rs` clipboard, file picker, picture → PNG; `selftest.rs` CI) |
 | `links.rs` | Handing page/note links to the open app |
+| `native_host.rs`, `android_capture.rs` | The browser extension's receiver (section 2) · adding a note from Android's pop-up through the core |
 | `update.rs` | Download, check signature, run the installer (Windows' own `curl.exe` + CNG) |
 | `ai_key.rs` | The AI services' keys in Windows' Credential Manager, and `ai_send` (a request sent with the key through curl.exe; core `ai.rs` builds it) |
 | `win.rs` | Registry (link handler), the old Start-menu shortcut, clipboard, local time |
@@ -153,14 +158,17 @@ never) and when the app pushes new data; everything else runs only when opened.
 | `render.js`, `math.js` | Markdown → HTML for a note · small TeX |
 | `search.js`, `commands.js` | Ctrl+K search and the Ctrl+Shift+P command list |
 | `popups.js` | Suggestions, `/` menu, date picker, menus, dialogs, hover preview |
-| `views.js` | All pages, tags, properties, to-dos |
-| `settings.js` | Settings tabs (About/update, Notes, Safety, Look incl. Property display, Typing & keys incl. changing shortcuts in config.edn, Capture incl. the Edge extension's set-up + shortcut key, Help) |
+| `views.js`, `chips.js` | All pages, tags, properties, to-dos · the filter buttons on Linked references and To-dos |
+| `welcome.js` | The first screen, before a notes folder is chosen |
+| `settings.js` | Settings tabs (About/update, Notes, Safety, Look incl. Property display, Typing & keys incl. changing shortcuts in config.edn, Capture incl. the browser extension's set-up + shortcut key, Help) |
 | `clash.js`, `history.js` | Clash screen · page History |
 | `find.js`, `attach.js`, `paste.js`, `export.js`, `move.js`, `filedrop.js` | Find/replace · Show attachments on this page (Build 48) · rich paste · copy page as text · move notes between pages · files dropped from Explorer |
 | `ai.js`, `polish.js`, `ai-page.js` | The optional AI features (Build 51–52): this device's AI settings, keys and sending (through the shell, never the key itself) · Polish note's ✦ and Picture to text, shown in the note until Keep · the page's Ask about this page, Suggest aliases and a description, and Suggest links (ai-page.js, loaded on first use) |
 | `keys.js` | Key notation (Logseq's "mod+shift+up", "g j") against key presses; keycaps for the command list and Settings |
 | `calendar.js`, `dom.js` | Month grid · small DOM helpers and icons |
 | `skins.css`, `app.css` | Looks are only token values in `skins.css`; `app.css` reads tokens and never names a look |
+| `brand/` | The icon and wordmark drawings |
+| `version.js`, `build.js` | This version's number (raised by hand each release) · the build's number (written by CI) |
 | `fonts.css`, `fonts/`, `skins/` | Bundled fonts (Inter since Build 31, Plex, Newsreader, Bricolage) · looks' background images |
 
 Tauri events the shell sends the page (`api.js listen`): `lean-files` (files changed), `lean-close`
@@ -174,6 +182,10 @@ paths). Other localStorage keys: `tabs`, `updateCheck`, `skin`, `sideW`, `splitA
 `linkStyle`, `recentSearches`, `pagesOpts`, `exportOpts`, `ai` (Build 51: the AI service, address, models, by:: ai, extra wishes; never the key) and more (grep `store.get`); sessionStorage:
 `tabs`, `dayFolds`, `refFolds`.
 
+### `browser/` — the browser extension (Edge and Chrome)
+`background.js` (talks to the app's receiver, the context menu), `page.js` (highlighting on the web page),
+`popup.html`/`.css`/`.js` (its box), `manifest.json` (its version and fixed key).
+
 ### `android/` — added on top of Tauri's generated Android project
 `src-tauri/gen/` is **not committed**: CI runs `tauri android init`, then
 `scripts/android_overlay.py` copies these in and patches the manifest.
@@ -186,12 +198,13 @@ paths). Other localStorage keys: `tabs`, `updateCheck`, `skin`, `sideW`, `splitA
 | `kotlin/SelectionCaptureActivity.kt` | "Add to thinky" over selected text in other apps (PROCESS_TEXT only; ≤ 20,000 characters, ≤ 10 a minute) |
 | `kotlin/Checks.kt` | The rules above with no Android in them (where a key may go, picture sizes, front matter, selection limits, today's journal file and title), tested on a plain JVM: `android/test/run.sh`; `android/test/overlay_test.py` tests the overlay |
 | `kotlin/AddNoteTile.kt` | Quick Settings tile |
+| `kotlin/LeanCore.kt` | Calls the app's Rust code while the app is closed (`src-tauri/src/android_capture.rs`) |
 | `res/` | Widget layouts and info XML, drawables, the pop-up's layout |
 | `release.keystore` | Not in the repo: the signing key is the `ANDROID_KEYSTORE_B64` secret (locked; never replace) |
 
 Android footprint (put in place by `scripts/android_overlay.py`): permissions MANAGE_EXTERNAL_STORAGE,
 READ/WRITE_EXTERNAL_STORAGE, INTERNET, VIBRATE, REQUEST_INSTALL_PACKAGES; components JournalWidget,
-JournalWidgetService, QuickAddWidget, QuickCaptureActivity, AddNoteTile, UpdateReceiver (class in
+JournalWidgetService, QuickAddWidget, QuickCaptureActivity, SelectionCaptureActivity (a PROCESS_TEXT filter), AddNoteTile, UpdateReceiver (class in
 `MainActivity.kt`); a SEND filter (text/plain, image/*) for the share sheet and a VIEW filter for
 `leanoutliner://`; `allowBackup="false"` (no Android backup of the app's settings or sealed keys); EmojiCompat's start-up removed. SharedPreferences `lean_widget` (vault, folders,
 formats, capture settings, tasks, colours, bar colours, the times of the last "Add to thinky" selections); `lean_update` (the update being installed, for 30 minutes, APK only); `cacheDir/update-apk` (the downloaded
@@ -201,13 +214,20 @@ re-published at each start.
 ### `scripts/` and `ci/`
 `android_overlay.py` (above) · `android_test.sh` and helpers (the emulator test) · `update_sig.py`
 (sign/check updates, and `apk-check` for the APK's `thinky-apk.sig`; tested by `update_sig_test.py`) · `ci_version.py` (stamps ui/version.js's version into the build, and N into ui/build.js) · `ci_report.py` (sizes) ·
-`make_test_vault.py`. `ci/baseline.json` (agreed sizes), `ci/update-key.pub` (the update key's public half; the
+`make_test_vault.py` · `extension_store.py`, `play_store.py` (send a release to the stores) · `release_check.py` (version and build
+number checks) · `make_icons.mjs`, `make_wordmark.py` (icons, wordmark) ·
+`bench_big_folders.ps1` (speed on big folders). `ci/baseline.json` (agreed sizes), `ci/update-key.pub` (the update key's public half; the
 locked keys themselves are secrets, never files in the repo).
 
 ### `dev/` — testing without Tauri
 `devserver` (`dev/src/main.rs`, hand-written HTTP) serves `ui/` and `POST /api/<cmd>` → the same
-`dispatch`. `cargo run -p devserver -- <vault> [port]` (default 8765). `dev/ui-tests/`: about 60 Playwright
-tests (smoke + t1…t35), `run.sh` runs them all.
+`dispatch`. `cargo run -p devserver -- <vault> [port]` (default 8765). `dev/ui-tests/`: Playwright tests
+(smoke, then t1 onward, named after what they check), `run.sh` runs them all.
+
+### `web/` and `site/` — the website
+`site/` is the website as it is. `web/` builds its "Try thinky" demo: the real `ui/` with the core compiled to
+WebAssembly, running in the visitor's browser (`build-demo.sh`, `demo-test.mjs`), and copies the app's looks
+for the site (`site-looks.mjs`). `.github/workflows/pages.yml` publishes both.
 
 ---
 
@@ -245,7 +265,7 @@ NSIS installer adds its own uninstall entry and shortcuts; CI's Rename check cov
 **App folder** `%LOCALAPPDATA%\com.srikanth.leanoutliner\` (Android: the app's private cache/data):
 | File | Written by | Read by |
 |---|---|---|
-| `last-vault.txt` | the app when a vault opens (`remember_vault`) | the capture box, the Edge extension's receiver, the Android pop-up (they add to this vault **without** the app open) |
+| `last-vault.txt` | the app when a vault opens (`remember_vault`) | the capture box, the browser extension's receiver, the Android pop-up (they add to this vault **without** the app open) |
 | `hotkey.txt` | Settings → Capture → Save/Remove (Remove writes it empty); also `at_start`'s `ensure` (moves an old `.lnk` key over) | the helper at start (empty = off) |
 | `hotkey-status.txt` | the helper when it can't take the key | Settings (shows why + Try again) |
 | `look.txt` | the app when the look changes (`save_look`) | the native capture box (its colours) |
@@ -253,7 +273,7 @@ NSIS installer adds its own uninstall entry and shortcuts; CI's Rename check cov
 | `problems.log` | anything that fails | Settings → About |
 | `safety-copies/vault-<hash>/…` | the safety thread, and `keep_replaced` right before each cache write (earlier texts) | Settings → Safety copies, History |
 | `update/` (Android: `cacheDir/update-apk`) | the updater | the updater (old ones tidied after 10 min) |
-| `browser-extension\` + `native-host.json` | Settings → Capture → Browser extension → Set up, then each app start (`native_host::refresh`) | Edge's "Load unpacked"; the browser, to find the receiver |
+| `browser-extension\` + `native-host.json` | Settings → Capture → Browser extension → Set up, then each app start (`native_host::refresh`) | the browser's "Load unpacked"; the browser, to find the receiver |
 | `ai/` | an AI request's body while curl.exe sends it (`ai-<pid>-<n>.json`, removed when it answers) | curl.exe |
 | Android only: SharedPreferences `lean_ai` + Keystore key `thinky-ai-keys` | Settings → AI's Save key (AiKeys.kt: the key sealed with AES-GCM; Remove key deletes it) | AiKeys.kt, when a request is sent |
 | WebView2 data (localStorage etc.) | the web engine | the page (section 4, "Browser storage") |
@@ -292,6 +312,7 @@ anyone else's change".
 |---|---|
 | Shortcut key on the laptop | helper → `--capture-box` → native box → `capture::capture_to_usual` or `App::capture_to_page` (both via `capture::append_note`) |
 | Inside the app | Ordinary editing: the phone "+" → `App.addNote` → `Outline.addAtEnd`, saved like any note. |
+| "Add to thinky" over selected text (phone) | `SelectionCaptureActivity` (no window) → `LeanCore.capture` |
 | Phone widget "+", share sheet, Quick Settings tile | `QuickCaptureActivity` (always shown; Add) → `LeanCore.capture` → the app's Rust code (`android_capture.rs` → `capture.rs`) |
 
 Browser highlights (Build 32) go through the browser extension and its native host (`clip.rs`), not
@@ -326,8 +347,7 @@ Also mirrored: `search.rs` `fold` ↔ `ui/search.js`.
 - **The same article, however its address is written:** `clip::normalize_url` (Rust) ↔ `browser/background.js`
   `articleKey` (the extension compares page addresses with the app's list of articles).
 - **Making web words inert:** `clip::defuse`/`guard` (Rust) ↔ `browser/page.js` `safe`; the picture
-  path rule `app::asset_file` ↔ `ui/api.js` `assetUrl` / render.js `image` (CLAUDE.md, "Where outside
-  input gets in").
+  path rule `app::asset_file` ↔ `ui/api.js` `assetUrl` / render.js `image` (docs/guide/security.md).
 
 ---
 
@@ -345,7 +365,7 @@ Also mirrored: `search.rs` `fold` ↔ `ui/search.js`.
 6. **Tests:** core logic → `cargo test -p outline_core`; UI → `dev/ui-tests/run.sh`; Android →
    `[android-test]` in a commit message; Windows-only native parts → a self-test in CI. Never test
    against a real notes folder; the capture box always writes to the real one.
-7. **Update this file and `CLAUDE.md`** in the same commit.
+7. **Update this file and the part's page in `docs/guide/`** in the same commit (`AGENTS.md` only when a rule changes).
 
 ---
 
@@ -353,10 +373,11 @@ Also mirrored: `search.rs` `fold` ↔ `ui/search.js`.
 
 - Push to `main` = a public release "Build N" (Windows installer + portable exe, Android APK) on
   this repo, where the app looks for updates from Build 34 on (Build 34 also went to the old downloads
-  repo, `srikanth-iyer/lean-outliner-releases`, where Build 33 and older look). Commits touching only Markdown, `ci/baseline.json` or the phone-test scripts don't build (`dev/**` does since the review fixes: the dev server and UI tests are checked) (`paths-ignore` in build.yml; the phone test has no such list, so `[android-test]` still runs it). `wip/**` branches
+  repo, `srikanth-iyer/lean-outliner-releases`, where Build 33 and older look). Commits touching only Markdown, `site/`, `fastlane/`, `ci/baseline.json`, `pr.yml`, `android-test.yml` or the phone-test scripts don't build (`dev/**` does since the review fixes: the dev server and UI tests are checked) (`paths-ignore` in build.yml; the phone test has no such list, so `[android-test]` still runs it). `wip/**` branches
   build without publishing — use them to check compiling. Build minutes are limited: batch features.
-- Jobs in `.github/workflows/build.yml`: `number`, `test`, `update-key`, `windows` (also runs both
-  self-tests), `capture-shots`, `android`, `sign` (main, once every test passes; no approval or wait), `sign-wip`, `verify`, `sizes`,
+- Jobs in `.github/workflows/build.yml`: `number`, `test`, `ui-tests`, `deny` (known faults in dependencies),
+  `update-key`, `windows` (also runs both self-tests), `rename-check` (updating over Build 31), `capture-shots`, `android`,
+  `prev-cert` (the last release's Android certificate), `sign` (main, once every test passes; no approval or wait), `sign-wip`, `verify`, `sizes`,
   `release` (main). Pull requests: `pr.yml`. Phone
   emulator test: `android-test.yml`.
 - The browser extension's store copies (Build 59): `.github/workflows/stores.yml` runs after each release
@@ -366,7 +387,9 @@ Also mirrored: `search.rs` `fold` ↔ `ui/search.js`.
   (`scripts/release_check.py extension`). Its settings are the `stores` environment's (main only): Edge's
   API key (a secret that lasts 72 days) and ids; Chrome has no stored key (Google trusts this repository's
   GitHub sign-in through Workload Identity Federation).
-- Signing keys (the `release` environment's secrets; see CLAUDE.md) are made once and **never replaced**
+- The Google Play bundle goes to the closed test the same way (`stores.yml`, job `play`; `scripts/play_store.py`).
+- The website: `.github/workflows/pages.yml`, after each release and when `site/` or `web/` changes on `main`.
+- Signing keys (the `release` environment's secrets; see docs/guide/build-and-release.md) are made once and **never replaced**
   — installed apps would refuse every update.
 
 ---
