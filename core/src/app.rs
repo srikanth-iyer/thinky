@@ -163,6 +163,8 @@ pub struct Clash {
     pub theirs: Doc,
     pub parts: Option<Vec<crate::merge::Part>>,
     pub preamble: Option<[String; 3]>,
+    /// the file breaks off part way (`cut_off`): the last choice is what it lacks
+    pub cut: bool,
 }
 
 /// A conflict copy and its page, compared (`compare_copy`); read by the clash screen like a `Clash`
@@ -207,6 +209,10 @@ pub struct SaveRes {
     /// this is the page as now saved (the editor continues from it).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub merged: Option<Doc>,
+    /// With `conflict`: the file is still being written somewhere else (cut off part way, `cut_off`,
+    /// or changed again at every try), so the editor tries again later before it asks him to choose.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub unsettled: bool,
 }
 
 #[derive(Serialize)]
@@ -479,6 +485,29 @@ fn rewrite(path: &Path, what: &str, tries: u32, mut edit: impl FnMut(Option<&str
         }
     }
     Ok(Rewrite::Busy)
+}
+
+/// Whether a page's file (`cur`; `theirs`: its notes) is cut off in the middle of a line, as another
+/// program (a sync app) leaves it halfway through writing: it's the first part of the version last read
+/// (`text`; `base`: its notes), or of a newer one that stops inside a note (`merge::stops_inside_a_note`).
+/// A file emptied to be written again counts too, and one that lost a note and the line break at its
+/// end together. In a file that never had that line break (as Logseq writes them), one cut at a line's end
+/// reads like its last notes deleted elsewhere, and one cut inside a new or edited note like an edit:
+/// false (merged, with a copy kept, in `save`). Compared line by line, so the kind of line break
+/// doesn't matter.
+fn cut_off(cur: &str, theirs: &Doc, text: &str, base: &Doc) -> bool {
+    if cur.is_empty() {
+        return !text.is_empty();
+    }
+    if cur.ends_with(['\n', '\r']) {
+        return cur.ends_with('\r'); // (half of a Windows line break)
+    }
+    let (c, b): (Vec<&str>, Vec<&str>) = (cur.lines().collect(), text.lines().collect());
+    let k = c.len() - 1; // the line it stops in
+    let first_part = b.len() > k && b[..k] == c[..k] && b[k].len() > c[k].len() && b[k].starts_with(c[k]);
+    first_part
+        || crate::merge::stops_inside_a_note(&base.blocks, &theirs.blocks)
+        || (text.ends_with('\n') && crate::merge::theirs_removed(&base.blocks, &base.blocks, &theirs.blocks))
 }
 
 /// How many files `each_file` works on at the same time.
@@ -1619,8 +1648,6 @@ impl App {
             return Err("This page's file changed (it was renamed or moved), so nothing was saved. Open the page again.".into());
         }
         let path = self.root.join(&rel);
-        // (set once a copy of the page as it was went to .thinky/bak, so a retry below makes no second one)
-        let mut kept_base = false;
         // The new text replaces exactly the bytes read (`Expect::Bytes`, checked again right before
         // it's written): a version saved elsewhere in between (Google Drive bringing the phone's, at
         // the very moment) is never written over; it's read again and merged like any other.
@@ -1635,45 +1662,38 @@ impl App {
                         self.backup(&rel, c)?;
                     }
                 } else {
-                    // the page as this device last read it: the text in memory when it is that version
-                    // (its exact bytes), else rebuilt from the notes the editor started from
-                    let base_text = match (self.contents.get(&rel), &req.base) {
-                        (Some(t), _) if content_hash(t) == req.base_hash => Some(t.clone()),
-                        (_, Some(b)) => Some(join_doc(b)),
-                        _ => None,
-                    };
-                    // A file that is only the first part of that version, cut off in the middle of a
-                    // line, is another program caught halfway through writing it (a sync app): never
-                    // merged, so the cut-off notes can't be taken as deleted. The clash screen instead.
-                    // (cut at a line's end, it reads like the last notes deleted elsewhere, in a file
-                    // with no line break at its end as Logseq writes them: merged, with a copy, below)
-                    if let (Some(c), Some(bt)) = (&current, &base_text) {
-                        let in_a_line = || bt.as_bytes().get(c.len()).is_some_and(|b| !matches!(b, b'\n' | b'\r'));
-                        if !c.is_empty() && c.len() < bt.len() && bt.starts_with(c.as_str()) && !c.ends_with('\n') && in_a_line() {
-                            return Ok(SaveRes { ok: false, hash: cur_hash, conflict: true, merged: None });
-                        }
-                    }
+                    let base_text = self.last_read(&rel, &req.base_hash, req.base.as_ref());
                     let theirs = split_doc(current.as_deref().unwrap_or(""));
-                    match req.base.as_ref().and_then(|b| crate::merge::merge_docs(b, &req.doc, &theirs)) {
+                    // A file cut off in the middle of a line (a sync app caught halfway through writing
+                    // it): the notes it lacks are never taken as deleted. Tried again later, and if the
+                    // file stays so, the clash screen (editor.js waitForFile).
+                    let cut = match (&current, &base_text, &req.base) {
+                        (Some(c), Some(bt), Some(b)) => cut_off(c, &theirs, bt, b),
+                        _ => false,
+                    };
+                    match req.base.as_ref().and_then(|b| crate::merge::merge_docs_cut(b, &req.doc, &theirs, cut)) {
                         Some(m) => {
-                            // The other version took out notes this device left as they were. A real
-                            // deletion on another device looks exactly like a file cut short after a
-                            // note, so before such a merge is saved, the page as it was goes to
-                            // .thinky/bak (History lists it): nothing is lost either way.
+                            // The other version lacks notes this device left as they were. A deletion or an
+                            // edit on another device can look exactly like a file cut short, so before such a
+                            // merge is saved, the page as it was goes to .thinky/bak (History lists it).
                             let base = req.base.as_ref().map(|b| &b.blocks[..]).unwrap_or(&[]);
-                            if !kept_base && crate::merge::theirs_removed(base, &req.doc.blocks, &theirs.blocks) {
-                                if let Some(bt) = &base_text {
+                            // (the same for page properties changed there)
+                            let props = req.base.as_ref().is_some_and(|b| b.preamble == req.doc.preamble && b.preamble != theirs.preamble);
+                            if props || crate::merge::theirs_removed(base, &req.doc.blocks, &theirs.blocks) {
+                                // (no second one of the same words, say from a try a moment ago)
+                                let same = |e: std::fs::DirEntry, t: &str| e.metadata().is_ok_and(|m| m.len() == t.len() as u64) && std::fs::read_to_string(e.path()).is_ok_and(|x| x == t);
+                                let kept = |t: &str| std::fs::read_dir(self.bak_dir(&rel)).is_ok_and(|d| d.flatten().any(|e| same(e, t)));
+                                if let Some(bt) = base_text.as_ref().filter(|t| !kept(t)) {
                                     // (a copy that can't be made never stops the save: it goes to the
                                     // problems log, and the start-up safety copy may still have the page)
                                     if let Err(e) = self.backup(&rel, bt) {
                                         crate::log::record(&format!("Couldn't keep {rel} in {}/bak before saving a merge that took notes out: {e}", own_dir(&self.root)));
                                     }
-                                    kept_base = true;
                                 }
                             }
                             merged = Some(m)
                         }
-                        None => return Ok(SaveRes { ok: false, hash: cur_hash, conflict: true, merged: None }),
+                        None => return Ok(SaveRes { ok: false, hash: cur_hash, conflict: true, merged: None, unsettled: cut }),
                     }
                 }
             }
@@ -1681,7 +1701,7 @@ impl App {
             let text = join_doc(doc);
             // a brand-new page with only an empty bullet is not worth a file
             if current.is_none() && text.trim().trim_start_matches('-').trim().is_empty() {
-                return Ok(SaveRes { ok: true, hash: String::new(), conflict: false, merged: None });
+                return Ok(SaveRes { ok: true, hash: String::new(), conflict: false, merged: None, unsettled: false });
             }
             let mut text = keep_shape(current.as_deref(), text, doc.crlf);
             // (only a `title::` line of its own counts: not `subtitle::`, not words that mention it)
@@ -1702,23 +1722,35 @@ impl App {
                     self.record_write(&rel, &text); // only memory is updated here, never the file
                 }
                 let merged = merged.map(|_| split_doc(&text)); // a merge that came to the same words
-                return Ok(SaveRes { ok: true, hash: content_hash(&text), conflict: false, merged });
+                return Ok(SaveRes { ok: true, hash: content_hash(&text), conflict: false, merged, unsettled: false });
             }
             match &current {
                 // a new page: its own file (Vault::free_rel), written only where no file is yet; one
                 // that turned up meanwhile is a clash like any change made elsewhere
                 None if !write_atomic_checked(&path, &text, Expect::Missing)? => {
-                    return Ok(SaveRes { ok: false, hash: hash_now(&path), conflict: true, merged: None });
+                    return Ok(SaveRes { ok: false, hash: hash_now(&path), conflict: true, merged: None, unsettled: false });
                 }
                 Some(c) if !write_atomic_checked(&path, &text, Expect::Bytes(c.as_bytes()))? => continue,
                 _ => {}
             }
             self.record_write(&rel, &text);
             let merged = merged.map(|_| split_doc(&text));
-            return Ok(SaveRes { ok: true, hash: content_hash(&text), conflict: false, merged });
+            return Ok(SaveRes { ok: true, hash: content_hash(&text), conflict: false, merged, unsettled: false });
         }
-        // saved elsewhere at every try: the clash screen (it reads the file again)
-        Ok(SaveRes { ok: false, hash: hash_now(&path), conflict: true, merged: None })
+        // saved elsewhere at every try: nothing written, tried again later
+        Ok(SaveRes { ok: false, hash: hash_now(&path), conflict: true, merged: None, unsettled: true })
+    }
+
+    /// The page as this device last read it (`hash`): the text in memory when it is that version (its
+    /// exact bytes), else rebuilt from the notes the editor started from, without a last line break
+    /// that the file didn't have.
+    fn last_read(&self, rel: &str, hash: &str, base: Option<&Doc>) -> Option<String> {
+        if let Some(t) = self.contents.get(rel).filter(|t| content_hash(t) == hash) {
+            return Some(t.clone());
+        }
+        let text = join_doc(base?);
+        let bare = text.trim_end_matches(['\r', '\n']);
+        Some(if content_hash(bare) == hash { bare.to_string() } else { text })
     }
 
     /// A page's backup folder, `.thinky/bak/<its file without .md>` (Logseq's place for its backups).
@@ -1746,18 +1778,21 @@ impl App {
     /// places: the file's version and the page in parts, for choosing note by note (the clash
     /// screen). `parts` is None when the page is too big to compare; `preamble` is set when both
     /// changed the page properties differently (base, mine, theirs). `path`: the file the editor
-    /// opened (as for `save`: never another file's version).
-    pub fn clash(&self, name: &str, mine: &Doc, base: &Doc, path: Option<&str>) -> Result<Clash, String> {
+    /// opened (as for `save`: never another file's version); `base_hash`: the version it opened.
+    pub fn clash(&self, name: &str, mine: &Doc, base: &Doc, base_hash: &str, path: Option<&str>) -> Result<Clash, String> {
         let rel = self.vault.page_info(name).path.ok_or("page has no path")?;
         if path.is_some_and(|p| p != rel) {
             return Err("This page's file changed (it was renamed or moved), so the two versions can't be compared.".into());
         }
-        let current = read_text(&self.root.join(&rel)).map_err(|e| e.say("this page's file"))?.unwrap_or_default();
+        let current = read_text(&self.root.join(&rel)).map_err(|e| e.say("this page's file"))?;
+        let gone = current.is_none(); // (deleted elsewhere, not cut off)
+        let current = current.unwrap_or_default();
         let theirs = split_doc(&current);
-        let parts = crate::merge::clash_parts(&base.blocks, &mine.blocks, &theirs.blocks);
+        let cut = !gone && self.last_read(&rel, base_hash, Some(base)).is_some_and(|t| cut_off(&current, &theirs, &t, base));
+        let parts = crate::merge::parts_cut(&base.blocks, &mine.blocks, &theirs.blocks, cut);
         let (b, m, t) = (&base.preamble, &mine.preamble, &theirs.preamble);
-        let preamble = (m != b && t != b && m != t).then(|| [b.clone(), m.clone(), t.clone()]);
-        Ok(Clash { hash: content_hash(&current), theirs, parts, preamble })
+        let preamble = ((m != b && t != b && m != t) || crate::merge::props_cut(cut, base, mine, &theirs)).then(|| [b.clone(), m.clone(), t.clone()]);
+        Ok(Clash { hash: content_hash(&current), theirs, parts, preamble, cut })
     }
 
     /// A sync app's conflict copy compared with its page (Build 43, he asked Nov 10; "Check this
@@ -1863,10 +1898,10 @@ impl App {
         match r {
             Rewrite::Done(_, out) => {
                 self.record_write(&rel, &out);
-                Ok(SaveRes { ok: true, hash: content_hash(&out), conflict: false, merged: None })
+                Ok(SaveRes { ok: true, hash: content_hash(&out), conflict: false, merged: None, unsettled: false })
             }
-            Rewrite::Left(cur) => Ok(SaveRes { ok: false, hash: cur.as_deref().map(content_hash).unwrap_or_default(), conflict: true, merged: None }),
-            Rewrite::Busy => Ok(SaveRes { ok: false, hash: hash_now(&path), conflict: true, merged: None }),
+            Rewrite::Left(cur) => Ok(SaveRes { ok: false, hash: cur.as_deref().map(content_hash).unwrap_or_default(), conflict: true, merged: None, unsettled: false }),
+            Rewrite::Busy => Ok(SaveRes { ok: false, hash: hash_now(&path), conflict: true, merged: None, unsettled: false }),
         }
     }
 
@@ -3277,7 +3312,7 @@ fn run(state: &mut Option<App>, cmd: &str, args: &serde_json::Value) -> Result<s
         "bin_copy" => Ok(json!(app.bin_copy(&s("copy"))?)),
         "clash" => {
             let doc = |k: &str| serde_json::from_value::<Doc>(args.get(k).cloned().unwrap_or(Value::Null)).map_err(|e| e.to_string());
-            to_value(app.clash(&s("name"), &doc("doc")?, &doc("base")?, args.get("path").and_then(Value::as_str))?)
+            to_value(app.clash(&s("name"), &doc("doc")?, &doc("base")?, &s("base_hash"), args.get("path").and_then(Value::as_str))?)
         }
         // pictures nothing uses → the bin (pictures.rs); safety copies (safety.rs)
         // Build 48: "Show attachments on this page": the files in assets/ each text links to

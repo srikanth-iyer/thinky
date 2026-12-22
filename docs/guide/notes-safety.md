@@ -67,7 +67,7 @@ it; the first save of a new page writes only where no file is: one that turned u
   other version" backs the user's up first; "Keep mine" waits for a save on its way, and a save queued behind
   another stays forced, `againForce`); a failed "Keep mine" keeps the page waiting. "Decide later" leaves
   a banner ("Nothing on this page is saved until you choose."); the page can't be left until the user
-  chooses. Never silently overwrite. Unreadable/non-UTF-8 files are read-only. Backups: `logseq/bak/`,
+  chooses. Never write over a change that was seen. Unreadable/non-UTF-8 files are read-only. Backups: `logseq/bak/`,
   bin: `logseq/.recycle/`.
 - Writes go to a temp file, flushed before the rename (Build 44: app.rs `write_flushed`: `File::create`, `write_all`,
   `sync_all`, used for the temp file and for the direct write a synced drive may need; a flush the drive refuses is
@@ -124,13 +124,32 @@ it; the first save of a new page writes only where no file is: one that turned u
   covers `saveError` too, not only a waiting clash), tries again by itself (5, 10, 20, 40 s, then every
   minute; `retryMs`; says so once), and is asked before the save when the app is put away; closing while
   `saveAll` says not all is saved copies every unsaved page to `logseq/bak` first (app.js `keepUnsaved`, at
-  most 1 s). A merge in `App::save` that takes out notes this device left as they were (`merge::theirs_removed`:
-  more notes gone there than new ones) first keeps the page as it was in `logseq/bak`: a real deletion
-  elsewhere and a file cut short by a sync app look the same; a file that is only the first part of the
+  most 1 s). A merge in `App::save` that takes out a note this device left as it was (`merge::theirs_removed`: deleted
+  there, or edited there since Dec 22; page properties too) first keeps the page as it was in `logseq/bak`: a real change
+  elsewhere and a file cut short by a sync app can look the same; a file that is only the first part of the
   version last read, cut inside a line (not at a line's end: Logseq's files end with no line break, so a
-  last note deleted elsewhere looks like that), is a clash (core/tests/truncated_merge.rs). A copy that
+  last note deleted elsewhere looks like that), is never merged (next point; core/tests/truncated_merge.rs). A copy that
   can't be made goes to the problems log and never stops the save. A retry runs only while that page is
   still on screen (`keepCopy` clears it), never for a renamed/moved file or a waiting clash.
+- A file still being written (Dec 22, 2026, a reader's comment, checked first): `save` answers `conflict` with
+  `unsettled: true` when the file is cut off part way (`cut_off` in app.rs: emptied, cut inside a line of the version last
+  read, stopping inside one of its notes, `merge::stops_inside_a_note`, or without the line break it ended with and some of its
+  notes) or was changed again at all 3 tries. Nothing is written, and the editor waits (`waitForFile` in editor.js): it tries
+  again after 1 s, then after as long as it has waited (15 s at most), says so above the page after 4 s (`.banner.wait`), and
+  saves by itself once the file settles. A cut-off file that stays the same for 14 s goes, at the next try (15 to 30 s in all),
+  to the clash screen, where what it lacks is a choice even if only the file differs there (`merge::parts_cut`), this device's suggested. The clash screen finding nothing to choose waits the same way, never going straight back to a save
+  (before, that saved a cut-off page without asking, and a file that kept changing about 80 times a second). Moving notes
+  (`quiet`): "couldn't be saved", both pages put back. Tests: truncated_merge.rs, `t46_unsettled.mjs`.
+  What this can't rule out: a change that lands between the last check and the rename (longer for the direct write some
+  synced drives need); a file cut exactly at a line's end, or, if it never ended with a line break (as Logseq writes them), inside a note the
+  newer version added or edited (merged, the page as it was kept in `bak/`, `merge::theirs_removed`); a file with every note this
+  device had, cut inside a new one (merged with that note as far as it goes); and a half-written file
+  that thinky read before the edit began (a page opened or read again at that moment, a note moved or captured to a page not on
+  screen, a to-do ticked in a list), since then it is the version the edit starts from. Leaving the page while it waits gives up
+  the retries, as for any save that fails: about 2 s more, then a copy in `bak/` and a message.
+  And some ordinary changes made elsewhere while he types here look cut off: a last note shortened in a file with no last line
+  break, or a note deleted there before an empty last one, or a note deleted, or one near the end edited, together with the page's last line break (Logseq's first save of a page
+  thinky made). He is asked after that wait, and nothing is lost.
 - Many files at once (Build 44, he asked, Nov 11: the flush made many-file actions slow on a slow disk, 21.5 ms a save on GitHub's;
   "isn't there a way without compromising on the safety?"): `each_file` (app.rs) does a rename's and a merge's link files
   (`link_files`: each once), a merge's Undo and `rename_property` on `AT_ONCE` = 8 threads when there are 8 files or more

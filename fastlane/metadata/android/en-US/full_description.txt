@@ -10,7 +10,7 @@ Write and link
 Your notes stay yours
 • Plain Markdown files on your own device. No account, no servers, no ads, no tracking.
 • To use the same notes on your phone and computer, keep the folder in a sync app you already use, such as Google Drive or Syncthing.
-• Safe with sync: if a page changed on another device while you were writing, thinky merges the two, or shows both versions side by side. Nothing is silently overwritten.
+• Safe with sync: if a page changed on another device while you were writing, thinky merges the two, or shows both versions side by side. It checks the file again right before each save, but a change that lands at that very moment can still be missed.
 • Safety copies and each page's history let you go back to an earlier version.
 
 Works with Logseq folders

@@ -39,7 +39,7 @@ search `docs/guide/`.
   `pictures_ms` (1,000 pictures), `safety_copy_ms` and `open_changed_ms` (a start after 20 notes
   changed elsewhere: their earlier texts kept first). Clashes: `tests/features.rs` (merge cases),
   `t4_sync.mjs` (Undo, waiting clash backups, rename/delete refused, Keep both, fallback; `page.route`
-  to slow or fail a command). Linked references with their sub-notes: `tests/vault.rs`, `t14_refs.mjs`
+  to slow or fail a command); a file still being written: `t46_unsettled.mjs`. Linked references with their sub-notes: `tests/vault.rs`, `t14_refs.mjs`
   (`t5_long` times a page with 450 of them); typing that couldn't be saved surviving a close or a hide: `t35_lost_typing.mjs`; their boxes, filter, sort, Fold all and the empty days in
   Journals: `t16_refs.mjs` (`tests/pages.rs` for `RefGroup.changed`).
   Safety copies in the notes folder (two devices, moving older copies in, a folder that can't be

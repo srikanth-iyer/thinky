@@ -160,6 +160,7 @@ fn a_save_never_writes_over_a_version_saved_meanwhile() {
     quiet();
     assert_eq!(n.get(), 3, "three tries");
     assert_eq!(res["conflict"], json!(true), "{res}");
+    assert_eq!(res["unsettled"], json!(true), "the editor tries again later: {res}");
     assert_eq!(get(&v, "pages/Sync.md"), "- one\n- two\n- three (3)\n");
 
     // "Keep mine" (a forced save) still keeps every other version in logseq/bak first, the one that
@@ -172,7 +173,8 @@ fn a_save_never_writes_over_a_version_saved_meanwhile() {
     // (shaped like the file it replaced: that one had no byte-order mark and a last line break)
     assert_eq!(get(&v, "pages/Sync.md"), "- mine\r\n- two\r\n- three\r\n");
     let bak: Vec<String> = std::fs::read_dir(v.join("logseq/bak/pages/Sync")).unwrap().flatten().map(|e| std::fs::read_to_string(e.path()).unwrap()).collect();
-    assert_eq!(bak, vec!["- the phone's, at the last moment\n".to_string()]);
+    assert!(bak.contains(&"- the phone's, at the last moment\n".to_string()), "{bak:?}");
+    // (the others: the page as it was before the merges above changed a note)
 
     // Google Drive holds the file for a moment (here: it can't be read for 150 ms) and brings the
     // phone's version: waited for, then merged; never written over unseen

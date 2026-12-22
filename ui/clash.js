@@ -200,22 +200,32 @@ function pageBlocks(c, picks) {
  *  page, core `compare_copy`, see `openCopyMerge`): the page as its file is on the left, the copy on
  *  the right, every stretch where they differ a choice; no "before" (neither is older). */
 export async function openClash(o, copy = null) {
-  if (document.querySelector('.clash-back')) return false;
-  o.stopEdit();
+  if (document.querySelector('.clash-back')) { if (!copy) o.clashBanner(); return false; }
+  if (!o.unsettled) o.stopEdit(); // (while the file is waited for, there may be nothing to choose: typing goes on)
   let c;
   const asked = docKey(o.doc); // the version compared (see keep)
   const mineWords = o.doc.blocks.map((b) => b.text);
   if (copy) c = copy;
   else {
-    try { c = await call('clash', { name: o.name, doc: o.doc, base: o.base, path: o.path }); }
+    try { c = await call('clash', { name: o.name, doc: o.doc, base: o.base, base_hash: o.hash, path: o.path }); }
     catch (err) { wholeChoice(o, err); return false; }
   }
   // what to choose from: the page properties (if both changed them), then each clash in page order
   const items = [];
   if (c.preamble) items.push({ props: true, base: c.preamble[0], mine: c.preamble[1], theirs: c.preamble[2], pick: 'mine' });
   for (const p of c.parts || []) if (p.kind === 'clash') items.push({ ...p, both: bothAdded(p), pick: copy ? copyPick(p) : prePick(p) });
+  if (c.cut && items.length) Object.assign(items.at(-1), { pick: 'mine', both: false }); // (what the file lacks at its end)
   const whole = !c.parts; // too long to compare note by note: keep one version or the other
-  if (!whole && !items.length) return keep(o, c, asked, null, [], [], []); // the file changed again: nothing clashes now
+  if (!whole && !items.length) { // the file changed again and nothing clashes now: saved as usual, in a moment
+    o.conflict = false;
+    o.banner.hidden = true;
+    o.app.conflicts?.delete(o);
+    if (!o.app.outlines.includes(o)) { o.app.keepCopy(o); return false; } // (let go of meanwhile: nothing tries again)
+    o.waitForFile(); // (not at once: with a file that keeps changing, that went round and round)
+    return false;
+  }
+  if (!copy && docKey(o.doc) !== asked) { o.stopEdit(); return openClash(o); } // (typed while comparing: compared again, with it)
+  if (!copy) o.clashBanner();
   if (!whole) noTwice(c, items, mineWords);
   o.stopEdit(); // a note clicked while comparing: typing must not go on under the screen
 
@@ -229,9 +239,10 @@ export async function openClash(o, copy = null) {
   const THEIRS = copy ? 'The copy' : 'Other copy';
   if (copy) box.classList.add('cl-copy');
   box.innerHTML = `<header class="panel-head cl-head">
-      <h2 id="cl-title">${copy ? 'Compare with the conflict copy' : 'Changed in two places'}</h2>
+      <h2 id="cl-title">${copy ? 'Compare with the conflict copy' : c.cut ? 'This page’s file may be unfinished' : 'Changed in two places'}</h2>
       <p class="note">${copy
         ? `“${esc(o.name)}” and its copy <code>${esc(copy.copy)}</code> ${whole ? 'differ, and the page is too long to compare note by note: choose which version to keep.' : `differ in ${n === 1 ? 'one place' : `${n} places`}. Choose what to keep for ${n === 1 ? 'it' : 'each'}: this page’s notes, the copy’s, or both. What both have stays as it is.`}`
+        : c.cut ? `The file of “${esc(o.name)}” ends earlier than this page: a sync never finished writing it, or its last notes were changed somewhere else. The other copy is what the file has now. ${whole ? 'Choose which version to keep.' : `Choose what to keep${n === 1 ? '' : ' for each'}.`}`
         : `“${esc(o.name)}” was changed here and ${o.elsewhere()} in the same ${whole ? 'page' : n === 1 ? 'note' : 'notes'}. ${whole ? 'It’s too long to compare note by note: choose which version to keep.' : `Choose which version to keep for ${n === 1 ? 'it' : 'each'}.`}`}</p>
       <div class="cl-bar">
         <span class="cl-key"><i class="mine"></i>${MINE} <i class="theirs"></i>${THEIRS}${copy ? '' : ' <i class="base"></i>Before both changes'}</span>
@@ -369,13 +380,14 @@ async function keep(o, c, asked, wholeSide, items, picks, sides, close = () => {
     return true;
   }
   const lost = sides.includes('mine') || sides.includes('theirs'); // ("both" loses nothing)
-  if (!o.conflict) o.app.toast(lost ? `Kept your choice; the other version is in ${own()}/bak.` : items.length ? 'Kept both.' : 'Saved.', 3500);
+  if (!o.conflict && !o.dirty) o.app.toast(lost ? `Kept your choice; the other version is in ${own()}/bak.` : 'Kept both.', 3500);
   return true;
 }
 
 /** The two versions couldn't be compared (say the file couldn't be read): the choice as it was
  *  before the clash screen, a whole version each, on the page's banner. */
 function wholeChoice(o, err) {
+  o.endWait();
   if (err) o.app.toast('Couldn’t compare the two versions: ' + err, 6000);
   o.showBanner(`<span>This page was also changed ${o.elsewhere()}, and the two versions couldn’t be compared note by note. Nothing on this page is saved until you choose. The version you don’t keep is saved as a backup copy in <code>${own()}/bak</code>.</span>
     <span class="btn-row"><button class="btn" data-a="choose">Try again</button><button class="btn ghost" data-a="theirs">Use the other version</button><button class="btn" data-a="mine">Keep mine</button></span>`);

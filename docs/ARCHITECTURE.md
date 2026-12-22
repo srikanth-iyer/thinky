@@ -296,8 +296,9 @@ day old are removed on the first save into a folder), `.rename-<pid>.tmp`, Andro
   only needs notes logic goes in `dispatch`, and works in the app, on Android and in UI tests at once.**
   Only things that need the OS (files dropped, clipboard, registry, links, updates) go in `lib.rs`.
 - **A save:** `save` sends the edited doc + `base_hash` (the version it started from). If the file
-  changed meanwhile, `merge.rs` merges note by note, or the clash screen opens. Writes go to a temp
-  file then rename. Never silently overwrite.
+  changed meanwhile, `merge.rs` merges note by note, or the clash screen opens; a file still being written
+  is waited for (`unsettled`). Writes go to a temp file, checked again right before the rename: a change
+  in the instant between the two can't be ruled out, so no text may claim that it can.
 - **A change made elsewhere:** watcher → `lean-files` → page calls `rescan` → index updated →
   open pages catch up (merging with any typing).
 - **Pictures:** `vault://localhost/assets/x.png` → `lib.rs` protocol → file in the vault.

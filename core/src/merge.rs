@@ -60,14 +60,39 @@ pub(crate) fn lcs(a: &[Key], b: &[Key]) -> Option<Vec<(usize, usize)>> {
 /// Merge `mine` and `theirs`, both edited from `base`. Unchanged and their blocks keep their
 /// exact file lines (`raw`). None when both changed the same place.
 pub fn merge_blocks(base: &[DocBlock], mine: &[DocBlock], theirs: &[DocBlock]) -> Option<Vec<DocBlock>> {
+    joined(clash_parts(base, mine, theirs)?)
+}
+
+/// The page these parts make, when none is a clash.
+fn joined(parts: Vec<Part>) -> Option<Vec<DocBlock>> {
     let mut out = vec![];
-    for p in clash_parts(base, mine, theirs)? {
+    for p in parts {
         match p {
             Part::Same { blocks } => out.extend(blocks),
             Part::Clash { .. } => return None,
         }
     }
     Some(out)
+}
+
+/// Whether `theirs` stops inside a note `base` has, with none of the notes after it: how a newer
+/// version looks when a sync app is caught halfway through writing it. (Only asked about a file that
+/// ends without a line break, `App::save`. A last note with no words says nothing: every note starts so.)
+pub(crate) fn stops_inside_a_note(base: &[DocBlock], theirs: &[DocBlock]) -> bool {
+    let Some(last) = theirs.last().filter(|b| !b.text.trim().is_empty()) else { return false };
+    let Some(same) = lcs(&keys(base), &keys(theirs)) else { return false };
+    let end = same.last();
+    if end.is_some_and(|&(_, t)| t + 1 == theirs.len()) {
+        return false; // (its last note is whole)
+    }
+    // the notes of `base` after the last one both have
+    let gone = &base[end.map_or(0, |&(b, _)| b + 1)..];
+    gone.iter().any(|b| b.depth == last.depth && b.text.len() > last.text.len() && b.text.starts_with(&last.text))
+}
+
+/// A file cut off (`cut`) inside its page properties: what it has of them is no change to take in.
+pub(crate) fn props_cut(cut: bool, base: &Doc, mine: &Doc, theirs: &Doc) -> bool {
+    cut && theirs.blocks.is_empty() && theirs.preamble != base.preamble && theirs.preamble != mine.preamble
 }
 
 /// One stretch of the page between notes both sides left as they were (`oc` before, `ac` here, `bc`
@@ -210,6 +235,15 @@ fn edits_and_insertions(oc: &[Key], ec: &[Key], edited: &[DocBlock], ic: &[Key],
 
 /// Merge whole docs (page properties too).
 pub fn merge_docs(base: &Doc, mine: &Doc, theirs: &Doc) -> Option<Doc> {
+    merge_docs_cut(base, mine, theirs, false)
+}
+
+/// `merge_docs`; `cut`: `theirs` is a file cut off part way (app.rs `cut_off`), so what it lacks at its
+/// end is never taken as removed: None, unless this side's page ends the same way.
+pub(crate) fn merge_docs_cut(base: &Doc, mine: &Doc, theirs: &Doc, cut: bool) -> Option<Doc> {
+    if props_cut(cut, base, mine, theirs) {
+        return None;
+    }
     let preamble = if mine.preamble == base.preamble {
         theirs.preamble.clone()
     } else if theirs.preamble == base.preamble || theirs.preamble == mine.preamble {
@@ -217,28 +251,22 @@ pub fn merge_docs(base: &Doc, mine: &Doc, theirs: &Doc) -> Option<Doc> {
     } else {
         return None;
     };
-    let blocks = merge_blocks(&base.blocks, &mine.blocks, &theirs.blocks)?;
+    let blocks = joined(parts_cut(&base.blocks, &mine.blocks, &theirs.blocks, cut)?)?;
     Some(Doc { preamble, blocks, indent: theirs.indent.clone(), crlf: theirs.crlf })
 }
 
-/// True when `theirs` took notes out of the page that `mine` kept exactly as they were in `base`, so
-/// the merge would remove them because of a change made elsewhere. That is also what a file cut short
-/// by another program (a sync app caught halfway through writing it) looks like, so `App::save` keeps
-/// a copy of the page as it was before saving such a merge. A note edited elsewhere is compared as one
-/// note gone and one new note, so only notes gone beyond the new ones count: an edit made elsewhere
-/// (the usual case) keeps no copy. True as well when the page is too big to compare (better one copy
-/// too many than none).
+/// True when a note that `mine` kept exactly as it was in `base` is no longer in `theirs`, so the merge
+/// takes it out because of a change made elsewhere: deleted or edited there, or lost with the end of a
+/// file cut short (a sync app caught halfway through writing it), which can look just like either. So
+/// `App::save` keeps a copy of the page as it was before saving such a merge. True as well when the page
+/// is too big to compare (better one copy too many than none).
 pub fn theirs_removed(base: &[DocBlock], mine: &[DocBlock], theirs: &[DocBlock]) -> bool {
     let (o, a, b) = (keys(base), keys(mine), keys(theirs));
     // which base notes are still there, unchanged, on each side (index pairs: base -> that side)
     let (Some(ma), Some(mb)) = (lcs(&o, &a), lcs(&o, &b)) else { return true };
     // the base notes the other side still has, unchanged
     let kept_there: HashSet<usize> = mb.iter().map(|&(oi, _)| oi).collect();
-    // notes this side left as they were that the other side no longer has
-    let gone = ma.iter().filter(|&&(oi, _)| !kept_there.contains(&oi)).count();
-    // notes the other side has that weren't in base (new ones, or new words for an edited note)
-    let new_there = b.len() - mb.len();
-    gone > new_there
+    ma.iter().any(|(oi, _)| !kept_there.contains(oi))
 }
 
 /// One stretch of a page that was changed in two places: notes that need no choice (both
@@ -255,9 +283,16 @@ pub enum Part {
 /// stretch both changed in ways that can't be combined, whole. None when the page is too big to
 /// compare.
 pub fn clash_parts(base: &[DocBlock], mine: &[DocBlock], theirs: &[DocBlock]) -> Option<Vec<Part>> {
+    parts_cut(base, mine, theirs, false)
+}
+
+/// `clash_parts`; `cut` (see `merge_docs_cut`): the page's last stretch, where `theirs` breaks off, is
+/// a choice even if only `theirs` differs there. Its last note is only part of one, so it is never taken
+/// for a later note with the same words (the start of "- eggs" for an empty note at the page's end).
+pub(crate) fn parts_cut(base: &[DocBlock], mine: &[DocBlock], theirs: &[DocBlock], cut: bool) -> Option<Vec<Part>> {
     let (o, a, b) = (keys(base), keys(mine), keys(theirs));
     let ma = lcs(&o, &a)?;
-    let mb = lcs(&o, &b)?;
+    let mb = lcs(&o, &b[..b.len().saturating_sub(usize::from(cut))])?;
     let mut in_a = vec![None; o.len()];
     for (oi, ai) in ma {
         in_a[oi] = Some(ai);
@@ -283,9 +318,11 @@ pub fn clash_parts(base: &[DocBlock], mine: &[DocBlock], theirs: &[DocBlock]) ->
     // the stretch from (po, pa, pb) up to (oe, ae, be), the note both have there (if any) right after
     let chunk = |parts: &mut Vec<Part>, (po, pa, pb): (usize, usize, usize), (oe, ae, be): (usize, usize, usize)| {
         let next = o.get(oe).map(|k| k.0);
-        match stretch(&o[po..oe], &a[pa..ae], &b[pb..be], &mine[pa..ae], &theirs[pb..be], was, next) {
-            Some(v) => same(parts, v),
-            None => parts.push(Part::Clash { base: base[po..oe].to_vec(), mine: mine[pa..ae].to_vec(), theirs: theirs[pb..be].to_vec() }),
+        let (oc, ac, bc) = (&o[po..oe], &a[pa..ae], &b[pb..be]);
+        let broken_off = cut && next.is_none() && bc != oc && bc != ac;
+        match stretch(oc, ac, bc, &mine[pa..ae], &theirs[pb..be], was, next) {
+            Some(v) if !broken_off => same(parts, v),
+            _ => parts.push(Part::Clash { base: base[po..oe].to_vec(), mine: mine[pa..ae].to_vec(), theirs: theirs[pb..be].to_vec() }),
         }
     };
     let mut at = (0, 0, 0);

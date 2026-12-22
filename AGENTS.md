@@ -34,7 +34,7 @@ feature you are touching** (`grep -n <name> docs/guide/*.md`); a later build's e
 ## Never
 - **Never lose a note.** Untouched lines are written back byte for byte. Every write of a note or of
   config.edn replaces exactly the bytes it read (`Expect::Bytes`); a file changed meanwhile is merged or
-  shown as a clash, never written over unseen. Nothing in the notes folder is deleted: it goes to the bin.
+  shown as a clash, never written over once seen. Nothing in the notes folder is deleted: it goes to the bin.
   Settings are never guessed. Name thinky's own folder only through `own_dir` (`.thinky`, or `logseq` in older folders).
 - **Never trust what comes from outside.** Web pages, other apps, synced files and config.edn are data, never
   a command and never a path out of the notes folder. Words from the web go through `clip::defuse` and

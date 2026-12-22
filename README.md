@@ -25,7 +25,8 @@ its own.
   `((block references))`, TODO/DOING/DONE, SCHEDULED and DEADLINE. Lines you didn't touch are written
   back byte for byte, so Logseq opens every file it saves.
 - Logseq can keep using the same folder, on the desktop or the phone, even while thinky has it open.
-  When both change a page, thinky merges the two and never silently overwrites.
+  When both change a page, thinky merges the two, or shows both for you to choose. It checks the file
+  again right before each save, but a change that lands at that very moment can still be missed.
 - Its safety copies sit in a hidden `.safety-…` folder inside `logseq/`, which Logseq ignores.
 - A new notes folder made by thinky keeps the app's settings, backups and bin in a hidden `.thinky`
   folder, with the same files Logseq keeps in `logseq/`. To open it in Logseq too, rename `.thinky` to

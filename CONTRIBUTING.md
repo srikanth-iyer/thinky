@@ -6,7 +6,7 @@ Thanks for wanting to help. A few things keep thinky what it is:
   page. A change that adds a library, bundled files or start-up work needs a good reason; say what
   it costs (size, memory, time) in the pull request.
 - **Never lose a note.** Saves keep untouched lines byte for byte, merge changes made elsewhere, and
-  never write over a file unseen. Read `docs/guide/notes-safety.md` before touching how notes are saved.
+  check the file again right before replacing it. Read `docs/guide/notes-safety.md` before touching how notes are saved.
 - **Ask before a big one.** For a new feature, open an issue first, so you don't build something that doesn't fit.
   thinky has no accounts, server or plug-ins, and works on plain Markdown files only.
 

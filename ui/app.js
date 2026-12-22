@@ -2268,7 +2268,7 @@ class App {
       p.outlines = p.outlines.filter((o) => {
         if (!o.embed || !el.contains(o.el)) return true;
         o.stopEdit();
-        o.flush();
+        o.flush().then(() => { if (!o.conflict) this.keepCopy(o); }); // (still not saved: nothing tries again from here, so a copy)
         return false;
       });
     }

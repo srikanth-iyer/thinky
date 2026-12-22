@@ -288,6 +288,8 @@ export class Outline {
    *  follows a link, folds or gets selected (a picture still opens big); it's never saved. */
   constructor(host, view, app, opts = {}) {
     this.app = app;
+    /** @type {{ since: number, hash: string | null, still: number, kept: number, note: HTMLElement | null } | null} */
+    this.unsettled = null; // the page's file is still being written somewhere else (waitForFile)
     // Set from outside this file (each is undefined until then). Listed here only so the type checker
     // knows what they hold: a line like `this.locked;` just reads the property and does nothing.
     /** @type {boolean | undefined} */ this.locked; // notes being moved to or from here (move.js): no editing meanwhile
@@ -359,6 +361,7 @@ export class Outline {
     this.readonly = !!view.readonly;
     this.error = view.error || null;
     this.dirty = false;
+    this.endWait();
     this.conflict = false;
     // what the file holds now, for merging with changes made elsewhere
     this.base = view.from_template ? { ...clone(view.doc), blocks: [] } : clone(view.doc);
@@ -3045,6 +3048,11 @@ export class Outline {
   // ---------- saving ----------
   markDirty() { this.dirty = true; this.endPlus(); this.flushSoon(800); if (this.app.attach?.on) this.app.attach.again(this); }
   flushSoon(ms) { clearTimeout(this.timer); this.timer = setTimeout(() => this.save(), ms); }
+  /** Try a save that didn't go through again in ms, while this page is still on screen. */
+  saveAgainIn(ms) {
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => { if (this.el.isConnected && this.app.outlines.includes(this)) this.save(); }, ms);
+  }
 
   /** Resolves once everything typed so far is saved (or a conflict is waiting for the user). */
   async flush() {
@@ -3052,6 +3060,7 @@ export class Outline {
     for (let k = 0; k < 8; k++) {
       if (this.saving) { await this.saving; continue; }
       if (!this.dirty || this.conflict || this.readonly) return;
+      if (this.unsettled) await new Promise((r) => setTimeout(r, 250)); // (a sync is writing the file: a moment for it to finish)
       await this.save();
     }
   }
@@ -3072,6 +3081,9 @@ export class Outline {
         // (behind: the same page was saved from the other side of this window meanwhile, App.catchUp;
         // a clean merge of the two sides needs no word)
         const side = !!this.behind;
+        if (res.unsettled && this.quiet) { this.dirty = true; this.saveError = 'its file is still being changed somewhere else'; return; } // (notes being moved: move.js puts this page back)
+        if (res.unsettled && !force && this.waitForFile(res.hash)) return;
+        if (!res.conflict) this.endWait();
         if (res.conflict) {
           this.dirty = true;
           this.conflict = true;
@@ -3114,9 +3126,8 @@ export class Outline {
         const again = !this.conflict && !/renamed or moved/.test(String(err));
         if (again) {
           this.retryMs = Math.min((this.retryMs || 2500) * 2, 60000);
-          clearTimeout(this.timer);
-          this.timer = setTimeout(() => { if (this.el.isConnected && this.app.outlines.includes(this)) this.save(); }, this.retryMs);
-        }
+          this.saveAgainIn(this.retryMs);
+        } else this.endWait();
         if (first || !again) this.app.toast('Couldn’t save “' + this.name + '”' + (again ? ' yet' : '') + ' (' + err + '). ' + (again ? 'Trying again; a' : 'A') + ` copy of your typing is kept in ${own()}/bak.`, 6000);
       }
     })();
@@ -3133,11 +3144,49 @@ export class Outline {
     return all;
   }
 
+  /** The page's file is still being written somewhere else (app.rs save, `unsettled`: cut off part way,
+   *  or changed again at every try), so nothing was saved. The save is tried again by itself: after 1 s,
+   *  then after as long as it has waited so far (15 s at most), until the file settles; typing goes on
+   *  meanwhile. After 4 s a note above the page says so. hash: the file as it was found; false once it
+   *  has stayed the same for 14 s: nobody is writing it any more, so he chooses (the clash screen). */
+  waitForFile(hash = null) {
+    const now = Date.now();
+    const w = this.unsettled ??= { since: now, hash, still: now, kept: 0, note: null };
+    if (w.hash !== hash) { w.hash = hash; w.still = now; }
+    if (hash && now - w.still >= 14000) return false;
+    const waited = now - w.since;
+    this.dirty = true;
+    this.saveError = 'its file is still being changed somewhere else';
+    if (now - w.kept >= 5000) { w.kept = now; this.backupPending(); } // (not a copy for each word typed)
+    if (waited >= 4000 && !w.note) {
+      const note = w.note = document.createElement('div');
+      note.className = 'banner wait';
+      note.hidden = true; // (until it slides open)
+      note.setAttribute('role', 'status');
+      note.innerHTML = `<span>Not saved yet: this page’s file is still being changed somewhere else, maybe by a sync. thinky keeps trying, and saves it once the file settles. A copy is kept in <code>${own()}/bak</code>.</span>`;
+      this.banner.after(note);
+      slide(note, false, (shut) => { note.hidden = shut; });
+      if (note.getBoundingClientRect().bottom <= 0) this.app.toast(`“${this.name}” isn’t saved yet: its file is still being changed somewhere else. Trying again.`, 6000); // (he is further down the page)
+    }
+    this.saveAgainIn(Math.min(Math.max(waited, 1000), 15000));
+    return true;
+  }
+  /** The wait is over (saved, or he chooses now): its note slides away. */
+  endWait() {
+    const note = this.unsettled?.note;
+    this.unsettled = null;
+    if (!note) return;
+    const gone = () => note.remove();
+    const a = slide(note, true, (shut) => { note.hidden = shut; });
+    if (a) a.finished.then(gone, gone); else gone();
+  }
+
   /** Take over the typing of x, the same file open on the other side, before it is saved (App.takeOver):
    *  its words and what they are to be saved against. x has nothing left to save. */
   takeFrom(x) {
     clearTimeout(x.timer);
     x.dirty = false;
+    x.endWait();
     this.clearSel(); // the notes are replaced: a selection by place may now point at others (see restore)
     this.doc = clone(x.doc);
     this.base = clone(x.base);
@@ -3244,11 +3293,14 @@ export class Outline {
    *  shows both versions to choose from; until he chooses, this banner offers it again. Nothing on
    *  the page is saved meanwhile (backupPending keeps copies of it in .thinky/bak instead). */
   showConflict() {
-    this.showBanner(`<span>This page was also changed ${this.elsewhere()}, in the same notes as here. Nothing on this page is saved until you choose.</span>
-      <span class="btn-row"><button class="btn" data-a="choose">Choose what to keep…</button></span>`);
     this.app.conflicts?.add(this);
+    openClash(this).catch(() => this.clashBanner()); // (the banner comes with the screen: with nothing left to choose there is neither)
+  }
+  clashBanner() {
+    this.endWait();
+    this.showBanner(`<span>This page was also changed ${this.elsewhere()}. Nothing on this page is saved until you choose.</span>
+      <span class="btn-row"><button class="btn" data-a="choose">Choose what to keep…</button></span>`);
     this.banner.onclick = (e) => { if (/** @type {HTMLElement} */ (e.target).closest('[data-a="choose"]')) openClash(this); };
-    openClash(this);
   }
 
   /** Where the other change came from, for the clash's words: the other side of this window (the
