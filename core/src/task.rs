@@ -171,7 +171,8 @@ pub fn complete(text: &str, today: Date) -> String {
             let r = trimmed.strip_prefix(k)?;
             let mut w = timestamp(r)?;
             w.date = next_repeat(&w, today)?;
-            Some(format!("{lead}{k} {}", timestamp_text(&w)))
+            let after = &r[r.find('>').map_or(r.len(), |i| i + 1)..]; // (words written after the date stay)
+            Some(format!("{lead}{k} {}{after}", timestamp_text(&w)))
         });
         out.push(if i > 0 { moved.unwrap_or_else(|| l.to_string()) } else { l.to_string() });
     }

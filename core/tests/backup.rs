@@ -148,6 +148,93 @@ fn git_backups() {
     }
 }
 
+/// A git repository in its own folder, with an identity, and one commit of `files` when there are any.
+fn repo_with(tag: &str, files: &[(&str, &str)]) -> PathBuf {
+    let repo = tmp(tag);
+    assert!(git(&repo, &["init", "-q", "-b", "main"]));
+    for (k, val) in [("user.name", "Test"), ("user.email", "test@example.com"), ("commit.gpgsign", "false")] {
+        git(&repo, &["config", k, val]);
+    }
+    for (rel, text) in files {
+        put(&repo, rel, text.as_bytes());
+    }
+    if !files.is_empty() {
+        assert!(git(&repo, &["add", "-A"]) && git(&repo, &["commit", "-q", "-m", "first"]));
+    }
+    repo
+}
+
+/// Dec 22, 2026, review finding 9: a git folder with another project in it, picked by mistake, lost
+/// every file that isn't a note, the ones git never saved for good.
+#[test]
+fn a_git_backup_never_takes_out_another_projects_files() {
+    let v = notes("other");
+    let repo = repo_with("other_repo", &[("src/main.py", "print()\n"), ("data/run1.csv", "1\n"), (".gitignore", ".env\n"), ("src/.gitignore", "*.pyc\n")]);
+    put(&repo, ".env", b"SECRET=1");
+    put(&repo, "thesis.txt", b"never saved by git");
+    let r = backup_git(&v, &repo, false, "s");
+    assert_eq!(r.status, "failed", "{r:?}");
+    assert!(r.message.contains("holds other files"), "{r:?}");
+    for f in ["src/main.py", "data/run1.csv", ".env", "thesis.txt", "src/.gitignore"] {
+        assert!(repo.join(f).is_file(), "{f} is still there");
+    }
+    assert!(!repo.join("pages").exists(), "nothing was copied in");
+    // a new repository as GitHub makes it is fine, and keeps its README and LICENSE
+    let fresh = repo_with("fresh_repo", &[("README.md", "# backup\n"), ("LICENSE", "MIT\n")]);
+    assert_eq!(backup_git(&v, &fresh, false, "s").status, "saved");
+    assert!(fresh.join("LICENSE").is_file() && fresh.join("pages/a.md").is_file());
+    // most notes deleted since: it is still the backup folder (thinky backed up there before)
+    let few = notes("few");
+    for f in ["journals", "assets"] {
+        let _ = std::fs::remove_dir_all(few.join(f));
+    }
+    put(&few, "pages/new.md", b"- only this one\n");
+    let _ = std::fs::remove_file(few.join("pages/a.md"));
+    assert_eq!(backup_git(&few, &fresh, false, "s2").status, "saved");
+    assert!(!fresh.join("pages/a.md").exists(), "a note deleted from the notes goes, as before (git has it)");
+    // a copy made another way (his own script): no commit of thinky's, but the same files
+    let copy = repo_with("copy_repo", &[("pages/a.md", "- old\n"), ("pages/gone.md", "- deleted since\n")]);
+    assert_eq!(backup_git(&v, &copy, false, "s").status, "saved");
+    // a file git never saved, dropped in the backup folder: nothing happens until he moves it
+    put(&copy, "thesis.txt", b"mine");
+    put(&v, "pages/b2.md", b"- new\n");
+    let r = backup_git(&v, &copy, false, "s");
+    assert!(r.status == "failed" && r.message.contains("thesis.txt"), "{r:?}");
+    assert_eq!(std::fs::read(copy.join("thesis.txt")).unwrap(), b"mine");
+    std::fs::remove_file(copy.join("thesis.txt")).unwrap();
+    // one git is told to ignore stays where it is, and isn't uploaded
+    put(&copy, ".gitignore", b".env\n");
+    put(&copy, ".env", b"SECRET=1");
+    assert_eq!(backup_git(&v, &copy, false, "s").status, "saved");
+    assert!(copy.join(".env").is_file() && !git(&copy, &["cat-file", "-e", "HEAD:.env"]));
+    for d in [&v, &few, &repo, &fresh, &copy] {
+        let _ = std::fs::remove_dir_all(d);
+    }
+}
+
+/// Dec 22, 2026, review finding 10: an upload that fails is said, and tried again, also the first one.
+#[test]
+fn an_upload_that_fails_is_said_and_tried_again() {
+    let v = notes("upload");
+    let repo = repo_with("upload_repo", &[]);
+    let remote = tmp("upload_remote");
+    let r = backup_git(&v, &repo, true, "s1");
+    assert!(r.message.contains("no “origin”") && !r.not_uploaded && r.warning.is_none(), "{r:?}");
+    assert!(git(&repo, &["remote", "add", "origin", remote.join("nowhere").to_str().unwrap()]));
+    let r = backup_git(&v, &repo, true, "s2");
+    assert!(r.not_uploaded && r.warning.as_deref().is_some_and(|w| w.contains("the upload didn't work (fatal:")), "{r:?}");
+    assert!(!r.message.contains("uploaded ("), "{r:?}");
+    // the repository is there now: the next look uploads what waited, though nothing changed
+    assert!(git(&std::env::temp_dir(), &["init", "-q", "--bare", "-b", "main", remote.join("nowhere").to_str().unwrap()]));
+    let r = backup_git(&v, &repo, true, "s3");
+    assert!(!r.not_uploaded && r.warning.is_none() && r.message.contains("an earlier backup was uploaded (1)"), "{r:?}");
+    assert!(git(&remote.join("nowhere"), &["cat-file", "-e", "main:pages/a.md"]));
+    assert_eq!(backup_git(&v, &repo, true, "s4").message, "Nothing changed since the last backup.");
+    for d in [&v, &repo, &remote] {
+        let _ = std::fs::remove_dir_all(d);
+    }
+}
+
 #[test]
 fn restore_from_a_zip() {
     let v = notes("rzip");
@@ -388,7 +475,7 @@ fn the_backup_repository_keeps_its_own_files() {
     put(&repo, "pages/old.md", b"- gone from the notes\n");
     put(&repo, "pages/README.md", b"- a page called README, gone from the notes\n");
     let files = backup_files(&v);
-    let (copied, unread) = mirror(&files, &repo).unwrap();
+    let (copied, unread) = mirror(&files, &repo, &|_| true).unwrap();
     assert_eq!((copied, unread.len()), (files.len(), 0));
     for kept in [".gitignore", ".gitattributes", "README.md", "readme.txt", ".github/workflows/x.yml"] {
         assert!(repo.join(kept).is_file(), "{kept} kept");
@@ -397,24 +484,24 @@ fn the_backup_repository_keeps_its_own_files() {
     for rel in files.keys() {
         assert_eq!(std::fs::read(v.join(rel)).unwrap(), std::fs::read(repo.join(rel)).unwrap(), "{rel}");
     }
-    assert!(repo_own("README") && repo_own("Readme.MD") && repo_own(".github/x") && repo_own(".gitignore"));
+    assert!(repo_own("README") && repo_own("LICENSE") && !repo_own("pages/license") && repo_own("Readme.MD") && repo_own(".github/x") && repo_own(".gitignore"));
     assert!(!repo_own("pages/readme.md") && !repo_own("pages/.gitignore") && !repo_own("github/x") && !repo_own("notes.md"));
     // nothing changed: nothing copied (same size and time); a changed file is copied, even at the same size
-    assert_eq!(mirror(&backup_files(&v), &repo).unwrap().0, 0);
+    assert_eq!(mirror(&backup_files(&v), &repo, &|_| true).unwrap().0, 0);
     std::thread::sleep(std::time::Duration::from_millis(20));
     put(&v, "pages/a.md", b"- A\n");
-    assert_eq!(mirror(&backup_files(&v), &repo).unwrap().0, 1);
+    assert_eq!(mirror(&backup_files(&v), &repo, &|_| true).unwrap().0, 1);
     assert_eq!(std::fs::read(repo.join("pages/a.md")).unwrap(), b"- A\n");
     // a copy with another time but the same bytes: compared, not copied again
     let f = std::fs::File::options().write(true).open(repo.join("pages/a.md")).unwrap();
     f.set_modified(std::time::SystemTime::now() - std::time::Duration::from_secs(5000)).unwrap();
     drop(f);
-    assert_eq!(mirror(&backup_files(&v), &repo).unwrap().0, 0);
+    assert_eq!(mirror(&backup_files(&v), &repo, &|_| true).unwrap().0, 0);
     // a file that can't be read just now: its earlier copy stays (never "the same" as a missing file)
     let mut files = backup_files(&v);
     files.insert("pages/held.md".into(), (v.join("pages/held.md"), 3, 1));
     put(&repo, "pages/held.md", b"- the copy from last time\n");
-    let (_, unread) = mirror(&files, &repo).unwrap();
+    let (_, unread) = mirror(&files, &repo, &|_| true).unwrap();
     assert_eq!(unread, vec!["pages/held.md".to_string()]);
     assert_eq!(std::fs::read(repo.join("pages/held.md")).unwrap(), b"- the copy from last time\n");
     let _ = std::fs::remove_dir_all(&v);

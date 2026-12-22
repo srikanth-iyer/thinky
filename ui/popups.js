@@ -102,19 +102,21 @@ export function place(el, r) {
   el.style.left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8)) + 'px';
 }
 
-/** Where the caret is in a textarea, as a small rectangle (for placing popups). The page's text size
+/** Where the caret is in a textarea (or the place `at` in its words), as a small rectangle (for placing
+ *  popups, and to know which row it is on). The page's text size
  *  zooms the notes (#main's `zoom`): the copy measured here is zoomed the same, so its letters wrap where
  *  the note's do (its size and place set in its own, unzoomed, pixels). */
-export function caretRect(ta) {
+export function caretRect(ta, at = ta.selectionStart) {
   const r = ta.getBoundingClientRect();
   const cs = getComputedStyle(ta);
   const z = ta.currentCSSZoom || 1;
   const mirror = h('div');
   for (const p of ['fontFamily', 'fontSize', 'fontWeight', 'lineHeight', 'letterSpacing', 'paddingLeft', 'paddingRight', 'paddingTop', 'borderLeftWidth', 'boxSizing', 'whiteSpace', 'overflowWrap', 'wordBreak']) mirror.style[p] = cs[p];
   Object.assign(mirror.style, { position: 'fixed', visibility: 'hidden', zoom: String(z), left: r.left / z + 'px', top: r.top / z + 'px', width: r.width / z + 'px', whiteSpace: 'pre-wrap' });
-  mirror.textContent = ta.value.slice(0, ta.selectionStart);
-  const mark = h('span'); mark.textContent = '​';
-  mirror.append(mark);
+  // (with the words after it too: they decide where the word it is in wraps to)
+  const next = ta.value[at] === '\n' ? '' : String.fromCodePoint(...(at < ta.value.length ? [ta.value.codePointAt(at)] : []));
+  const mark = h('span'); mark.textContent = next || '​';
+  mirror.append(ta.value.slice(0, at), mark, ta.value.slice(at + next.length));
   document.body.append(mirror);
   const m = mark.getBoundingClientRect();
   mirror.remove();

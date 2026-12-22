@@ -35,6 +35,9 @@ pub struct BackupReport {
     pub warning: Option<String>,
     /// The zip written (snapshot folder) or the commit (git), if any.
     pub made: Option<String>,
+    /// The git backup is only on this computer: the upload didn't go through (tried again next time).
+    #[serde(default)]
+    pub not_uploaded: bool,
 }
 
 /// More than this many files gone since the last backup (or a tenth of them) gets a warning.
@@ -393,7 +396,7 @@ pub fn backup_zip(root: &Path, dest: &Path, keep: usize, stamp: &str) -> BackupR
 /// `backup_zip` of the files `backup_files` gave (tests pass a list with a file that can't be read).
 #[doc(hidden)]
 pub fn backup_zip_of(root: &Path, dest: &Path, keep: usize, stamp: &str, files: BTreeMap<String, (PathBuf, u64, u64)>) -> BackupReport {
-    let fail = |m: String| BackupReport { status: "failed".into(), message: m, changed: 0, deleted: 0, warning: None, made: None };
+    let fail = |m: String| BackupReport { status: "failed".into(), message: m, changed: 0, deleted: 0, warning: None, made: None, not_uploaded: false };
     let dest = match check_place(root, dest) {
         Ok(d) => d,
         Err(e) => return fail(e),
@@ -407,7 +410,7 @@ pub fn backup_zip_of(root: &Path, dest: &Path, keep: usize, stamp: &str, files: 
     let st = read_state(&dest);
     let fp = fingerprint(&files);
     if st.fingerprint == fp && !our_zips(&dest).is_empty() {
-        return BackupReport { status: "nochange".into(), message: "Nothing changed since the last backup.".into(), changed: 0, deleted: 0, warning: None, made: None };
+        return BackupReport { status: "nochange".into(), message: "Nothing changed since the last backup.".into(), changed: 0, deleted: 0, warning: None, made: None, not_uploaded: false };
     }
     let before: std::collections::HashSet<&String> = st.files.iter().collect();
     let deleted = st.files.iter().filter(|f| !files.contains_key(*f)).count();
@@ -443,7 +446,7 @@ pub fn backup_zip_of(root: &Path, dest: &Path, keep: usize, stamp: &str, files: 
         1 => format!("Backed up to {name}, but {} couldn't be read just now; the next backup tries it again.", skipped[0]),
         k => format!("Backed up to {name}, but {k} files couldn't be read just now; the next backup tries them again."),
     };
-    BackupReport { status: "saved".into(), message, changed, deleted, warning, made: Some(name) }
+    BackupReport { status: "saved".into(), message, changed, deleted, warning, made: Some(name), not_uploaded: false }
 }
 
 // ------------------------------------------------------------------ git
@@ -509,15 +512,20 @@ pub(super) fn git(repo: &Path, args: &[&str]) -> Result<String, String> {
     if out.status.success() {
         Ok(String::from_utf8_lossy(&out.stdout).into_owned())
     } else {
-        Err(String::from_utf8_lossy(&out.stderr).trim().lines().last().unwrap_or("git failed").to_string())
+        // (git's reason is its first "fatal:" or "error:" line; the last one is often only advice)
+        let err = String::from_utf8_lossy(&out.stderr);
+        let mut lines = err.trim().lines();
+        let why = lines.clone().find(|l| l.starts_with("fatal:") || l.starts_with("error:")).or(lines.next_back());
+        Err(why.unwrap_or("git failed").trim_end_matches('.').to_string())
     }
 }
 
 /// The backup repository's own files, never removed by `mirror` (the review's medium row): its
-/// `.gitignore`/`.gitattributes`, a README at its top, and GitHub's settings folder `.github/`.
+/// `.gitignore`/`.gitattributes`, a README or LICENSE at its top (GitHub offers to make both with a new
+/// repository), and GitHub's settings folder `.github/`.
 pub fn repo_own(rel: &str) -> bool {
     let low = rel.to_ascii_lowercase();
-    low == ".gitignore" || low == ".gitattributes" || low.starts_with(".github/") || (!low.contains('/') && low.starts_with("readme"))
+    low == ".gitignore" || low == ".gitattributes" || low.starts_with(".github/") || (!low.contains('/') && (low.starts_with("readme") || low.starts_with("license")))
 }
 
 /// Files with git's own names (`git_special`) that backups before Build 57 copied from the notes folder
@@ -542,13 +550,38 @@ fn remove_planted(dir: &Path, repo: &Path) {
     }
 }
 
+/// Is this git folder a copy of the notes, or still empty? A backup makes it match the notes, so in any
+/// other folder (another project, picked by mistake) it would take that project's files out. Yes when it
+/// holds nothing but its own files (`repo_own`), when thinky has backed up there before (its commit
+/// message), or when at least half its files are in the notes folder too, or are where a notes folder
+/// keeps its own (a copy made some other way, or long ago).
+fn is_notes_copy(files: &BTreeMap<String, (PathBuf, u64, u64)>, repo: &Path) -> bool {
+    let there: Vec<String> = git_files(backup_files(repo)).into_keys().filter(|k| !repo_own(k)).collect();
+    let note = |k: &str| {
+        let page = ["pages/", "journals/"].iter().any(|d| k.starts_with(d)) && (k.ends_with(".md") || k.ends_with(".org"));
+        page || k.starts_with("logseq/") || k.starts_with(".thinky/")
+    };
+    let alike = there.iter().filter(|k| files.contains_key(*k) || note(k)).count();
+    alike * 2 >= there.len()
+        || git(repo, &["log", "-1", "--format=%h", "-E", "--grep=^Backup .*\\([0-9]+ changed, [0-9]+ deleted\\)$"]).is_ok_and(|s| !s.trim().is_empty())
+}
+
+/// Files in the repo that aren't in the notes and that git hasn't saved as they are now (never added, or
+/// changed since): taking them out would lose them for good. (Ones git is told to ignore: `mirror` leaves
+/// them where they are.)
+fn unsaved_there(files: &BTreeMap<String, (PathBuf, u64, u64)>, repo: &Path) -> Result<Vec<String>, String> {
+    let out = git(repo, &["status", "--porcelain", "-z", "--no-renames", "--untracked-files=all", "--ignore-submodules=all"])?;
+    Ok(out.split('\0').filter(|l| l.len() > 3 && repo.join(&l[3..]).is_file()).map(|l| l[3..].to_string()).filter(|rel| !files.contains_key(rel) && !repo_own(rel)).collect())
+}
+
 /// Make `repo` (but its .git and its own files, `repo_own`) hold exactly the backed-up files: copy new
-/// and changed ones, remove ones gone from the notes folder. A file with the same size and time as
+/// and changed ones, remove ones gone from the notes folder (only files git has saved, `tracked`: any other
+/// can't be brought back). A file with the same size and time as
 /// its copy is taken as unchanged without reading either (each copy gets its file's time); otherwise
 /// both are read and compared. A file that can't be read just now keeps its earlier copy (none is
 /// made if there was none) and is named in the second list. Returns how many were copied.
 #[doc(hidden)] // (pub for tests)
-pub fn mirror(files: &BTreeMap<String, (PathBuf, u64, u64)>, repo: &Path) -> Result<(usize, Vec<String>), String> {
+pub fn mirror(files: &BTreeMap<String, (PathBuf, u64, u64)>, repo: &Path, tracked: &dyn Fn(&str) -> bool) -> Result<(usize, Vec<String>), String> {
     remove_planted(repo, repo);
     let there = git_files(backup_files(repo));
     let mut copied = 0;
@@ -578,7 +611,7 @@ pub fn mirror(files: &BTreeMap<String, (PathBuf, u64, u64)>, repo: &Path) -> Res
         }
     }
     for rel in there.keys() {
-        if !files.contains_key(rel) && !repo_own(rel) {
+        if !files.contains_key(rel) && !repo_own(rel) && tracked(rel) {
             let _ = std::fs::remove_file(repo.join(rel));
         }
     }
@@ -588,7 +621,7 @@ pub fn mirror(files: &BTreeMap<String, (PathBuf, u64, u64)>, repo: &Path) -> Res
 /// The notes folder into a git repository folder, a commit if anything changed, then a push (also of
 /// an earlier commit a failed push left behind).
 pub fn backup_git(root: &Path, repo: &Path, push: bool, stamp: &str) -> BackupReport {
-    let fail = |m: String| BackupReport { status: "failed".into(), message: m, changed: 0, deleted: 0, warning: None, made: None };
+    let fail = |m: String| BackupReport { status: "failed".into(), message: m, changed: 0, deleted: 0, warning: None, made: None, not_uploaded: false };
     let repo = match check_place(root, repo) {
         Ok(d) => d,
         Err(e) => return fail(e),
@@ -600,8 +633,24 @@ pub fn backup_git(root: &Path, repo: &Path, push: bool, stamp: &str) -> BackupRe
     if let Err(e) = looks_like_notes(root, &files) {
         return fail(e);
     }
+    if !is_notes_copy(&files, &repo) {
+        return fail(format!("{} holds other files, not a copy of your notes. A backup would take them out, so nothing was changed. Choose a folder cloned from a repository made only for these backups.", repo.display()));
+    }
     let before = git_files(backup_files(&repo)).len();
-    let unread = match mirror(&files, &repo) {
+    remove_planted(&repo, &repo); // (before git looks through the folder)
+    match unsaved_there(&files, &repo) {
+        Ok(v) if v.is_empty() => {}
+        Ok(v) => {
+            let more = if v.len() > 1 { format!(" and {} more", v.len() - 1) } else { String::new() };
+            return fail(format!("the backup folder holds {}{more}, which isn't in your notes and which git hasn't saved, so a backup would lose it. Move it out of {}, then back up again.", v[0], repo.display()));
+        }
+        Err(e) => return fail(format!("git couldn't look through the backup folder ({e}).")),
+    }
+    let tracked: std::collections::HashSet<String> = match git(&repo, &["ls-files", "-z"]) {
+        Ok(s) => s.split('\0').map(str::to_string).collect(),
+        Err(e) => return fail(format!("git couldn't list the backup folder ({e}).")),
+    };
+    let unread = match mirror(&files, &repo, &|rel| tracked.contains(rel)) {
         Ok((_, unread)) => unread,
         Err(e) => return fail(e),
     };
@@ -615,19 +664,32 @@ pub fn backup_git(root: &Path, repo: &Path, push: bool, stamp: &str) -> BackupRe
     let lines: Vec<&str> = status.lines().filter(|l| !l.trim().is_empty()).collect();
     let deleted = lines.iter().filter(|l| l.starts_with("D ")).count();
     let changed = lines.len() - deleted;
+    // the upload; when it fails the report says so as a warning (the app shows those by itself) and as
+    // `not_uploaded` (the app tries again sooner than the next backup)
+    let origin = push && git(&repo, &["remote", "get-url", "origin"]).is_ok();
     let pushed = |r: BackupReport| -> BackupReport {
-        if !push {
-            return r;
+        if !origin {
+            return if push { BackupReport { message: format!("{} It's only on this computer: the repository has no “origin” to upload to.", r.message), ..r } } else { r };
         }
         match git(&repo, &["push", "-q", "origin", "HEAD"]) {
             Ok(_) => r,
-            Err(e) => BackupReport { message: format!("{} It couldn't be uploaded just now ({e}); it will be with the next backup.", r.message), ..r },
+            Err(e) => {
+                let said = format!("Your notes are backed up on this computer, but the upload didn't work ({e}).");
+                BackupReport { message: format!("{} {said}", r.message), warning: Some([Some(said), r.warning].into_iter().flatten().collect::<Vec<_>>().join(" ")), not_uploaded: true, ..r }
+            }
         }
     };
     if lines.is_empty() {
-        let waiting = git(&repo, &["rev-list", "--count", "@{u}..HEAD"]).ok().and_then(|s| s.trim().parse::<u32>().ok()).unwrap_or(0);
-        let r = BackupReport { status: "nochange".into(), message: "Nothing changed since the last backup.".into(), changed: 0, deleted: 0, warning: None, made: None };
-        return if waiting > 0 { pushed(BackupReport { message: format!("Nothing changed; an earlier backup was uploaded ({waiting})."), ..r }) } else { r };
+        // (snapshots on none of the repository's uploaded branches: also when the very first upload failed)
+        let waiting = git(&repo, &["rev-list", "--count", "HEAD", "--not", "--remotes=origin"]).ok().and_then(|s| s.trim().parse::<u32>().ok()).unwrap_or(0);
+        let mut r = BackupReport { status: "nochange".into(), message: "Nothing changed since the last backup.".into(), changed: 0, deleted: 0, warning: None, made: None, not_uploaded: false };
+        if origin && waiting > 0 {
+            r = pushed(r);
+            if !r.not_uploaded {
+                r.message = format!("Nothing changed; an earlier backup was uploaded ({waiting}).");
+            }
+        }
+        return r;
     }
     let msg = format!("Backup {stamp} ({changed} changed, {deleted} deleted)");
     if let Err(e) = git(&repo, &["commit", "-q", "-m", &msg]) {
@@ -639,7 +701,8 @@ pub fn backup_git(root: &Path, repo: &Path, push: bool, stamp: &str) -> BackupRe
         1 => format!(" {} couldn't be read just now; the next backup tries it again.", unread[0]),
         k => format!(" {k} files couldn't be read just now; the next backup tries them again."),
     };
-    pushed(BackupReport { status: "saved".into(), message: format!("{msg}.{note}"), changed, deleted, warning: gone_warning(deleted, before), made })
+    let r = BackupReport { status: "saved".into(), message: format!("{msg}.{note}"), changed, deleted, warning: gone_warning(deleted, before), made, not_uploaded: false };
+    pushed(r)
 }
 
 // ------------------------------------------------------------------ finding a file in the backups

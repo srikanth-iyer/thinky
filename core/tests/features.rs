@@ -132,6 +132,8 @@ fn todos_parse_and_repeat() {
     assert_eq!(task::complete("TODO water plants\nSCHEDULED: <2026-10-26 Mon .+2d>", today), "TODO water plants\nSCHEDULED: <2026-10-30 Fri .+2d>");
     assert_eq!(task::complete("LATER pay rent\nDEADLINE: <2026-01-31 Sat ++1m>", today), "LATER pay rent\nDEADLINE: <2026-10-31 Sat ++1m>");
     assert_eq!(task::complete("NOW call\nSCHEDULED: <2026-10-26 Mon +1w>", today), "LATER call\nSCHEDULED: <2026-11-02 Mon +1w>");
+    // (words written after the date stay: Dec 22, review finding 3)
+    assert_eq!(task::complete("TODO water\nSCHEDULED: <2026-10-26 Mon .+2d> and ask Ana", today), "TODO water\nSCHEDULED: <2026-10-30 Fri .+2d> and ask Ana");
     assert_eq!(task::complete("DOING plain", today), "DONE plain");
     assert_eq!(date::add_months((2026, 1, 31), 1), (2026, 2, 28));
     assert_eq!(date::civil_from_days(date::days_from_civil((2024, 2, 29))), (2024, 2, 29));

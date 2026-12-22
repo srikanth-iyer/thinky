@@ -65,6 +65,13 @@ const codeCopy = (html) => {
   return !!m && /white-space:\s*pre/i.test(m[0]) && /monospace|consolas|menlo|monaco|courier|fira code|jetbrains/i.test(m[0]);
 };
 const isProp = (l) => PROP.test(l);
+/** A SCHEDULED/DEADLINE line with nothing written after its date: drawn as a date chip, so it belongs to
+ *  its note as its properties do (typing goes before it, Enter leaves it there). One with words after the
+ *  date is a line of words like any other. */
+const isDate = (l) => /^\s*(SCHEDULED|DEADLINE):\s*<[^>]*>\s*$/.test(l);
+/** Is the place c in a note's words s inside a code block (a line of ``` before it is still open)? As the
+ *  core reads them (doc::fence_line): ```code``` closed on its own line is inline code. */
+const inCode = (s, c) => (s.slice(0, c).match(/^[ \t]*```(?!.*```)/gm) || []).length % 2 === 1;
 export const clone = (x) => JSON.parse(JSON.stringify(x));
 /** What a page says (properties, and each note's level and words): equal keys, same version. */
 export const docKey = (d) => JSON.stringify([d.preamble, d.blocks.map((b) => [b.depth, b.text])]);
@@ -83,6 +90,9 @@ function fileLines(b) {
   return k === t ? r.length : t;
 }
 
+/** The notes last copied or cut ({ text: what went on the clipboard, notes: [{depth, text}], cut }): pasted
+ *  back as the same notes while the clipboard still holds that text (Outline.pasteOwn). In memory only. */
+let copied = null;
 /** Text without id::/collapsed:: lines (for the editing box), and where they were. */
 export function splitHidden(text) {
   const shown = [];
@@ -137,11 +147,11 @@ export function caretAgain(was, now, caret) {
   if (caret <= c) return caret;
   return b.endsWith(a.slice(caret)) ? caret + b.length - a.length : 'end';
 }
-/** End of the last line that isn't a property: where "the end of the block" is for typing. */
+/** End of the last line that isn't a property or a date: where "the end of the block" is for typing. */
 export function contentEnd(s) {
   let pos = 0;
   let end = 0;
-  s.split('\n').forEach((l, k) => { if (k === 0 || !isProp(l)) end = pos + l.length; pos += l.length + 1; });
+  s.split('\n').forEach((l, k) => { if (k === 0 || !(isProp(l) || isDate(l))) end = pos + l.length; pos += l.length + 1; });
   return end;
 }
 const propKey = (l) => l.match(PROP)?.[1].toLowerCase();
@@ -342,6 +352,10 @@ export class Outline {
     this.cur = null; // index of the block being edited
     this.ta = null;
     this.sel = null; // selected blocks {a, b} (anchor, head)
+    /** @type {HTMLTextAreaElement | null} */
+    this.propsBox = null; // the page's properties box while it's open (App.renderPageProps)
+    /** @type {(() => void) | null} */
+    this.propsFresh = null; // (shows in it what a merge brought in)
     this.undoStack = [];
     this.redoStack = [];
     this.load(view);
@@ -355,6 +369,7 @@ export class Outline {
     this.name = view.info.name;
     this.path = view.info.path;
     this.exists = view.info.exists;
+    this.missed = false;
     this.journal = view.info.journal;
     this.doc = view.doc;
     this.hash = view.hash;
@@ -1367,7 +1382,7 @@ export class Outline {
     const what = n === 1 ? 'the note' : `${n} notes`;
     switch (v) {
       case 'select': this.select(i); return;
-      case 'copy': this.copyText(this.blocksText(lo, hi)); return;
+      case 'copy': this.copyNotes(lo, hi); return;
       case 'copytext': this.copyText(this.blocksText(lo, hi, true), 'Copied as text'); return;
       case 'link': this.copyNoteLink(i); return;
       case 'opentab': case 'openside':
@@ -1725,13 +1740,20 @@ export class Outline {
     if (mod && !e.altKey && !e.shiftKey && k === 'b') { e.preventDefault(); this.wrap('**', '**'); return; }
     if (mod && !e.altKey && !e.shiftKey && k === 'i') { e.preventDefault(); this.wrap('*', '*'); return; }
     if (e.key === 'Enter' && mod) { e.preventDefault(); this.cycleTodo(); return; }
-    if (e.key === 'Enter' && !e.shiftKey && !e.altKey) { e.preventDefault(); this.split(i, c, cEnd); return; }
+    if (e.key === 'Enter' && !e.shiftKey && !e.altKey) {
+      e.preventDefault();
+      if (inCode(v, c)) { this.beforeTyping(); ta.setRangeText('\n', c, cEnd, 'end'); this.typed(); } // (a new line of code, not a new note)
+      else this.split(i, c, cEnd);
+      return;
+    }
     if (e.key === 'Tab') { e.preventDefault(); e.shiftKey ? this.outdent(i) : this.indent(i); return; }
     if (e.key === 'Escape') { e.preventDefault(); this.stopEdit(); this.select(i); return; }
     if (e.key === 'Backspace' && c === 0 && cEnd === 0) { e.preventDefault(); this.mergeUp(i); return; }
     if (e.key === 'Delete' && c === v.length && cEnd === c) { e.preventDefault(); this.mergeDown(i); return; }
-    const firstLine = v.lastIndexOf('\n', c - 1) === -1;
-    const lastLine = v.indexOf('\n', cEnd) === -1;
+    // ↑ and ↓ leave the note only from its first or last row on screen: a long line takes several
+    const sameRow = (a, b) => Math.abs(caretRect(ta, a).top - caretRect(ta, b).top) < 4;
+    const firstLine = e.key === 'ArrowUp' && v.lastIndexOf('\n', c - 1) === -1 && sameRow(c, 0);
+    const lastLine = e.key === 'ArrowDown' && v.indexOf('\n', cEnd) === -1 && sameRow(cEnd, v.length);
     if (e.key === 'ArrowUp' && e.shiftKey && !mod && !e.altKey && firstLine && c === cEnd) { e.preventDefault(); this.stopEdit(); this.select(i); this.extendBy(-1); return; }
     if (e.key === 'ArrowDown' && e.shiftKey && !mod && !e.altKey && lastLine && c === cEnd) { e.preventDefault(); this.stopEdit(); this.select(i); this.extendBy(1); return; }
     if (e.key === 'ArrowUp' && !e.shiftKey && !e.altKey && !mod && firstLine) {
@@ -1755,6 +1777,9 @@ export class Outline {
     const files = [...(e.clipboardData?.files || [])].filter((f) => f.type.startsWith('image/'));
     if (files.length && !plain) { e.preventDefault(); for (const f of files) await this.addFile(f); return; }
     const text = e.clipboardData?.getData('text/plain') ?? '';
+    // inside a code block everything is code: the words as they are
+    if (text && this.ta && inCode(this.ta.value, this.ta.selectionStart)) { e.preventDefault(); this.insertAtCaret(text.replace(/\r\n?/g, '\n')); return; }
+    if (!plain && this.pasteOwn(text)) { e.preventDefault(); return; }
     const html = plain ? '' : e.clipboardData?.getData('text/html') ?? '';
     // a web address pasted over selected words makes them a link to it: [words](address)
     const ta = this.ta;
@@ -1816,6 +1841,21 @@ export class Outline {
     const min = Math.min(...parsed.map((p) => p.depth));
     if (parsed.lead) parsed.unshift({ depth: min, text: parsed.lead.join('\n') });
     this.pasteNotes(parsed);
+  }
+
+  /** Notes copied or cut in thinky, pasted while the clipboard still holds their text: the same notes, with
+   *  their code, blank lines and levels, not read again from the text. An id is one note's own, so a copy
+   *  goes in without it; notes that were cut keep theirs the first time, unless Undo put them back. */
+  pasteOwn(text) {
+    if (!copied || !this.ta || text.replace(/\r/g, '') !== copied.text.replace(/\r/g, '')) return false;
+    const taken = new Set([...this.app.outlines, this].flatMap((o) => o.blocks.map((b) => idIn(b.text))));
+    const { notes, cut } = copied;
+    copied = { ...copied, cut: false };
+    this.pasteNotes(notes.map((n) => {
+      const id = idIn(n.text);
+      return { depth: n.depth, text: UUID.test(id ?? '') && (!cut || taken.has(id)) ? withProp(n.text, 'id', null) : n.text };
+    }));
+    return true;
   }
 
   /** Notes pasted (parsed: [{depth, text}]) go in after this note and its children, the shallowest at
@@ -2031,7 +2071,16 @@ export class Outline {
     }
     return out.join('\n');
   }
-  async copySel() { return this.copyText(this.selText()); }
+  async copySel() { return this.copyNotes(...this.selRange()); }
+  /** Notes lo…hi-1 on the clipboard as Markdown, and remembered as they are (copied, for pasteOwn).
+   *  cut: they are about to be taken out, so the first paste keeps their ids. */
+  async copyNotes(lo, hi, { cut = false, msg = 'Copied' } = {}) {
+    const text = this.blocksText(lo, hi);
+    const notes = this.blocks.slice(lo, hi).map((b) => ({ depth: b.depth, text: b.text }));
+    const ok = await this.copyText(text, msg);
+    if (ok) copied = { text, notes, cut };
+    return ok;
+  }
   /** Put text on the clipboard; msg: the message after (null: none). true when it got there. */
   /** The note's hidden properties (Build 36), read-only in a small box; Copy puts them on the
    *  clipboard as written. Changing them stays a job for its file (or Logseq): they're its bookkeeping. */
@@ -2063,7 +2112,7 @@ export class Outline {
   /** Cut: copy, and only once that worked (and nothing changed meanwhile) take the notes out. */
   async cutNotes(lo, hi, what) {
     const c = this.changes, blocks = this.blocks;
-    if (!(await this.copyText(this.blocksText(lo, hi), null))) { this.app.toast('Couldn’t copy to the clipboard, so nothing was cut.', 4000); return false; }
+    if (!(await this.copyNotes(lo, hi, { cut: true, msg: null }))) { this.app.toast('Couldn’t copy to the clipboard, so nothing was cut.', 4000); return false; }
     if (this.changes !== c || this.blocks !== blocks || !this.el.isConnected) return false;
     return this.removeNotes(lo, hi);
   }
@@ -2071,10 +2120,12 @@ export class Outline {
     const [lo, hi] = this.selRange();
     if (this.removeNotes(lo, hi)) this.afterRemove(lo);
   }
-  /** After notes from lo on were taken out: the note before them (or now in their place) is selected. */
+  /** After notes from lo on were taken out: the note shown before them (or now in their place) is
+   *  selected. Never one hidden in a folded note: the next Delete would take it unseen. */
   afterRemove(lo) {
-    const n = Math.min(lo, this.end - 1);
-    if (n >= this.start) this.select(Math.max(this.start, lo - 1 >= this.start ? lo - 1 : lo));
+    if (this.end <= this.start) return;
+    const p = this.prevVisible(lo);
+    this.select(p >= 0 ? p : this.start);
   }
   cycleTodoSel() {
     const [lo, hi] = this.selRange();
@@ -2119,10 +2170,11 @@ export class Outline {
       this.reflow(i + 1, 0);
       return;
     }
-    // properties after the caret stay with this block; text moves to the new one
+    // properties and dates after the caret stay with this block; text moves to the new one
     const rest = after.split('\n');
-    const keep = rest.filter((l, k) => k > 0 && isProp(l));
-    const moving = rest.filter((l, k) => k === 0 || !isProp(l)).join('\n');
+    const stays = (l, k) => k > 0 && (isProp(l) || isDate(l));
+    const keep = rest.filter(stays);
+    const moving = rest.filter((l, k) => !stays(l, k)).join('\n');
     b.text = joinHidden(before + (keep.length ? '\n' + keep.join('\n') : ''), hidden);
     let at, depth;
     if (i === this.root || (this.hasKids(i) && !this.isCollapsed(i))) { at = i + 1; depth = b.depth + 1; }
@@ -2282,7 +2334,8 @@ export class Outline {
     this.reflow(i, caret);
   }
 
-  /** Append block `j`'s text to block `i` (before i's properties). Returns the join point. */
+  /** Append block `j`'s text to block `i` (before i's properties and dates; on a line of its own after a
+   *  code block, whose closing ``` would swallow it). Returns the join point. */
   joinInto(i, j) {
     const A = this.cur === i && this.ta ? { shown: this.ta.value, hidden: this.hiddenLines } : splitHidden(this.blocks[i].text);
     const B = this.cur === j && this.ta ? { shown: this.ta.value, hidden: this.hiddenLines } : splitHidden(this.blocks[j].text);
@@ -2291,11 +2344,12 @@ export class Outline {
     const bContent = bLines.filter((l, k) => k === 0 || !isProp(l)).join('\n');
     const aKeys = new Set(A.shown.split('\n').filter((l, k) => k > 0 && isProp(l)).map(propKey));
     const bProps = bLines.filter((l, k) => k > 0 && isProp(l) && !aKeys.has(propKey(l)));
-    const shown = A.shown.slice(0, ce) + bContent + A.shown.slice(ce) + (bProps.length ? '\n' + bProps.join('\n') : '');
+    const gap = bContent && /(^|\n)[ \t]*```[ \t]*$/.test(A.shown.slice(0, ce)) && !inCode(A.shown, ce) ? '\n' : '';
+    const shown = A.shown.slice(0, ce) + gap + bContent + A.shown.slice(ce) + (bProps.length ? '\n' + bProps.join('\n') : '');
     const aHidden = new Set(A.hidden.map((h) => propKey(h.line)));
     const hidden = A.hidden.concat(B.hidden.filter((h) => !aHidden.has(propKey(h.line))).map((h) => ({ pos: 1, line: h.line })));
     this.blocks[i].text = joinHidden(shown, hidden);
-    return ce;
+    return ce + gap.length;
   }
 
   nextMarker(m) {
@@ -2363,9 +2417,10 @@ export class Outline {
       const c = this.ta.selectionStart;
       const { shown, hidden } = splitHidden(after);
       const delta = shown.length - this.ta.value.length;
+      const same = shown.startsWith(this.ta.value.slice(0, c)); // (only words after the caret changed, as when a date line is added: it stays)
       this.hiddenLines = hidden;
       this.ta.value = shown;
-      const pos = Math.max(0, Math.min(shown.length, c + (c > 0 ? delta : 0)));
+      const pos = Math.max(0, Math.min(shown.length, c + (same ? 0 : delta)));
       this.ta.setSelectionRange(pos, pos);
       this.autosize();
     } else this.refreshBlock(i);
@@ -2408,7 +2463,9 @@ export class Outline {
     if (!this.stillHere(i, text)) { this.app.toast('The note changed meanwhile, so the date wasn’t set. Please pick it again.', 5000); return; }
     this.snap();
     this.setText(i, (t) => {
-      const lines = t.split('\n').filter((l) => !l.trim().startsWith(word + ':'));
+      // the old date goes; words written after it stay, as a line of their own
+      const re = new RegExp(`^\\s*${word}:\\s*<[^>]*>`);
+      const lines = t.split('\n').flatMap((l) => (re.test(l) ? [l.replace(re, '').trim()].filter(Boolean) : [l]));
       lines.splice(1, 0, `${word}: ${stampText(pick.date, st?.time, pick.repeat ?? st?.repeat)}`);
       return lines.join('\n');
     });
@@ -2751,6 +2808,7 @@ export class Outline {
     if (this.isCollapsed(i)) keepPlace(this.el, () => this.slideFold(i, () => this.render()));
     else this.slideFold(i, () => this.render());
     this.markDirty();
+    this.keepSelShown();
     if (editing !== null && !this.hiddenSet().has(editing)) this.edit(editing);
   }
 
@@ -2893,6 +2951,7 @@ export class Outline {
       this.render();
       this.markDirty();
     });
+    this.keepSelShown();
     if (editing !== null && !this.hiddenSet().has(editing)) this.edit(editing);
   }
 
@@ -3021,7 +3080,7 @@ export class Outline {
   }
   /** A note's first line of words, for a pinned row. */
   pinText(i) {
-    const lines = this.blocks[i].text.split('\n').filter((l) => !isProp(l) && !/^\s*(#\+(BEGIN|END)_|:[A-Za-z-]+:\s*$|(SCHEDULED|DEADLINE):|```)/i.test(l));
+    const lines = this.blocks[i].text.split('\n').filter((l) => !isProp(l) && !isDate(l) && !/^\s*(#\+(BEGIN|END)_|:[A-Za-z-]+:\s*$|```)/i.test(l));
     const r = renderBlock((lines[0] || '').replace(/^\s*>\s?(\[![\w-]+\][+-]?\s*)?/, ''));
     return (r.marker ? (r.marker === 'DONE' ? '☑ ' : '☐ ') : '') + r.html;
   }
@@ -3250,6 +3309,8 @@ export class Outline {
     this.clearSel(); // notes from elsewhere came in: a selection by place may now point at others (see restore)
     this.doc = doc;
     this.base = clone(doc);
+    this.missed = false;
+    this.propsFresh?.(); // (the page's properties box is open: what came in shows there, so typing on keeps it)
     this.forgetUndo();
     if (this.zoomLine !== null && this.root !== null) this.root = Math.min(this.root, this.blocks.length - 1);
     this.rezoom(before, root);
@@ -3337,12 +3398,12 @@ export class Outline {
    *  selected, a clash waiting, a menu open, a finger pressing, notes being moved. Reading it again or
    *  drawing it again (App.newDay) waits until he stops. */
   busy() {
-    return this.cur !== null || this.dirty || !!this.saving || !!this.sel || this.conflict || !!this.menuOpen || !!this.press || !!this.locked;
+    return this.cur !== null || this.dirty || !!this.saving || !!this.sel || this.conflict || !!this.menuOpen || !!this.press || !!this.locked || !!this.propsBox?.isConnected;
   }
 
   /** Re-read the page from disk (after sync/Claude changed it). Skips if the user is busy here. */
   async reload(forceIt = false) {
-    if (!forceIt && this.busy()) return false;
+    if (!forceIt && this.busy()) { this.missed = true; return false; } // (missed: the file changed and isn't shown yet)
     const view = await call('page', { name: this.name, today: today(), time: nowTime() });
     if (!forceIt && this.busy()) return false; // typing started while it loaded
     this.stopEdit();

@@ -5,7 +5,7 @@
 // shortcut key), Help (send feedback, problems log). The tab shows in the address (#/settings/look) and the last one
 // is remembered.
 
-import { call, store, nowTime, isApp, isAndroid, isWebDemo, assetUrl, today, own } from './api.js';
+import { call, store, nowTime, isApp, isAndroid, isWebDemo, assetUrl, today, own, sameFolder } from './api.js';
 import { esc, PROP_SHOWS, MARK_COLORS, builtinHidden, propsHtmlAs, renderBlock, whenText } from './render.js';
 import { h, ICON, BRAND, plural, SETTINGS_TABS, motionOn, smoothDetails, resize } from './dom.js';
 import { promptBox, confirmBox } from './popups.js';
@@ -226,8 +226,8 @@ function missingBox(app, r) {
     <ul class="rows">${[...by].map(([page, files]) => `<li><a href="#" data-page="${esc(page)}">${esc(page)}<span class="meta">${files.map(fileRow).join('')}</span></a></li>`).join('')}</ul>`;
   box.addEventListener('click', (e) => { if (!e.target.closest('.bk-restore')) app.linkClick(e); });
   // Build 37: with backups on, each missing picture is looked for in them, with a Restore button
-  const bk = app.backupPrefs?.();
-  if (bk?.on && bk.dest && !isAndroid) {
+  const bk = app.backupsHere?.();
+  if (bk) {
     (async () => {
       for (const li of box.querySelectorAll('.rows li')) {
         const page = li.querySelector('a')?.dataset.page;
@@ -310,10 +310,9 @@ function picturesBox(app, r) {
     ctx.innerHTML = BRAND.wait('Looking in the older copies…');
     li.append(ctx);
     btn.setAttribute('aria-expanded', 'true');
-    const bk = app.backupPrefs?.();
-    const on = bk?.on && bk.dest && !isAndroid;
+    const on = app.backupsHere?.();
     let hits;
-    try { hits = await call('picture_in_older', { picture: btn.dataset.p, kind: on ? bk.kind : '', dest: on ? bk.dest : '' }); }
+    try { hits = await call('picture_in_older', { picture: btn.dataset.p, kind: on ? on.kind : '', dest: on ? on.dest : '' }); }
     catch (err) { ctx.innerHTML = `<p class="err">${esc(said(err))}</p>`; return; }
     const FROM = { bak: 'backup by', copy: 'safety copy made by', zip: 'snapshot', git: 'git backup' };
     const where = `<code>${own()}/bak</code>, the safety copies${on ? ' and your backups' : ''}`;
@@ -420,16 +419,15 @@ export async function folderPicker(app, card, start, opts = {}) {
       //  `pages` and looks like a notes folder; with the GitHub kind a git clone that isn't the open
       //  notes folder can be used. core backup.rs `check_place` still refuses the open one, or one
       //  inside it or holding it.)
-      const same = (a, b) => !!a && !!b && a.replace(/[\\/]+$/, '').replace(/\\/g, '/').toLowerCase() === b.replace(/[\\/]+$/, '').replace(/\\/g, '/').toLowerCase();
       const open = app.summary?.root;
-      const copy = opts.git && l.vault && l.git && !l.inside && !same(l.path, open);
-      const no = same(l.path, open) ? 'This is your notes folder: choose a folder outside it.'
+      const copy = opts.git && l.vault && l.git && !l.inside && !sameFolder(l.path, open);
+      const no = sameFolder(l.path, open) ? 'This is your notes folder: choose a folder outside it.'
         : l.inside ? `This is inside the notes folder <code>${esc(l.inside)}</code>: choose a folder outside it.`
           : l.vault && !copy ? (opts.git ? 'This is a notes folder, not a git repository: choose a folder outside it, or a clone of your backup repository.' : 'This is a notes folder: choose a folder outside it.') : '';
       const why = no || (copy
         ? 'A git repository holding a copy of your notes: backups are saved and uploaded from here. Each backup makes it match your notes folder exactly (earlier versions stay in its history).'
         : opts.git
-          ? (l.git ? 'A git repository: backups are saved and uploaded from here.' : 'Not a git repository yet: clone your backup repository into a folder first (<code>git clone …</code>), then choose that folder.')
+          ? (l.git ? 'A git repository: backups are saved and uploaded from here. It must be one made only for your backups: thinky backs nothing up into a folder that holds another project.' : 'Not a git repository yet: clone your backup repository into a folder first (<code>git clone …</code>), then choose that folder.')
           : 'Backups are saved in this folder.');
       foot = `<div class="foot"><button class="btn" data-use${no ? ' disabled' : ''}>Use this folder</button><button class="btn ghost pk-new" data-new>${ICON.plus}New folder</button><button class="btn ghost" data-cancel>Cancel</button>
         <span class="note pk-msg">${why}</span></div>`;
@@ -1170,6 +1168,7 @@ function backupCard(app) {
       <p class="note bk-hint">Outside your notes folder (a backup inside it would be synced and backed up again).</p>
       <label class="bk-row"><span class="bk-l">How often</span><select class="bk-every"><option value="week"${b.every !== 'day' ? ' selected' : ''}>Once a week</option><option value="day"${b.every === 'day' ? ' selected' : ''}>Once a day</option></select></label>
       <label class="bk-row bk-keep-row"${b.kind === 'git' ? ' hidden' : ''}><span class="bk-l">Keep</span><select class="bk-keep">${[2, 4, 8, 12].map((n) => `<option value="${n}"${n === Number(b.keep) ? ' selected' : ''}>the last ${n}</option>`).join('')}</select></label>
+      <div class="bk-other" hidden><p class="note"></p><button class="btn ghost small bk-here" type="button">Back up this folder instead</button></div>
       <div class="bk-actions"><button class="btn small bk-now" type="button">Back up now</button><span class="note bk-last"></span></div>
     </div>`;
   const $$ = (sel) => $(sel, card);
@@ -1177,8 +1176,12 @@ function backupCard(app) {
     const p = app.backupPrefs();
     $$('.bk-opts').classList.toggle('off', !p.on);
     $$('.bk-keep-row').hidden = p.kind === 'git';
+    const other = app.backupElsewhere(p); // (made for another notes folder: nothing is backed up now)
+    $$('.bk-other').hidden = !other;
+    if (other) $('.note', $$('.bk-other')).innerHTML = `These backups are for <code>${esc(p.root)}</code>. The notes folder open now isn’t backed up.`;
+    $$('.bk-now').disabled = other;
     const when = p.last ? new Date(p.last).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
-    $$('.bk-last').textContent = p.said ? `${p.last ? `Last backup: ${when}. ` : ''}${p.said}` : (p.on ? 'No backup yet.' : '');
+    $$('.bk-last').textContent = p.on && !p.dest ? 'Choose a folder: nothing is backed up yet.' : p.said ? `${p.last ? `Last backup: ${when}. ` : ''}${p.said}` : (p.on ? 'No backup yet.' : '');
   };
   card.addEventListener('change', (e) => {
     const t = e.target;
@@ -1200,6 +1203,12 @@ function backupCard(app) {
       pick: (path) => { $$('.bk-dest').value = path; app.setBackupPrefs({ dest: path }); shut(); paint(); $$('.bk-choose').focus(); },
       cancel: () => { shut(); $$('.bk-choose').focus(); },
     });
+  };
+  $$('.bk-here').onclick = () => { // (with its own backup folder: the other folder's snapshots stay as they are)
+    app.setBackupPrefs({ root: app.summary.root, dest: '', last: 0, said: '' });
+    $$('.bk-dest').value = '';
+    paint();
+    $$('.bk-choose').focus();
   };
   $$('.bk-now').onclick = async () => {
     app.setBackupPrefs({ dest: $$('.bk-dest').value.trim() });

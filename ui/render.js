@@ -490,10 +490,14 @@ function drawBlock(text, depth = 0) {
     // a box only when its "#+END_…" follows (else the line shows as typed, and the rest stays itself)
     const begin = t.match(/^#\+BEGIN_(\w+)/i);
     if (begin && hasEnd(lines, li, begin[1])) { block = { kind: begin[1].toUpperCase(), lines: [], fence: false }; continue; }
-    const sd = t.match(/^(SCHEDULED|DEADLINE):\s*(<.*>)/);
+    const sd = t.match(/^(SCHEDULED|DEADLINE):\s*(<[^>]*>)(.*)$/);
     if (sd) {
       const st = parseStamp(sd[2]);
-      if (st) { dates.push({ kind: sd[1] === 'DEADLINE' ? 'deadline' : 'scheduled', ...st }); continue; }
+      if (st) {
+        dates.push({ kind: sd[1] === 'DEADLINE' ? 'deadline' : 'scheduled', ...st });
+        if (sd[3].trim()) body.push({ text: sd[3].trim() }); // (words written after the date show, never hidden)
+        continue;
+      }
     }
     const tn = tableLines(lines, li);
     if (tn) { body.push({ table: lines.slice(li, li + tn) }); li += tn - 1; continue; }

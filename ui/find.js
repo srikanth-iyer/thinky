@@ -48,7 +48,8 @@ function hiddenSpans(text) {
     else if (begin && hasEnd(lines, li, begin[1])) { box = begin[1].toUpperCase(); out.push([pos, end]); } // as render.js
     else if (box !== null && t.toUpperCase() === '#+END_' + box) { box = null; out.push([pos, end]); }
     else if (drawer || /^:[A-Za-z-]+:$/.test(t)) { out.push([pos, end]); drawer = drawer ? !/^:END:$/i.test(t) : true; }
-    else if (/^(SCHEDULED|DEADLINE):/.test(t) || (PROP.test(l) && hiddenKey(l.match(PROP)[1].toLowerCase()))) out.push([pos, end]);
+    else if (/^(SCHEDULED|DEADLINE):/.test(t)) out.push([pos, pos + (l.match(/^\s*\w+:\s*<[^>]*>/)?.[0].length ?? l.length)]); // (words after the date show)
+    else if (PROP.test(l) && hiddenKey(l.match(PROP)[1].toLowerCase())) out.push([pos, end]);
     else {
       const q = l.match(/^\s*>\s?(\[![\w-]+\][+-]?\s*)?/);
       if (q) out.push([pos, pos + q[0].length]);

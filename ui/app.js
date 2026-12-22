@@ -2,7 +2,7 @@
 // toolbar, background refresh. Lists live in views.js, Settings in settings.js, blocks in
 // editor.js / render.js, floating bits in popups.js.
 
-import { call, today, nowTime, store, isApp, isAndroid, isWebDemo, listen, pageLinkUrl, own, setOwn } from './api.js';
+import { call, today, nowTime, store, isApp, isAndroid, isWebDemo, listen, pageLinkUrl, own, setOwn, sameFolder } from './api.js';
 import { Outline, EDGE, PIN_H, findAgain, caretAgain, foldedIn, lineLook } from './editor.js';
 import { renderBlock, propsHtml, visibleProps, esc, pagesIn, setPropRules } from './render.js';
 import { Suggest, Preview, menu, confirmBox, promptBox, pickDate, place } from './popups.js';
@@ -1795,6 +1795,17 @@ class App {
       ta.addEventListener('focus', () => this.updateToolbar());
       ta.focus();
       this.updateToolbar();
+      // while it's open the page counts as in use (Outline.busy): a change that syncs in is merged with what
+      // is typed here, or asked about, never read under the box and then written over
+      outline.propsBox = ta;
+      const words = () => outline.doc.preamble.replace(/\r\n/g, '\n').replace(/\n+$/, '');
+      outline.propsFresh = () => { // (a merge brought other properties in: Outline.applyMerged)
+        const was = ta.value, now = words(), c = ta.selectionStart;
+        if (now === was.trim()) return;
+        ta.value = now;
+        const at = now.startsWith(was.slice(0, c)) ? c : now.endsWith(was.slice(c)) ? now.length - (was.length - c) : now.length;
+        ta.setSelectionRange(at, at);
+      };
       let snapped = false;
       ta.oninput = () => {
         if (!snapped) { outline.snap(); snapped = true; }
@@ -1806,7 +1817,9 @@ class App {
       ta.onblur = async () => {
         this.textTa = null;
         this.updateToolbar();
+        outline.propsBox = outline.propsFresh = null;
         await outline.flush();
+        if (outline.missed) await outline.reload(); // (what synced in while it was open)
         await this.freshProps(box, outline, props);
       };
     };
@@ -3975,12 +3988,21 @@ class App {
   // Optional, off unless turned on in Settings → Safety → Backups; on the laptop only. While the app
   // is open it checks once an hour (and a minute after the folder opens) whether a backup is due
   // (once a day or once a week); the core makes one only if something changed. Each device keeps
-  // its own choice (the backup folder is a folder on that computer): localStorage "backup".
+  // its own choice (the backup folder is a folder on that computer): localStorage "backup". The choice is
+  // for one notes folder (root: the one open when it was made; from before Dec 22, 2026: the first one a
+  // backup runs for), so another folder opened for a while never pushes the first one's backups out.
   backupPrefs() {
     const b = store.get('backup', {});
-    return { on: false, kind: 'zip', dest: '', every: 'week', keep: 4, last: 0, said: '', ...(b && typeof b === 'object' ? b : {}) };
+    return { on: false, kind: 'zip', dest: '', every: 'week', keep: 4, last: 0, said: '', root: '', ...(b && typeof b === 'object' ? b : {}) };
   }
-  setBackupPrefs(change) { store.set('backup', { ...this.backupPrefs(), ...change }); }
+  setBackupPrefs(change) {
+    const b = this.backupPrefs();
+    store.set('backup', { ...b, root: b.root || this.summary?.root || '', ...change });
+  }
+  /** Are the backups set up for another notes folder than the open one? */
+  backupElsewhere(b = this.backupPrefs()) { return !!b.root && !!this.summary?.root && !sameFolder(b.root, this.summary.root); }
+  /** The backups to look for a lost file in (on, with a folder, for this notes folder), or null. */
+  backupsHere() { const b = this.backupPrefs(); return b.on && b.dest && !isAndroid && !this.backupElsewhere(b) ? b : null; }
   backupSoon() {
     if (isAndroid || this.backupTimer) return;
     this.backupTimer = setInterval(() => this.backupIfDue(), 3600e3);
@@ -3989,6 +4011,11 @@ class App {
   async backupIfDue() {
     const b = this.backupPrefs();
     if (isAndroid || !this.vaultOpen || !b.on || !b.dest) return;
+    if (this.backupElsewhere(b)) {
+      if (this.toldElsewhere !== this.summary.root) this.toast(`Your backups are for another notes folder (${b.root}), so this one isn’t backed up. Settings → Safety can change that.`, 8000);
+      this.toldElsewhere = this.summary.root; // (said once for each folder, until the app is opened again)
+      return;
+    }
     const gap = (b.every === 'day' ? 1 : 7) * 86400e3;
     if (Date.now() - (b.last || 0) < gap - 30 * 60e3) return; // (half an hour's leeway: the hourly check)
     await this.backupNow({ quiet: true });
@@ -4001,9 +4028,12 @@ class App {
     let r;
     try { r = await call('backup_now', { kind: b.kind, dest: b.dest, keep: b.keep, push: true, stamp }); } catch (e) { r = { status: 'failed', message: String(e?.message ?? e) }; }
     const said = r.status === 'failed' ? `Backup failed: ${r.message}` : r.message;
-    this.setBackupPrefs({ ...(r.status === 'failed' ? {} : { last: Date.now() }), said, saidAt: Date.now() });
-    if (!quiet || r.status === 'failed') this.toast(said, r.status === 'failed' ? 8000 : 3000);
-    if (r.warning) this.toast(`Backup: ${r.warning}`, 10000);
+    // an upload that didn't work isn't a finished backup: tried again at the next hourly look, and said
+    // at most once a day meanwhile (Settings shows it all the time)
+    const again = quiet && r.not_uploaded && Date.now() - (b.toldUp || 0) < 86400e3;
+    this.setBackupPrefs({ ...(r.status === 'failed' || r.not_uploaded ? {} : { last: Date.now() }), said, saidAt: Date.now(), toldUp: !r.not_uploaded ? 0 : again ? b.toldUp : Date.now() });
+    if ((!quiet && !r.not_uploaded) || r.status === 'failed') this.toast(said, r.status === 'failed' ? 8000 : 3000);
+    if (r.warning && !again) this.toast(`Backup: ${r.warning}`, 10000);
     return r;
   }
 

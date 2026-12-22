@@ -112,12 +112,12 @@ under 4 GB), `thinky-backups.json` holds the fingerprint and file list of what t
 reading one (`zip_walk`) checks every number against the file (review claim 8); `backup_git`: `mirror`
 into a git clone outside the notes folder (same size and time to the nanosecond = unchanged, else compared;
 each copy takes its file's time; the repository's own `.gitignore`/`.gitattributes`/README*/`.github/` are
-never removed, `repo_own`), add/commit/push via the `git` program, a failed push is retried next
-time; both refuse a folder inside the notes folder (`real_path` + `holds`: the real path also for a folder
+never removed, `repo_own`) (Dec 22, 2026, review finding 9: into a folder that isn't a copy of the notes it is refused, `is_notes_copy`; a file there that isn't a note and that git hasn't saved stops it, `unsaved_there`; ones git ignores stay; LICENSE counts as the repository's own), add/commit/push via the `git` program, a failed push is retried (finding 10: `not_uploaded` and a warning; `backupNow` then leaves `last` alone, so the hourly look
+tries again, and says it at most once a day); both refuse a folder inside the notes folder (`real_path` + `holds`: the real path also for a folder
 not made yet, in any capitals on Windows/macOS) and a notes folder with no notes; logseq/.safety-* is left
 out; `backup_now_at(root, …)` runs without the App (A2: the shell can let the App's lock go); ≥ 20 (or a tenth) gone →
 warning; `find_in_backup`/`restore_from_backup` with create_new), dispatch `backup_now`/`backup_find`/
-`backup_restore`; UI `App.backupNow`/`backupIfDue` (hourly check, day/week, localStorage `backup` per device),
+`backup_restore`; UI `App.backupNow`/`backupIfDue` (hourly check, day/week, localStorage `backup` per device, with the notes folder it is for, `root` (finding 11: another folder open → nothing is backed up, said once; `backupElsewhere`, Settings' "Back up this folder instead")),
 Settings → Safety `backupCard` (not on Android), Missing pictures' "Found in your backup: restore". Its Choose… (`folderPicker` mode 'choose'; since Build 50, he asked Nov 18): with the GitHub kind a git clone that looks like a notes folder (a copy of the notes, so it has `pages`) can be used unless it is the open notes folder (`app.summary.root`) or inside a notes folder; a notes folder with no `.git`, and with the zip kind any notes folder, stay refused. Tested by t30_build50 (Build 50, 0.5.11). Android:
 `SelectionCaptureActivity.kt` (PROCESS_TEXT, translucent, closes once the words are written; `LeanCore.addSelected` →
 android_capture.rs `plain` → `clip::guard(clip::defuse(…))` → `capture_to_usual`), manifest entry in android_overlay.py,
@@ -553,3 +553,12 @@ open `aiMenu` (he asked: a curious click mustn't start the AI): `menu()` with `t
 clips at its edge) the outline ends 8px sooner and the ✦ sits at `right: -14px` (it was cut off in every look, Paper most).
 Ideas came partly from Tine (an open-source Logseq-compatible outliner, also Tauri + Rust; AGPL, so
 ideas only, never its code). Not picked: a camera button, bigger to-do boxes, Tine's sidebar counts.
+Build 68 (0.7.1; findings 3 to 12 of the independent review of Dec 22, 2026, tested by t47_dec22_review and core tests/backup.rs):
+editor.js `isDate`: a SCHEDULED/DEADLINE line with nothing after its date belongs to its note as its properties do (`contentEnd`,
+`split`, `joinInto`); words written after a date are words: drawn (render.js), found (find.js), kept by a new date (`editDate`) and
+by ticking (task.rs `complete`). `setText` leaves the caret where it is when only what follows it changed. `inCode`: Enter in a
+code block is a new line, and a paste there is plain words. ↑/↓ leave a note from its first/last row on screen (`caretRect(ta, at)`,
+which now lays out the words after the caret too). `copied`/`copyNotes`/`pasteOwn`: notes copied or cut here paste back as the
+same notes while the clipboard still holds their text (a copy without its id). `afterRemove` selects the note shown before;
+folding calls `keepSelShown`. A page's open properties box counts as in use (`propsBox` in `busy`; `propsFresh` shows a merge in it;
+`missed` = the file changed meanwhile, read when it closes).

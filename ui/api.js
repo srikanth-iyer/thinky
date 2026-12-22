@@ -79,6 +79,12 @@ export function assetUrl(rel) {
   return '/vault/' + decoded.split('/').map(encodeURIComponent).join('/');
 }
 
+/** Are two paths the same folder, as Windows compares them (any capitals, either slash)? */
+export const sameFolder = (a, b) => {
+  const norm = (p) => p.replace(/[\\/]+$/, '').replace(/\\/g, '/').toLowerCase();
+  return !!a && !!b && norm(a) === norm(b);
+};
+
 export const store = {
   get(k, def) { try { const v = localStorage.getItem(k); return v === null ? def : JSON.parse(v); } catch { return def; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
