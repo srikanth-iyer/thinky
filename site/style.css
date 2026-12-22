@@ -23,7 +23,7 @@
 html { color-scheme: light dark; }
 body {
   margin:0; background-color:var(--s-bg); color:var(--s-text); font:17px/1.65 var(--s-body);
-  /* a look's own paper (Paper's dots, Automaton's rule 30), as in the app */
+  /* a look's own paper (Paper's dots), as in the app */
   background-image:var(--page-image, none); background-size:var(--page-image-size, auto); background-attachment:fixed;
 }
 main { max-width:680px; margin:0 auto; padding:40px 16px 40px; }

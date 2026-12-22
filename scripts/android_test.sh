@@ -167,8 +167,8 @@ fi
 ensure_app
 # 4. a page with linked references, in another look
 if [ -n "$SOCK" ]; then
-  run $CDP eval "(async () => { const a = window.leanApp; a.setSkin('automaton'); a.go('page', 'Sourdough Bread'); await new Promise(r => setTimeout(r, 2000)); return { title: document.querySelector('h1.page-title')?.textContent, refs: document.querySelectorAll('.refgrp').length, blocks: document.querySelectorAll('.outline .blk').length }; })()"
-  sleep 1; shot 06-page-automaton
+  run $CDP eval "(async () => { const a = window.leanApp; a.setSkin('calm'); a.go('page', 'Sourdough Bread'); await new Promise(r => setTimeout(r, 2000)); return { title: document.querySelector('h1.page-title')?.textContent, refs: document.querySelectorAll('.refgrp').length, blocks: document.querySelectorAll('.outline .blk').length }; })()"
+  sleep 1; shot 06-page-calm
   run $CDP eval "(async () => { window.leanApp.setSkin('sticker'); window.leanApp.go('journals'); await new Promise(r => setTimeout(r, 2000)); return document.querySelectorAll('.sheet').length; })()"
   sleep 1; shot 07-journals-sticker
 fi
@@ -279,7 +279,7 @@ if [ -n "$SOCK" ]; then
   #     background, title, "+", empty line and a note's row, and the one-tap "+" (drawn), as the
   #     test-build-only LeanAndroid.testWidgetColors() makes them from the same RemoteViews the home
   #     screen gets, against the look's own colours (--surface, --ink, --ink-faint, --accent)
-  WIDGET=$($CDP eval "(async () => { const s = (ms) => new Promise(r => setTimeout(r, ms)); const out = []; for (const id of ['plainnight', 'plainteal', 'paper', 'automaton', 'plain']) { window.leanApp.setSkin(id); await s(500); const css = getComputedStyle(document.documentElement); const want = (k) => css.getPropertyValue(k).trim().toLowerCase(); out.push({ id, want: { bg: want('--surface'), ink: want('--ink'), faint: want('--ink-faint'), accent: want('--accent') }, got: JSON.parse(window.LeanAndroid.testWidgetColors()) }); } return out; })()" | tr -d '\r')
+  WIDGET=$($CDP eval "(async () => { const s = (ms) => new Promise(r => setTimeout(r, ms)); const out = []; for (const id of ['plainnight', 'plainteal', 'paper', 'calm', 'plain']) { window.leanApp.setSkin(id); await s(500); const css = getComputedStyle(document.documentElement); const want = (k) => css.getPropertyValue(k).trim().toLowerCase(); out.push({ id, want: { bg: want('--surface'), ink: want('--ink'), faint: want('--ink-faint'), accent: want('--accent') }, got: JSON.parse(window.LeanAndroid.testWidgetColors()) }); } return out; })()" | tr -d '\r')
   log "widget colours, per look: $WIDGET"
 
   # 7c. the journal widget draws notes as the app does (Build 46): a note's formatting, put through a

@@ -9,7 +9,7 @@ try {
   var mode = get1('lookMode'), day = get1('skinDay'), night = get1('skinNight');
   var nightNow = mode === 'dark' || (mode === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
   if (mode && day && night) skin = nightNow ? night : day;
-  skin = { grimoire: 'calm', screenplay: 'plain', azulejo: 'thinky' }[skin] || skin;
+  skin = { grimoire: 'calm', screenplay: 'plain', azulejo: 'thinky', automaton: 'thinky' }[skin] || skin;
   // the website's demo has only Plain and Plain night (app.js WEB_LOOKS)
   if (document.documentElement.hasAttribute('data-web-demo') && skin !== 'plain' && skin !== 'plainnight') skin = (mode ? nightNow : matchMedia('(prefers-color-scheme: dark)').matches) ? 'plainnight' : 'plain';
   document.documentElement.dataset.skin = skin;

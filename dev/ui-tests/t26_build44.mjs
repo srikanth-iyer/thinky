@@ -50,7 +50,7 @@ import fs from 'node:fs';
 {
   const { browser, page, errors } = await open({ look: 'thinky' });
   const looks = await lookIds(page);
-  check(looks.length === 12 && !looks.includes('azulejo'), '12 looks, Azulejo taken out', looks.join(','));
+  check(looks.length === 11 && !looks.includes('azulejo') && !looks.includes('automaton'), '11 looks, Azulejo and Automaton taken out', looks.join(','));
   const low = async () => page.evaluate(() => {
     const lum = (c) => { const [r, g, b] = c.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
     const cv = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
@@ -83,7 +83,7 @@ import fs from 'node:fs';
       for (const x of await low()) bad.push(`${id} ${h}: ${x}`);
     }
   }
-  check(bad.length === 0, 'every word on the Journals list, a page, To-dos and All pages reads at 4.5:1 or better (3:1 for large words) in all 12 looks', bad.slice(0, 12).join('\n'));
+  check(bad.length === 0, 'every word on the Journals list, a page, To-dos and All pages reads at 4.5:1 or better (3:1 for large words) in all 11 looks', bad.slice(0, 12).join('\n'));
   check(errors.length === 0, 'no script errors (contrast)', errors.join('\n'));
   await browser.close();
 }

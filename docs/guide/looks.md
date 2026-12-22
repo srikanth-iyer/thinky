@@ -8,19 +8,15 @@ search `docs/guide/`.
   and never names a skin. Tokens inherit, so a sample with `data-skin` shows that look anywhere: the
   sidebar's Look button opens a list with small samples, Settings shows large previews. Add a look:
   token block + entry in `SKINS` (app.js: id, name, note, `dark: true` for a night look, `pair` = the other half of its family). Images live in `ui/skins/`. Looks: Plain, Plain night (near-black), Plain teal (Logseq's dark blue-green),
-  Calm, Night, Paper, Sticker, Sticker night (from the first mockups), thinky night (Build 39), Automaton (a rule 30
-  pattern around the cards), Calm plain (Calm without cards on a white page, a hairline between days); Azulejo went in Build 44. thinky (Build 32: the logo's
+  Calm, Night, Paper, Sticker, Sticker night (from the first mockups), thinky night (Build 39),
+  Calm plain (Calm without cards on a white page, a hairline between days); Azulejo went in Build 44, Automaton in 0.7.1 (he asked, Dec 22; both open as thinky). thinky (Build 32: the logo's
   colours laid out like Calm plain (the maintainer asked: a white page, no cards, a hairline between days; the menu a hint of
   cream #F4F2EE; the cream page was "too creamy"), ink #1D1A2E, its in-app icon an ink tile, accent #C2331A (a deeper red from the spark, so
   words in it read ≥4.5:1; the spark's own red stays `--spark`), ink-blue links with a red line, Inter; the scribble
   faint low in the sidebar, `ui/skins/thinky-corner.svg` as `--side-art` (Build 44: in room of its own, `.side-art`; no `--` in SVG comments: XML
   refuses it); its name is drawn as the wordmark where looks are listed (`SKINS` `word: true`, `lookName`)). Grimoire was
   taken out (Build 32, the maintainer asked): a saved "grimoire" opens as Calm (`setSkin`'s fallback, and boot.js's
-  small map of removed looks before the first paint). Automaton (refined, Build 32): a stronger
-  ultramarine (#1E56E6, also in `ui/skins/rule30.svg`, a real rule 30, rows fading 1→.3, round 2),
-  the rule 30 pattern on the page around plain white cards (round 3, the maintainer's pick of two: `--page-image` =
-  rule30.svg tiled at 576×38, twice its size, under a .72 wash of the #F5F5F6 page colour; no grid, no
-  `--sheet-band`), square dots, the weekday in the blue (`--weekday-ink`). Plain is
+  small map of removed looks before the first paint). Plain is
   Logseq 0.10.9's default light theme (its "logseq" colours: page #FCFCFC, words #171717, links
   #1B6898 with no underline, dots rgba(199,199,199,.8) 6px, guide rgba(46,27,5,.08), hairline #DBDBDB,
   properties #F3F3F3, sidebar #F8F8F8, date 36px weight 500), Plain teal its default dark one (#002B36,
@@ -46,9 +42,9 @@ search `docs/guide/`.
   (Logseq's); the colour picked in Settings overrides every look's. Looks and the Logseq feel are
   tested by t15_looks (every look's today and done line, Plain's numbers, hover, cursors, properties,
   Page links, sidebar, phone) and t16_looks (Build 32: thread-line gaps in pixels, Plain's accent, no
-  Grimoire, Automaton, the phone's even sides in every look) and t16_looks2 (round 2: soft raised
+  Grimoire, the phone's even sides in every look) and t16_looks2 (round 2: soft raised
   shadows, round 1's reference wells, Paper's grid on the sidebar, Calm's day gap, lines under wrapped
-  notes, Automaton's neutral page and pattern).
+  notes).
 - Starting fresh (Build 32; `ui/welcome.js`, settings.js `folderPicker`, core `start.rs`; t16_start):
   with no notes folder ever chosen (localStorage `vault` empty) the app opens at `#/welcome` (tabs.js
   `start`, and `App.draw` sends other places there; a chosen folder that can't be opened still goes to

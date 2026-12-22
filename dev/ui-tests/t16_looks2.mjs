@@ -3,10 +3,8 @@
 // round 1's firmer inset (round 3: he asked for it back),
 // Paper without the dot grid under the notes (it moved to the sidebar, faint), Calm's day cards closer
 // together, a note's own thread line starting a fixed gap under its dot even when its words wrap
-// (headings too, and on a phone), Automaton on a neutral background with the rule 30 pattern around
-// plain cards (round 3: his pick, version B).
+// (headings too, and on a phone).
 import { open, check, failures, sleep, write, SHOTS, BASE } from './lib.mjs';
-import fs from 'node:fs';
 
 write('pages/Wrapped.md', '- A parent note whose words are long enough to wrap onto a second and even a third line on a laptop window, so the line under its dot must not wait for its last line before it starts\n'
   + '\t- its child\n\t- and another\n- ## A heading with children\n\t- under the heading\n- Last note\n');
@@ -25,13 +23,13 @@ const layers = (s) => s === 'none' ? [] : [...s.matchAll(/(?:rgba?\([^)]*\)|#\w+
   .map((m) => ({ x: +m[1], y: +m[2], blur: +m[3], inset: !!m[4] }));
 
 // ---------- shadows: the raised sheets soft and diffused, no hard lines; the reference wells as in round 1 ----------
-for (const id of ['calm', 'calmplain', 'night', 'paper', 'automaton']) {
+for (const id of ['calm', 'calmplain', 'night', 'paper']) {
   await look(id, '#/page/Tobias%20Wren%20Okafor');
   const s = await page.evaluate(() => ({ sheet: getComputedStyle(document.querySelector('.sheet.page')).boxShadow, refs: getComputedStyle(document.querySelector('.refgrp')).boxShadow }));
   const sh = layers(s.sheet), rf = layers(s.refs);
   if (id !== 'calmplain') check(sh.length >= 2 && sh.every((l) => l.blur >= 3 && !l.inset) && sh.some((l) => l.y >= (id === 'calm' || id === 'paper' ? 3 : 6)), `${id}: the sheet is raised by soft shadows only (every layer blurred ≥ 3px, no hard offset; Calm and Paper sit lower since Build 53)`, s.sheet);
   const well = { calm: 'rgba(26, 33, 48, 0.18) 0px 3px 6px -2px inset', calmplain: 'rgba(26, 33, 48, 0.14) 0px 3px 6px -2px inset', night: 'rgba(0, 0, 0, 0.38) 0px 2px 5px 0px inset',
-    paper: 'rgba(70, 50, 20, 0.08) 0px 1px 3px 0px inset', automaton: 'rgba(23, 32, 51, 0.15) 0px 3px 6px -2px inset' }[id];
+    paper: 'rgba(70, 50, 20, 0.08) 0px 1px 3px 0px inset' }[id];
   check(rf.some((l) => l.inset) && s.refs.startsWith(well), `${id}: the reference box pressed in as in round 1 (its inner shade at the top)`, s.refs);
 }
 await look('sticker', '#/journals');
@@ -74,27 +72,6 @@ for (const id of ['plain', 'calm', 'paper']) {
 }
 await page.screenshot({ path: SHOTS + '/t16-wrapped-lines.png' });
 
-// ---------- Automaton: no blue tint behind; the rule 30 pattern around plain cards (no band, no grid) ----------
-await look('automaton', '#/journals');
-const au = await page.evaluate(() => ({ body: getComputedStyle(document.body).backgroundColor, side: getComputedStyle(document.querySelector('#side')).backgroundColor,
-  grid: getComputedStyle(document.body).backgroundImage, band: getComputedStyle(document.querySelector('.sheet.day')).backgroundImage }));
-const rgb = (c) => (c.match(/[\d.]+/g) || []).slice(0, 3).map(Number);
-const neutral = (c) => { const [r, g, b] = rgb(c); return Math.max(r, g, b) - Math.min(r, g, b) <= 3; };
-check(neutral(au.body) && neutral(au.side) && au.grid.includes('rule30.svg') && !au.grid.includes('linear-gradient(90deg') && !au.band.includes('rule30.svg'), 'Automaton: a neutral page and sidebar, the rule 30 pattern on the page around the cards, no grid, no band on the cards', JSON.stringify(au));
-const card = await page.evaluate(() => { const s = document.querySelector('.sheet.day'), c = getComputedStyle(s); return { bg: c.backgroundColor, top: Math.round(parseFloat(c.paddingTop)) }; });
-check(card.bg === 'rgb(255, 255, 255)', 'Automaton: the cards plain white', JSON.stringify(card));
-const svg = fs.readFileSync(new URL('../../ui/skins/rule30.svg', import.meta.url), 'utf8');
-const op = [...svg.matchAll(/fill-opacity='([\d.]+)'/g)].map((m) => +m[1]);
-check(op[0] === 1 && op.at(-1) >= 0.3, 'Automaton: the pattern’s rows strong to faint (1 down to .3)', op.join(','));
-// a heading that sits on the pattern (a page's Linked references) gets a plain band (he said yes, round 3)
-await look('automaton', '#/page/Tobias%20Wren%20Okafor');
-await page.waitForSelector('.view > .sec > .sec-h');
-const band = await page.evaluate(() => { const c = getComputedStyle(document.querySelector('.view > .sec > .sec-h')); return { bg: c.backgroundColor, pad: c.paddingLeft }; });
-check(band.bg !== 'rgba(0, 0, 0, 0)' && parseFloat(band.pad) > 0, 'Automaton: headings on the pattern sit on a plain band', JSON.stringify(band));
-await look('calm', '#/page/Tobias%20Wren%20Okafor');
-await page.waitForSelector('.view > .sec > .sec-h');
-const noBand = await page.evaluate(() => getComputedStyle(document.querySelector('.view > .sec > .sec-h')).backgroundColor);
-check(noBand === 'rgba(0, 0, 0, 0)', 'other looks: no band', noBand);
 const errs1 = [...errors];
 await browser.close();
 

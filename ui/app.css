@@ -637,9 +637,6 @@ a.tag .hash { display: var(--hash); }
 .sec { margin-top: 34px; }
 .sec-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin: 0 0 12px; font-size: var(--fs-read); font-weight: 600; font-family: var(--sec-font); line-height: 1.4; }
 .sec-h .n { font-weight: 400; color: var(--ink-faint); font-size: var(--fs-sub); }
-/* a heading that sits on the page itself, outside the cards (a page's references, tagged pages): a soft plain
-   band behind it where the look draws a pattern there (Automaton, he asked, Oct 29); none by default */
-.view > .sec > .sec-h { background: var(--sec-band, transparent); padding: var(--sec-band-pad, 0); border-radius: var(--sec-band-radius, 0); }
 /* each page's references in a box of its own (he asked, Oct 27: they read as one document), sunken
    into the page like a well rather than raised like a card (Oct 28: Calm's references sat on the
    tinted background; now their words are on a canvas): tokens --refgrp-* per look. Its name heads it,
@@ -1299,7 +1296,7 @@ html.welcome #topbar:not(.has-winctl) { display: none; }
 .skin-card .stage .page-title { font-size: 34px; } /* (the date on one line in the small preview) */
 /* (Build 39) previews out of view aren't drawn until scrolled to: Settings → Look opens at once */
 .skin-card { content-visibility: auto; contain-intrinsic-size: auto 220px; }
-/* phones: two previews to a row, smaller, so the twelve looks take half the scrolling */
+/* phones: two previews to a row, smaller, so the looks take half the scrolling */
 @media (max-width: 520px) {
   .skin-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .skin-card { contain-intrinsic-size: auto 170px; }

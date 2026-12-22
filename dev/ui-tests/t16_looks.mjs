@@ -3,7 +3,7 @@
 // pixels drawn), Plain's accent in its links'
 // blue (ticked boxes, quotes' bar, the logo, icons, the sidebar's current place, buttons), Plain night
 // and Plain teal in theirs, a link colour picked in Settings carrying Plain's accent along, Grimoire
-// taken out (a saved Grimoire opens as Calm, before the first paint too), Automaton's stronger blue,
+// taken out (a saved Grimoire opens as Calm, before the first paint too),
 // and the phone's even sides (the space left of the dots = the space right of the words).
 import { open, check, failures, sleep, write, SHOTS, BASE } from './lib.mjs';
 import zlib from 'node:zlib';
@@ -37,7 +37,7 @@ function decode(buf) {
   return { w, h, px: (x, y) => [...out.subarray(y * stride + x * ch, y * stride + x * ch + 3)] };
 }
 
-const LOOKS = ['plain', 'plainnight', 'plainteal', 'calm', 'calmplain', 'night', 'paper', 'sticker', 'stickernight', 'automaton'];
+const LOOKS = ['plain', 'plainnight', 'plainteal', 'calm', 'calmplain', 'night', 'paper', 'sticker', 'stickernight'];
 
 // ---------- Grimoire taken out: a saved Grimoire opens as Calm, from the first paint ----------
 let { browser, page, errors } = await open();
@@ -51,7 +51,7 @@ check(await page.evaluate(() => [document.documentElement.dataset.skin, localSto
 await page.locator('#side [data-a="looks"]').click();
 await sleep(200);
 const listed = await page.evaluate(() => [...document.querySelectorAll('.pop.looks [data-look]')].map((b) => b.dataset.look));
-check(listed.length === 12 && !listed.includes('grimoire') && !listed.includes('azulejo') && LOOKS.every((l) => listed.includes(l)), 'the Look list has 12 looks (thinky and thinky night added), no Grimoire, no Azulejo', listed.join(','));
+check(listed.length === 11 && !listed.includes('grimoire') && !listed.includes('azulejo') && !listed.includes('automaton') && LOOKS.every((l) => listed.includes(l)), 'the Look list has 11 looks (thinky and thinky night added), no Grimoire, Azulejo or Automaton', listed.join(','));
 await page.keyboard.press('Escape');
 
 const look = async (id, hash = '#/page/Thread%20test') => {
@@ -96,7 +96,7 @@ async function measure(p, text) {
     stopsAtLastWords: +(end - g.lastEnd).toFixed(1), solid: on.length === on.at(-1) - on[0] + 1 };
 }
 const before = { plain: { gapTop: 4, gapBottom: 11 }, calm: { gapTop: 4, gapBottom: 11 } }; // (Build 31, measured the same way)
-for (const id of ['plain', 'calm', 'plainnight', 'sticker', 'automaton']) {
+for (const id of ['plain', 'calm', 'plainnight', 'sticker']) {
   await look(id);
   for (const [t, what] of [['Reading', 'a top note'], ['Starters', 'a note 2 levels in']]) {
     const m = await measure(page, t);
@@ -166,15 +166,6 @@ a = await accent();
 check(a.link === 'rgb(170, 51, 85)' && a.tick === a.link, 'Plain: a link colour picked in Settings is its accent too', JSON.stringify(a));
 await page.evaluate(() => localStorage.removeItem('linkColor'));
 
-// ---------- Automaton: a stronger blue, labels in the blue ----------
-await look('automaton', '#/journals');
-const au = await page.evaluate(() => ({
-  accent: getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(),
-  weekday: getComputedStyle(document.querySelector('.weekday')).color, band: getComputedStyle(document.querySelector('.sheet.day')).backgroundImage,
-  dot: getComputedStyle(document.querySelector('.sheet .blk > .bul'), '::after').backgroundColor,
-}));
-check(au.accent.toUpperCase() === '#1E56E6' && au.weekday === 'rgb(30, 86, 230)' && /^color\(srgb 0\.117647 0\.337255 0\.901961 \/ 0\.4\d\)$/.test(au.dot) && !au.band.includes('rule30.svg'), 'Automaton: a stronger blue for its day labels, its dots the same blue softened (Build 39) (its rule 30 is on the page now, not a band: t16_looks2)', JSON.stringify(au));
-await page.screenshot({ path: SHOTS + '/t16-automaton.png' });
 const errs1 = [...errors];
 await browser.close();
 

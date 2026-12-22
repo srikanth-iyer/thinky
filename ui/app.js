@@ -35,7 +35,6 @@ const ALL_SKINS = [
   { id: 'sticker', name: 'Sticker', note: 'The Board’s sticker look: bold outlines', pair: 'stickernight' },
   { id: 'stickernight', name: 'Sticker night', dark: true, note: 'Sticker, dimmed for evenings', pair: 'sticker' },
   { id: 'paper', name: 'Paper', note: 'Dot-grid paper, serif writing, highlighter' },
-  { id: 'automaton', name: 'Automaton', note: 'Lab notes on a rule 30 pattern' },
 ];
 /** Online (the website and its demo) only Plain and Plain night, picked as Light, Dark or System (he
  *  asked, Nov 25); the app has them all. web/site-looks.mjs reads this list for the website too. */
@@ -48,8 +47,8 @@ const SKIN_IDS = new Set(SKINS.map((s) => s.id));
 export const lookName = (s) => (s.word ? BRAND.word + (s.after ? ' ' + esc(s.after) : '') : esc(s.name));
 const skinOf = (id) => SKINS.find((s) => s.id === id);
 /** Looks that were taken out open as another (boot.js has the same list for the first paint): Grimoire
- *  (Build 32) as Calm, Azulejo (Build 44, he asked) as thinky. */
-const REMOVED = { grimoire: 'calm', screenplay: 'plain', azulejo: 'thinky' };
+ *  (Build 32) as Calm, Azulejo (Build 44, he asked) and Automaton (0.7.1, he asked) as thinky. */
+const REMOVED = { grimoire: 'calm', screenplay: 'plain', azulejo: 'thinky', automaton: 'thinky' };
 const kept = (id) => REMOVED[id] || id;
 /** Light / Dark / Match system and the two looks (localStorage lookMode, skinDay, skinNight; boot.js
  *  works out the same before the first paint). Before Build 39 there was one look, `skin`: a night one

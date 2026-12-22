@@ -278,37 +278,6 @@
   --refgrp-border: 2px solid #6E6880; --refgrp-radius: 14px; --refgrp-shadow: inset 3px 3px 0 rgba(0,0,0,.28); --refgrp-line: 1.5px solid var(--line-soft);
 }
 
-/* Automaton — lab notes laid on a rule 30 pattern: the automaton's cells fill the page around plain
-   white sheets (he picked this, Oct 29: the pattern behind the cards, no band on them, no grid), on a
-   neutral light grey; square dots like a cellular automaton's cells, clean sans text with small
-   typewriter labels in strong ultramarine. The pattern is ui/skins/rule30.svg tiled at twice its size
-   (so the cells read as cells; its rows fade, so the tiles make soft blue bands), washed back with a
-   pale layer of the page colour so the sheets stand out */
-[data-skin="automaton"] {
-  --bullet-strength: 48%; --guide-strength: 58%;
-  /* the app's icon in this look */ --logo-tile: #E1E9FD; --logo-ink: #1E56E6; --logo-spark: #FF4B2B;
-  --bg: #F5F5F6; --surface: #FFFFFF; --surface-2: #F2F5FE;
-  --ink: #0F1B3A; --ink-soft: #3B4A6B; --ink-faint: #646F89; /* ≥ 4.5:1 (Build 44; was #74819F) */
-  --line: #C7D2EE; --line-soft: #E0E7F7;
-  --accent: #1E56E6; --accent-tint: #E1E9FD;
-  --link: #1E56E6; --link-line: rgba(30,86,230,.32);
-  --tag-bg: #E1E9FD; --tag-ink: #1A47C2; --tag-radius: 3px;
-  --mark-bg: #D5F2E2; --edit-bg: #F3F6FE; --guide-ink: #D3DCF3; --bullet-ink: #1E56E6;
-  --bullet-ring: color-mix(in srgb, var(--accent) 22%, transparent);
-  --page-image: linear-gradient(rgba(245,245,246,.72), rgba(245,245,246,.72)), url(skins/rule30.svg);
-  --page-image-size: auto, 576px 38px; --side-bg: rgba(245,245,246,.94);
-  --sec-band: rgba(245,245,246,.94); --sec-band-pad: 6px 10px; --sec-band-radius: 8px; /* headings on the pattern get a plain band */
-  --sheet-border: 1px solid #C7D2EE; --sheet-radius: 6px;
-  --sheet-shadow: 0 1px 3px rgba(15,27,58,.06), 0 6px 16px -4px rgba(15,27,58,.08), 0 18px 36px -16px rgba(15,27,58,.22);
-  --box-bg: var(--surface-2); --box-border: 1px solid var(--line-soft);
-  --title-weight: 600; --title-tracking: -0.02em;
-  --font-title: "IBM Plex Sans", system-ui, sans-serif;
-  --weekday-font: var(--font-mono); --weekday-style: normal; --weekday-transform: uppercase; --weekday-ink: var(--accent); --font-label: var(--font-mono);
-  --bullet-w: 6px; --bullet-h: 6px; --bullet-radius: 1px;
-  --btn-radius: 6px; --check-radius: 2px; --check-border: 1.6px solid #8D9AB8;
-  --refgrp-radius: 8px; --refgrp-shadow: inset 0 3px 6px -2px rgba(23,32,51,.15), inset 0 1px 1px rgba(23,32,51,.06), 0 1px 0 #fff;
-}
-
 /* Plain — Logseq's own look (0.10's default light theme, "logseq" colours): an off-white page, no
    cards, a thin grey line between days, near-black words in Inter (Segoe UI when Inter isn't
    installed: nothing is bundled), muted blue links with no underline, small light-grey dots, a faint
