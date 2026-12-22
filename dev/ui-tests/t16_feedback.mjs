@@ -12,7 +12,7 @@ await go(page, '#/settings/help');
 await page.waitForSelector('.fb .fb-msg');
 await page.evaluate(() => { window.__opened = []; window.open = (u) => { window.__opened.push(String(u)); return null; }; });
 const order = await page.evaluate(() => [...document.querySelectorAll('.set-panel:not([hidden]) .card > h2')].map((x) => x.textContent.trim()).join('|'));
-check(order === 'Send feedback|Problems log', 'Help: Send feedback, then the problems log (Build 48; About keeps the version and updates)', order);
+check(order === 'Learn|Send feedback|Problems log', 'Help: Learn (Dec 22), Send feedback, then the problems log (Build 48; About keeps the version and updates)', order);
 check(!(await page.$('.fb .fb-mail')) && !(await page.$('.fb .fb-log')), 'no email box, no problems-log tick: nothing personal is added');
 
 console.log('an empty message opens nothing');

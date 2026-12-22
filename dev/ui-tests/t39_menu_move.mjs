@@ -122,7 +122,7 @@ check(await page.locator('.pop.menu button', { hasText: 'History' }).count() ===
 await page.keyboard.press('Escape');
 await sleep(150);
 await page.locator('.sheet.zoomed-in .crumbs a', { hasText: 'Sourdough Bread' }).first().click();
-await page.waitForFunction(() => !document.querySelector('.sheet.zoomed-in'));
+await page.waitForFunction(() => document.querySelector('.sheet.page:not(.zoomed-in) .page-head')); // (not the moment between the two)
 check(await page.locator('.page-head').first().isVisible(), 'its page name goes back to the whole page, title and all');
 
 check(errors.length === 0, 'no script errors', errors.join('\n'));

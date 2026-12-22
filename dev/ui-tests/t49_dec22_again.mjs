@@ -1,0 +1,136 @@
+// What the second look at the Dec 22 fixes found (t47_dec22_review has the first; each made to happen before it was fixed):
+//  1. a date picked again with the caret below the old one put the caret inside the date;
+//  2. Enter above a code block took a SCHEDULED line out of the code;
+//  3. a property that synced in while an empty line was ready in the properties box joined what was typed next;
+//  4. cut, Undo, then paste on another page gave two notes one id;
+//  5. Enter in a line that is all inline code;
+//  6. an automatic backup that is refused said so every hour (the core's side: core/tests/backup.rs).
+import fs from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { open, check, failures, sleep, go, editBlock, read, write, readWhen, DIR } from './lib.mjs';
+
+const ID = '11111111-2222-4333-8444-555555555555';
+write('pages/Again1.md', '- TODO a\n  more words\n  SCHEDULED: <2026-12-22 Tue>\n- end\n');
+write('pages/Again2.md', '- TODO a\n  SCHEDULED: <2026-12-22 Tue> old words\n  DEADLINE: <2026-12-25 Fri>\n- end\n');
+write('pages/Again3.md', '- TODO code\n  ```\n  SCHEDULED: <2026-12-22 Tue>\n  key:: x\n  ```\n- end\n');
+write('pages/Again4.md', 'tags:: idea\n\n- a note\n');
+write('pages/Again5.md', `- wood\n  id:: ${ID}\n- stays\n`);
+write('pages/Again6.md', '- here\n');
+write('pages/Again7.md', '- first\n  ```whole line```\n- end\n');
+
+const { browser, page, errors } = await open();
+await page.clock.setFixedTime(new Date('2026-12-22T12:00:00'));
+const key = async (...ks) => { for (const k of ks) { await page.keyboard.press(k); await sleep(60); } };
+const file = (f, ok) => readWhen(`pages/${f}.md`, ok);
+const out = () => key('Escape', 'Escape');
+const tomorrow = async () => {
+  await page.keyboard.type(' /scheduled');
+  await sleep(300);
+  await key('Enter');
+  await page.waitForSelector('.quick button');
+  await page.locator('.quick button', { hasText: 'Tomorrow' }).click();
+  await sleep(200);
+};
+
+console.log('1. another date, the old one below the caret');
+await go(page, '#/page/Again1');
+await editBlock(page, 'more words');
+await key('Control+Home', 'ArrowDown', 'End');
+await tomorrow();
+await page.keyboard.type('XX');
+let t = await file('Again1', (x) => /XX/.test(x));
+check(/SCHEDULED: <2026-12-23 Wed>\n/.test(t) && /more words *XX/.test(t), 'typing goes on where it was, not inside the date', t);
+await out();
+await go(page, '#/page/Again2');
+await editBlock(page, 'old words');
+await key('Control+Home', 'ArrowDown', 'End');
+await tomorrow();
+await page.keyboard.type('XX');
+t = await file('Again2', (x) => /XX/.test(x));
+check(/SCHEDULED: <2026-12-23 Wed>\n/.test(t) && /DEADLINE: <2026-12-25 Fri>/.test(t) && /old words *XX/.test(t), 'also from the words after the old date', t);
+await out();
+
+console.log('2. Enter above a code block');
+await go(page, '#/page/Again3');
+await editBlock(page, 'code');
+await key('Control+Home', 'End', 'Enter');
+await page.keyboard.type('NEW');
+t = await file('Again3', (x) => /NEW/.test(x));
+check(t === '- TODO code\n- NEW\n  ```\n  SCHEDULED: <2026-12-22 Tue>\n  key:: x\n  ```\n- end\n', 'the code moves whole', t);
+await out();
+
+console.log('3. an empty line ready in the properties box');
+await go(page, '#/page/Again4');
+await page.locator('.page-props').click();
+await page.waitForSelector('.preamble-ed');
+await key('End');
+write('pages/Again4.md', 'tags:: idea\ndue:: 2027-01-05\n\n- a note\n');
+await key('Enter');
+await page.waitForFunction(() => /due::/.test(document.querySelector('.preamble-ed')?.value ?? ''), null, { timeout: 6000 }).catch(() => {});
+await page.keyboard.type('foo:: bar');
+t = await file('Again4', (x) => /foo:: bar/.test(x));
+check(/^foo:: bar$/m.test(t) && /^due:: 2027-01-05$/m.test(t) && /^tags:: idea$/m.test(t), 'three properties, each on its own line', t);
+await page.evaluate(() => document.activeElement.blur());
+await sleep(300);
+
+console.log('4. cut, Undo, paste elsewhere');
+await go(page, '#/page/Again5');
+await editBlock(page, 'wood');
+await key('Escape', 'Control+x');
+await sleep(300);
+await key('Control+z');
+await file('Again5', (x) => x.includes(ID));
+await sleep(900);
+await go(page, '#/page/Again6');
+await editBlock(page, 'here');
+await key('Control+v');
+await file('Again6', (x) => /wood/.test(x));
+await out();
+check(read('pages/Again5.md').includes(ID) && !read('pages/Again6.md').includes(ID), 'only the note it belongs to has the id', read('pages/Again6.md'));
+await go(page, '#/page/Again5');
+await editBlock(page, 'wood');
+await key('Escape', 'Control+x');
+await file('Again5', (x) => !x.includes(ID));
+await editBlock(page, 'stays');
+await key('Control+v');
+await file('Again5', (x) => x.includes(ID));
+await key('Escape', 'Control+z');
+await file('Again5', (x) => !x.includes(ID));
+await out();
+await editBlock(page, 'stays');
+await key('Control+v');
+t = await file('Again5', (x) => x.includes(ID));
+check(t.split(ID).length === 2, 'cut, pasted, undone and pasted again: it still has its id', t);
+await out();
+
+console.log('5. Enter in a line that is all inline code');
+await go(page, '#/page/Again7');
+await editBlock(page, 'first');
+await key('Control+End', 'ArrowLeft', 'ArrowLeft', 'ArrowLeft', 'ArrowLeft', 'Enter');
+t = await file('Again7', (x) => x.split('\n- ').length === 3);
+check(t.split('\n- ').length === 3, 'makes a new note, as before', t);
+await out();
+
+console.log('6. a refused backup is said once a day');
+const OTHER = DIR + '/a-project';
+fs.rmSync(OTHER, { recursive: true, force: true });
+fs.mkdirSync(OTHER + '/pages', { recursive: true });
+execFileSync('git', ['init', '-q'], { cwd: OTHER });
+for (const f of ['pages/index.md', 'pages/about.md', 'theme.css', 'config.toml']) fs.writeFileSync(OTHER + '/' + f, 'x\n');
+await page.evaluate((dest) => localStorage.setItem('backup', JSON.stringify({ on: true, kind: 'git', dest, every: 'day' })), OTHER);
+await page.clock.install({ time: new Date('2026-12-22T13:00:00') });
+await page.goto('about:blank'); await page.goto(process.env.BASE + '/#/journals'); await page.waitForSelector('.sheet .outline');
+const look = async (ms = 3600e3) => {
+  await page.evaluate(() => document.querySelectorAll('#toast').forEach((x) => { x.textContent = ''; }));
+  await page.clock.fastForward(ms);
+  await sleep(1500);
+  return page.evaluate(() => [...document.querySelectorAll('#toast')].map((x) => x.textContent).join(' | '));
+};
+let said = await look(61e3);
+check(/Backup failed: .*holds other files/.test(said) && fs.existsSync(OTHER + '/theme.css'), 'another project with a pages folder: refused, and he is told', said);
+said = await look();
+check(said === '', 'an hour later: not said again', said);
+
+if (errors.length) { console.log('script errors:', errors); process.exitCode = 1; }
+await browser.close();
+if (failures()) { console.log(failures() + ' FAILED'); process.exitCode = 1; } else console.log('all passed');

@@ -148,6 +148,8 @@ fn rename_rewrites_links_only() {
     assert_eq!(r("#[[old name]] and #Old").as_deref(), Some("#[[New Name]] and #Old"));
     assert_eq!(text::rename_refs("#old", &["old".to_string()], "brand new", &[]).unwrap(), "#[[brand new]]");
     assert_eq!(text::rename_refs("#old.", &["old".to_string()], "new", &[]).unwrap(), "#new.");
+    // words written after a date (Dec 22, 2026); the date itself is never touched
+    assert_eq!(text::rename_refs("TODO a\nSCHEDULED: <2026-12-22 Tue> ask [[old]]", &["old".to_string(), "tue".to_string()], "new", &[]).unwrap(), "TODO a\nSCHEDULED: <2026-12-22 Tue> ask [[new]]");
     // code, URLs, plain mentions and other names stay as they are
     assert_eq!(r("`[[Old Name]]` https://x.org/[[Old Name]] Old Name [[Old Names]]"), None);
     assert_eq!(r("```\n[[Old Name]]\n```"), None);

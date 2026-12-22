@@ -212,6 +212,48 @@ fn a_git_backup_never_takes_out_another_projects_files() {
     }
 }
 
+/// Dec 22, 2026, the second review: what a backup must not stop for, and what it still must.
+#[test]
+fn leftovers_dont_stop_a_backup_and_a_site_with_pages_is_refused() {
+    let v = notes("left");
+    // a site with a pages folder isn't a copy of the notes
+    let site = repo_with("left_site", &[("pages/index.md", "# hi\n"), ("pages/about.md", "# us\n"), ("theme.css", "a{}"), ("config.toml", "x=1")]);
+    let r = backup_git(&v, &site, false, "s");
+    assert!(r.status == "failed" && r.message.contains("holds other files") && site.join("pages/about.md").is_file(), "{r:?}");
+    // what Windows and macOS leave in folders: nothing takes them out, so nothing is said
+    let repo = repo_with("left_repo", &[]);
+    assert_eq!(backup_git(&v, &repo, false, "s").status, "saved");
+    put(&repo, "pages/desktop.ini", b"x");
+    put(&repo, ".DS_Store", b"x");
+    put(&v, "pages/b.md", b"- b\n");
+    assert_eq!(backup_git(&v, &repo, false, "s").status, "saved");
+    // the snapshot can't be saved (a hook says no here, as git does with no name to sign with): the copies
+    // it made are thinky's own, so after a page is renamed the next backup goes on and takes the old one out
+    put(&repo, ".git/hooks/pre-commit", b"#!/bin/sh\nexit 1\n");
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(repo.join(".git/hooks/pre-commit"), std::fs::Permissions::from_mode(0o755)).unwrap();
+        put(&v, "pages/first name.md", b"- c\n");
+        assert_eq!(backup_git(&v, &repo, false, "s").status, "failed");
+        std::fs::rename(v.join("pages/first name.md"), v.join("pages/second name.md")).unwrap();
+        // (also when it stopped before git had looked at the copies)
+        assert!(git(&repo, &["reset", "-q"]));
+        put(&repo, "thesis.txt", b"mine");
+        let r = backup_git(&v, &repo, false, "s");
+        assert!(r.message.contains("thesis.txt"), "his own file still stops it: {r:?}");
+        std::fs::remove_file(repo.join("thesis.txt")).unwrap();
+        std::fs::remove_file(repo.join(".git/hooks/pre-commit")).unwrap();
+        let r = backup_git(&v, &repo, false, "s");
+        assert_eq!(r.status, "saved", "{r:?}");
+        assert!(!repo.join("pages/first name.md").exists() && repo.join("pages/second name.md").is_file());
+        assert!(!repo.join(".git/thinky-copying").exists());
+    }
+    for d in [&v, &site, &repo] {
+        let _ = std::fs::remove_dir_all(d);
+    }
+}
+
 /// Dec 22, 2026, review finding 10: an upload that fails is said, and tried again, also the first one.
 #[test]
 fn an_upload_that_fails_is_said_and_tried_again() {

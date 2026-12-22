@@ -553,25 +553,41 @@ fn remove_planted(dir: &Path, repo: &Path) {
 /// Is this git folder a copy of the notes, or still empty? A backup makes it match the notes, so in any
 /// other folder (another project, picked by mistake) it would take that project's files out. Yes when it
 /// holds nothing but its own files (`repo_own`), when thinky has backed up there before (its commit
-/// message), or when at least half its files are in the notes folder too, or are where a notes folder
-/// keeps its own (a copy made some other way, or long ago).
+/// message), when at least half its files are in the notes folder too, or when every one is, or is where a
+/// notes folder keeps its own (a copy made some other way, long ago).
+/// shortcut: another Logseq folder's repository passes the last one (git still has its files); compare
+/// words if that ever happens.
 fn is_notes_copy(files: &BTreeMap<String, (PathBuf, u64, u64)>, repo: &Path) -> bool {
     let there: Vec<String> = git_files(backup_files(repo)).into_keys().filter(|k| !repo_own(k)).collect();
     let note = |k: &str| {
         let page = ["pages/", "journals/"].iter().any(|d| k.starts_with(d)) && (k.ends_with(".md") || k.ends_with(".org"));
-        page || k.starts_with("logseq/") || k.starts_with(".thinky/")
+        page || ["assets/", "logseq/", ".thinky/"].iter().any(|d| k.starts_with(d))
     };
-    let alike = there.iter().filter(|k| files.contains_key(*k) || note(k)).count();
-    alike * 2 >= there.len()
+    there.iter().filter(|k| files.contains_key(*k)).count() * 2 >= there.len()
+        || there.iter().all(|k| files.contains_key(k) || note(k))
         || git(repo, &["log", "-1", "--format=%h", "-E", "--grep=^Backup .*\\([0-9]+ changed, [0-9]+ deleted\\)$"]).is_ok_and(|s| !s.trim().is_empty())
 }
 
 /// Files in the repo that aren't in the notes and that git hasn't saved as they are now (never added, or
 /// changed since): taking them out would lose them for good. (Ones git is told to ignore: `mirror` leaves
-/// them where they are.)
-fn unsaved_there(files: &BTreeMap<String, (PathBuf, u64, u64)>, repo: &Path) -> Result<Vec<String>, String> {
+/// them where they are.) Not the leftovers a backup never holds (desktop.ini and the like: nothing takes
+/// them out), nor `ours`: copies an earlier backup made and couldn't save (`copying`).
+fn unsaved_there(files: &BTreeMap<String, (PathBuf, u64, u64)>, repo: &Path, ours: &std::collections::HashSet<String>) -> Result<Vec<String>, String> {
     let out = git(repo, &["status", "--porcelain", "-z", "--no-renames", "--untracked-files=all", "--ignore-submodules=all"])?;
-    Ok(out.split('\0').filter(|l| l.len() > 3 && repo.join(&l[3..]).is_file()).map(|l| l[3..].to_string()).filter(|rel| !files.contains_key(rel) && !repo_own(rel)).collect())
+    let left = |rel: &str| skip_file(rel.rsplit('/').next().unwrap_or(rel)) || rel.match_indices('/').any(|(i, _)| skip_dir(&rel[..i]));
+    Ok(out
+        .split('\0')
+        .filter(|l| l.len() > 3 && repo.join(&l[3..]).is_file())
+        .map(|l| l[3..].to_string())
+        .filter(|rel| !files.contains_key(rel) && !repo_own(rel) && !ours.contains(rel) && !left(rel))
+        .collect())
+}
+
+/// Where a backup names the files it is copying in, until git has saved them: one that stops part way (git
+/// has no name to sign with, the app is closed) leaves copies git doesn't have, and the next backup must
+/// know them from a file of his own.
+fn copying(repo: &Path) -> PathBuf {
+    repo.join(".git").join("thinky-copying")
 }
 
 /// Make `repo` (but its .git and its own files, `repo_own`) hold exactly the backed-up files: copy new
@@ -638,7 +654,8 @@ pub fn backup_git(root: &Path, repo: &Path, push: bool, stamp: &str) -> BackupRe
     }
     let before = git_files(backup_files(&repo)).len();
     remove_planted(&repo, &repo); // (before git looks through the folder)
-    match unsaved_there(&files, &repo) {
+    let mut ours: std::collections::HashSet<String> = std::fs::read_to_string(copying(&repo)).unwrap_or_default().split('\0').map(str::to_string).collect();
+    match unsaved_there(&files, &repo, &ours) {
         Ok(v) if v.is_empty() => {}
         Ok(v) => {
             let more = if v.len() > 1 { format!(" and {} more", v.len() - 1) } else { String::new() };
@@ -650,7 +667,10 @@ pub fn backup_git(root: &Path, repo: &Path, push: bool, stamp: &str) -> BackupRe
         Ok(s) => s.split('\0').map(str::to_string).collect(),
         Err(e) => return fail(format!("git couldn't list the backup folder ({e}).")),
     };
-    let unread = match mirror(&files, &repo, &|rel| tracked.contains(rel)) {
+    let theirs = ours.clone();
+    ours.extend(files.keys().cloned());
+    let _ = std::fs::write(copying(&repo), ours.into_iter().collect::<Vec<_>>().join("\0"));
+    let unread = match mirror(&files, &repo, &|rel| tracked.contains(rel) || theirs.contains(rel)) {
         Ok((_, unread)) => unread,
         Err(e) => return fail(e),
     };
@@ -680,6 +700,7 @@ pub fn backup_git(root: &Path, repo: &Path, push: bool, stamp: &str) -> BackupRe
         }
     };
     if lines.is_empty() {
+        let _ = std::fs::remove_file(copying(&repo));
         // (snapshots on none of the repository's uploaded branches: also when the very first upload failed)
         let waiting = git(&repo, &["rev-list", "--count", "HEAD", "--not", "--remotes=origin"]).ok().and_then(|s| s.trim().parse::<u32>().ok()).unwrap_or(0);
         let mut r = BackupReport { status: "nochange".into(), message: "Nothing changed since the last backup.".into(), changed: 0, deleted: 0, warning: None, made: None, not_uploaded: false };
@@ -695,6 +716,7 @@ pub fn backup_git(root: &Path, repo: &Path, push: bool, stamp: &str) -> BackupRe
     if let Err(e) = git(&repo, &["commit", "-q", "-m", &msg]) {
         return fail(format!("git couldn't save the snapshot ({e})."));
     }
+    let _ = std::fs::remove_file(copying(&repo)); // (git has them now)
     let made = git(&repo, &["rev-parse", "--short", "HEAD"]).ok().map(|s| s.trim().to_string());
     let note = match unread.len() {
         0 => String::new(),

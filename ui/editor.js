@@ -71,7 +71,11 @@ const isProp = (l) => PROP.test(l);
 const isDate = (l) => /^\s*(SCHEDULED|DEADLINE):\s*<[^>]*>\s*$/.test(l);
 /** Is the place c in a note's words s inside a code block (a line of ``` before it is still open)? As the
  *  core reads them (doc::fence_line): ```code``` closed on its own line is inline code. */
-const inCode = (s, c) => (s.slice(0, c).match(/^[ \t]*```(?!.*```)/gm) || []).length % 2 === 1;
+const inCode = (s, c) => {
+  const own = s.slice(0, c).lastIndexOf('\n') + 1; // (where the caret's line starts: one closed on its own line opens nothing)
+  const to = /^[ \t]*```.*```/.test(s.slice(own).split('\n')[0]) ? own : c;
+  return (s.slice(0, to).match(/^[ \t]*```(?!.*```)/gm) || []).length % 2 === 1;
+};
 export const clone = (x) => JSON.parse(JSON.stringify(x));
 /** What a page says (properties, and each note's level and words): equal keys, same version. */
 export const docKey = (d) => JSON.stringify([d.preamble, d.blocks.map((b) => [b.depth, b.text])]);
@@ -90,8 +94,9 @@ function fileLines(b) {
   return k === t ? r.length : t;
 }
 
-/** The notes last copied or cut ({ text: what went on the clipboard, notes: [{depth, text}], cut }): pasted
- *  back as the same notes while the clipboard still holds that text (Outline.pasteOwn). In memory only. */
+/** The notes last copied or cut ({ text: what went on the clipboard, notes: [{depth, text}], cut, at: the
+ *  pages (Outline) they were taken from and pasted into }): pasted back as the same notes while the
+ *  clipboard still holds that text (Outline.pasteOwn). In memory only. */
 let copied = null;
 /** Text without id::/collapsed:: lines (for the editing box), and where they were. */
 export function splitHidden(text) {
@@ -153,6 +158,19 @@ export function contentEnd(s) {
   let end = 0;
   s.split('\n').forEach((l, k) => { if (k === 0 || !(isProp(l) || isDate(l))) end = pos + l.length; pos += l.length + 1; });
   return end;
+}
+/** The caret at c in was, in now: the same place in its own line, wherever that line went (words after a
+ *  date that was taken away are a line of their own). A line with only a date: the end of the note's
+ *  words. null: its line is gone. */
+function caretLine(was, now, c) {
+  const words = (l) => l.replace(/^\s*(SCHEDULED|DEADLINE):\s*<[^>]*>\s*/, '');
+  const at = was.slice(0, c).lastIndexOf('\n') + 1, line = was.slice(at).split('\n')[0], lines = now.split('\n');
+  if (isDate(line)) return contentEnd(now);
+  let k = lines.indexOf(line);
+  if (k < 0) k = lines.indexOf(words(line).trim());
+  if (k < 0) return null;
+  const start = lines.slice(0, k).join('\n').length + (k ? 1 : 0);
+  return start + Math.max(0, lines[k].length - (line.length - (c - at)));
 }
 const propKey = (l) => l.match(PROP)?.[1].toLowerCase();
 /** A note's own id: the value of its id:: line ('' when the line is empty), null without one. */
@@ -1845,12 +1863,15 @@ export class Outline {
 
   /** Notes copied or cut in thinky, pasted while the clipboard still holds their text: the same notes, with
    *  their code, blank lines and levels, not read again from the text. An id is one note's own, so a copy
-   *  goes in without it; notes that were cut keep theirs the first time, unless Undo put them back. */
+   *  goes in without it; notes that were cut keep theirs, unless a page has them (pasted once already, or
+   *  put back by Undo).
+   *  shortcut: a page is asked by what is on screen or was when it was cut or pasted here; a cut note put
+   *  back through History on a page opened again since isn't seen. Ask the core for the id if that happens. */
   pasteOwn(text) {
     if (!copied || !this.ta || text.replace(/\r/g, '') !== copied.text.replace(/\r/g, '')) return false;
-    const taken = new Set([...this.app.outlines, this].flatMap((o) => o.blocks.map((b) => idIn(b.text))));
-    const { notes, cut } = copied;
-    copied = { ...copied, cut: false };
+    const { notes, cut, at } = copied;
+    const taken = new Set([...this.app.outlines, ...at, this].flatMap((o) => o.blocks.map((b) => idIn(b.text))));
+    at.add(this);
     this.pasteNotes(notes.map((n) => {
       const id = idIn(n.text);
       return { depth: n.depth, text: UUID.test(id ?? '') && (!cut || taken.has(id)) ? withProp(n.text, 'id', null) : n.text };
@@ -2073,12 +2094,12 @@ export class Outline {
   }
   async copySel() { return this.copyNotes(...this.selRange()); }
   /** Notes lo…hi-1 on the clipboard as Markdown, and remembered as they are (copied, for pasteOwn).
-   *  cut: they are about to be taken out, so the first paste keeps their ids. */
+   *  cut: they are about to be taken out, so a paste keeps their ids. */
   async copyNotes(lo, hi, { cut = false, msg = 'Copied' } = {}) {
     const text = this.blocksText(lo, hi);
     const notes = this.blocks.slice(lo, hi).map((b) => ({ depth: b.depth, text: b.text }));
     const ok = await this.copyText(text, msg);
-    if (ok) copied = { text, notes, cut };
+    if (ok) copied = { text, notes, cut, at: new Set([this]) };
     return ok;
   }
   /** Put text on the clipboard; msg: the message after (null: none). true when it got there. */
@@ -2172,7 +2193,9 @@ export class Outline {
     }
     // properties and dates after the caret stay with this block; text moves to the new one
     const rest = after.split('\n');
-    const stays = (l, k) => k > 0 && (isProp(l) || isDate(l));
+    // (not one written inside a code block: that's code, and goes with its block)
+    const from = rest.map((l, k) => cEnd + rest.slice(0, k).join('\n').length + (k ? 1 : 0)); // (where each line starts)
+    const stays = (l, k) => k > 0 && (isProp(l) || isDate(l)) && !inCode(shown, from[k]);
     const keep = rest.filter(stays);
     const moving = rest.filter((l, k) => !stays(l, k)).join('\n');
     b.text = joinHidden(before + (keep.length ? '\n' + keep.join('\n') : ''), hidden);
@@ -2417,10 +2440,14 @@ export class Outline {
       const c = this.ta.selectionStart;
       const { shown, hidden } = splitHidden(after);
       const delta = shown.length - this.ta.value.length;
-      const same = shown.startsWith(this.ta.value.slice(0, c)); // (only words after the caret changed, as when a date line is added: it stays)
+      const was = this.ta.value;
+      // only words after the caret changed, as when a date line is added: it stays; only words before it:
+      // it moves with them; both (a date line that moved): it goes where its own line went
+      const pos = shown.startsWith(was.slice(0, c)) ? c
+        : was.slice(c) && shown.endsWith(was.slice(c)) ? c + delta
+          : caretLine(was, shown, c) ?? Math.max(0, Math.min(shown.length, c + delta));
       this.hiddenLines = hidden;
       this.ta.value = shown;
-      const pos = Math.max(0, Math.min(shown.length, c + (same ? 0 : delta)));
       this.ta.setSelectionRange(pos, pos);
       this.autosize();
     } else this.refreshBlock(i);

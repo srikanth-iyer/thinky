@@ -13,6 +13,8 @@ struct LineKinds {
 enum Kind {
     Prose,
     Property,
+    /// A SCHEDULED or DEADLINE line, with any words written after its date.
+    Date,
     Other,
 }
 
@@ -40,7 +42,7 @@ impl LineKinds {
             return Kind::Other;
         }
         if t.starts_with("SCHEDULED:") || t.starts_with("DEADLINE:") {
-            return Kind::Other;
+            return Kind::Date;
         }
         if crate::parse::property(t).is_some() {
             return Kind::Property;
@@ -350,6 +352,11 @@ pub fn rename_refs(text: &str, old: &[String], new: &str, comma_keys: &[String])
         match kinds.kind(line) {
             Kind::Other => out.push_str(line),
             Kind::Prose => out.push_str(&rename_inline(line, old, new)),
+            Kind::Date => {
+                let (date, words) = line.split_at(line.find('>').map_or(line.len(), |e| e + 1));
+                out.push_str(date);
+                out.push_str(&rename_inline(words, old, new)); // (words written after a date: Dec 22 review)
+            }
             Kind::Property => {
                 let i = line.find("::").unwrap_or(0);
                 let k = line[..i].trim().to_lowercase();

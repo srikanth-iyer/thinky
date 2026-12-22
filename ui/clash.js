@@ -372,6 +372,7 @@ async function keep(o, c, asked, wholeSide, items, picks, sides, close = () => {
   o.app.conflicts?.delete(o);
   o.render();
   await o.save(); // the file may have changed again meanwhile: merged then, or asked again
+  if (!o.propsBox) o.refreshHead?.(); // (the properties shown are the other version's when this one was kept)
   if (copy) {
     if (o.conflict || o.dirty) { o.app.toast('The page couldn’t be saved yet, so the copy was left where it is.', 6000); return true; }
     try { await call('bin_copy', { copy: copy.copy }); } catch (err) { o.app.toast(String(err?.message ?? err), 6000); return true; }
@@ -411,6 +412,7 @@ function wholeChoice(o, err) {
       await o.reload(true);
     } else return;
     if (!o.conflict) o.app.conflicts?.delete(o);
+    if (!o.propsBox) o.refreshHead?.();
   };
 }
 
