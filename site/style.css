@@ -256,10 +256,11 @@ html { scroll-padding-top:16px; }
 .ways figcaption { font-size:0.86rem; line-height:1.4; }
 .ways b, .ways em { color:var(--s-text); }
 /* the browsers' stores: Microsoft's badge as it is, and beside it a button of ours made to match (he asked, Dec 23):
-   the same size, ink and two lines, with Chrome's logo in its own colours */
-.stores { gap:14px; margin:4px 0 14px; } .stores > a > img { display:block; width:auto; height:46px; }
-.btn.store { display:inline-flex; align-items:center; gap:7px; width:174px; height:46px; padding:0 0 0 8px; background:#091f2c; color:#fff; border:1px solid #cecfcf; border-radius:4px; font-size:1.06rem; font-weight:600; line-height:1.1; letter-spacing:-.02em; white-space:nowrap; }
-.stores > .store > img { width:28px; height:28px; }
+   the same size, ink and two lines, with Chrome's logo in its own colours. It grows with the reader's text size,
+   so its words stay inside (he saw them spill on his phone). */
+.stores { gap:14px; margin:4px 0 14px; } .stores > a > img { display:block; width:10.875rem; max-width:100%; height:auto; }
+.btn.store { display:inline-flex; align-items:center; gap:7px; box-sizing:border-box; min-width:min(100%, 10.875rem); min-height:2.875rem; max-width:100%; padding:2px 8px; background:#091f2c; color:#fff; border:1px solid #cecfcf; border-radius:4px; font-size:1.06rem; font-weight:600; line-height:1.1; letter-spacing:-.02em; }
+.stores > .store > img { flex:none; width:1.75rem; height:1.75rem; }
 .btn.store small { display:block; font-size:.7rem; font-weight:500; letter-spacing:0; }
 .ext-pair { display:grid; grid-template-columns:520fr 340fr; gap:10px; align-items:start; }
 @media (max-width:560px) { .ways { grid-template-columns:1fr 1fr; } .ext-pair { grid-template-columns:1fr; } }
