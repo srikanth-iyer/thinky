@@ -149,14 +149,27 @@ fn shot(name: &str) {
         let mut r = RECT::default();
         GetWindowRect(h, &mut r);
         let m = 24;
-        let r = RECT { left: r.left - m, top: r.top - m, right: r.right + m, bottom: r.bottom + m };
-        match files::screenshot(r) {
-            Some(png) => {
-                let path = DIR.with(|d| d.borrow().join("shots").join(format!("{name}.png")));
-                let _ = std::fs::write(path, png);
-            }
-            None => log(format!("NOTE no picture for {name}")),
+        picture(name, RECT { left: r.left - m, top: r.top - m, right: r.right + m, bottom: r.bottom + m });
+    }
+}
+/// The whole screen with the box where it opened: the website's picture (site/shots/add-windows.png).
+fn desktop_shot(name: &str) {
+    let mut mi = MONITORINFO { size: std::mem::size_of::<MONITORINFO>() as u32, ..Default::default() };
+    unsafe {
+        RedrawWindow(hwnd(), std::ptr::null(), 0, RDW_INVALIDATE | RDW_UPDATENOW | RDW_ALLCHILDREN);
+        DwmFlush();
+        GetMonitorInfoW(MonitorFromWindow(hwnd(), MONITOR_DEFAULTTONEAREST), &mut mi);
+    }
+    picture(name, mi.monitor);
+}
+/// What is on the screen in `r`, as shots/<name>.png.
+fn picture(name: &str, r: RECT) {
+    match files::screenshot(r) {
+        Some(png) => {
+            let path = DIR.with(|d| d.borrow().join("shots").join(format!("{name}.png")));
+            let _ = std::fs::write(path, png);
         }
+        None => log(format!("NOTE no picture for {name}")),
     }
 }
 
@@ -229,6 +242,8 @@ fn light(step: usize, ms: u64) -> Go {
                 return Go::Wait;
             }
             let one = with(|ui| ui.layout.h).unwrap_or(0);
+            set_note("Call the library about the reading group");
+            desktop_shot("8-desktop");
             set_note("Light test ✓ ünïcödé\nsecond line");
             let two = with(|ui| ui.layout.h).unwrap_or(0);
             check(two > one, "The box grows with the text", format!("{one} → {two}"));

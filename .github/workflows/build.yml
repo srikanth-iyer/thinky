@@ -202,6 +202,25 @@ jobs:
       # The native "Add to journal" box on a real Windows: how soon it's on screen after the
       # program starts, and that it works (a made-up notes folder in a fresh capbox-selftest folder
       # of its own; the box never takes the keyboard itself).
+      # (a plain desktop behind the box, for the website's picture of it: other windows down, no icons)
+      - name: Plain desktop
+        if: startsWith(github.ref, 'refs/heads/wip/')
+        continue-on-error: true
+        shell: pwsh
+        timeout-minutes: 2
+        run: |
+          Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' HideIcons 1
+          Add-Type -AssemblyName System.Drawing
+          $bmp = New-Object System.Drawing.Bitmap 64, 64
+          $g = [System.Drawing.Graphics]::FromImage($bmp); $g.Clear([System.Drawing.Color]::FromArgb(58, 110, 165)); $g.Dispose()
+          $f = Join-Path $env:RUNNER_TEMP 'plain.bmp'; $bmp.Save($f, [System.Drawing.Imaging.ImageFormat]::Bmp)
+          Set-ItemProperty 'HKCU:\Control Panel\Desktop' WallpaperStyle 2
+          Add-Type 'using System.Runtime.InteropServices; public class Wall { [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern bool SystemParametersInfo(int a, int b, string c, int d); }'
+          [Wall]::SystemParametersInfo(20, 0, $f, 3)
+          Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue; Start-Sleep 5
+          if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer; Start-Sleep 5 }
+          Get-Process | Where-Object MainWindowTitle | ForEach-Object { Write-Host "$($_.ProcessName): $($_.MainWindowTitle)" }
+          (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep 2
       - name: Capture box check
         shell: pwsh
         timeout-minutes: 3

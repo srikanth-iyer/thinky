@@ -617,6 +617,15 @@ result "the toolbar's date button: open, closed, open, closed with four presses,
 result "Match system: the phone's dark mode shows the night look (thinky night)" "echo '$SYS_DARK' | grep -q 'true thinkynight'"
 result "Match system: dark mode turned off while open, the day look comes back (thinky)" "echo '$SYS_LIGHT' | tr -d '\\\"' | grep -qx 'false thinky'"
 result "starting in dark mode: no dark frame before the app (cream from the first moment)" "python3 -c 'import sys; v=[int(x) for x in sys.argv[1].split()]; sys.exit(0 if len(v) >= 4 and min(v) > 150 else 1)' '$STARTUP'"
+# 16. pictures for the website, after the results (they can't change them)
+#     (notes added go to today's journal here, as in the Windows picture)
+python3 - $OUT/config-before.edn <<'PY'
+import sys
+c = open(sys.argv[1]).read().rstrip().rstrip('}')
+open('/tmp/config-site.edn', 'w').write(c + '\n :quick-capture-options {:insert-today? true}}\n')
+PY
+run adb push /tmp/config-site.edn /sdcard/vault/logseq/config.edn
+run timeout 240 python3 scripts/android_site_shots.py "$PKG" "$OUT" "/sdcard/vault/Diary/$TODAY.md"
 gzip -9 $OUT/logcat.txt
 log "done: $([ $FAILED = 0 ] && echo 'everything passed' || echo 'SOMETHING FAILED, see the FAIL lines')"
 exit $FAILED
