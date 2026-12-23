@@ -242,9 +242,7 @@ html { scroll-padding-top:16px; }
 .try-card p { margin:6px 0 0; }
 /* Add a note from anywhere (he asked, Dec 22): each way with a picture and a line or two */
 .shot { display:block; width:100%; height:auto; border:1px solid var(--s-line); border-radius:8px; }
-/* (a whole desktop, taller than wide: not the column's full width) */
-.shot.desk { max-width:500px; }
-.shot + p, .ext-pair + p { margin-top:10px; }
+.shot + p, picture + p, .ext-pair + p { margin-top:10px; }
 .h3-ic { width:1.05em; height:1.05em; vertical-align:-0.14em; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linejoin:round; }
 .outline > li.h3 { margin-bottom:18px; }
 .ways { display:grid; grid-template-columns:repeat(4, 1fr); gap:12px; }

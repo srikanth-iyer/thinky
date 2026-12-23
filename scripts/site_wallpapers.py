@@ -1,5 +1,5 @@
 """The wallpapers behind the website's own pictures (site/shots/add-*.png), drawn here so they are nobody
-else's: hills and folds from sums of sine waves, in thinky's reds, cream and plum. Writes them as .jpg.
+else's: hills from sums of sine waves, in thinky's reds, cream and plum. Writes them as .jpg.
 Needs numpy and Pillow. Usage: site_wallpapers.py [out folder]   (default dev/site-wallpapers)"""
 import sys
 import numpy as np
@@ -26,10 +26,8 @@ class Canvas:
         waves = [np.sin(2 * np.pi * (self.x * k * r.uniform(.55, .95) + r.random())) * r.uniform(.5, 1) / k ** 1.6 for k in range(1, 9)]
         return base + amp * sum(waves) / 1.6
 
-    def below(self, line, top, bottom, deep=.35, shadow=0.0):
+    def below(self, line, top, bottom, deep=.35):
         d = self.y - line[None, :]  # (how far below the line)
-        if shadow:  # what is above it, a little darker next to it
-            self.img = self.img * (1 - shadow * np.exp(-np.clip(-d, 0, None) / .022) * (d < 0))[..., None]
         a, t = np.clip(d * self.h + .5, 0, 1)[..., None], np.clip(d / deep, 0, 1)[..., None]
         self.img = self.img * (1 - a) + (rgb(top) * (1 - t) + rgb(bottom) * t) * a
 
@@ -52,15 +50,6 @@ class Canvas:
         Image.fromarray(np.clip(self.img + grain, 0, 255).astype("uint8")).resize(self.out, Image.LANCZOS).save(f"{OUT}/{name}.jpg", quality=90)
 
 
-def morning():
-    c = Canvas(1280, 800, [(0, "#e9b48f"), (.30, "#f2c9a4"), (.55, "#f8dfc0"), (1, "#f8dfc0")])
-    c.sun(.69, .50, 92, "#fff3dc", "#ffe9c4", .7)
-    for s, b, a, t, m in [(3, .56, .035, "#e8ad88", "#f0c5a2"), (11, .63, .045, "#d98a66", "#e6a985"), (5, .71, .05, "#bb5f45", "#cf8264"),
-                          (21, .80, .05, "#85405a", "#a45a62"), (8, .90, .045, "#4b2c48", "#5d3550")]:
-        c.below(c.ridge(s, b, a), t, m)
-    c.save("morning")
-
-
 def dusk(name, w, h, zoom, sun, down=0.0):
     """The same evening for the computer and the phone; `down` moves the hills lower."""
     c = Canvas(w, h, [(0, "#3a2742"), (.28 + down, "#6d3b56"), (.48 + down, "#b8584f"), (.62 + down, "#e89566"), (1, "#f0b27c")], zoom)
@@ -72,16 +61,5 @@ def dusk(name, w, h, zoom, sun, down=0.0):
     c.save(name)
 
 
-def paper():
-    c = Canvas(1280, 800, [(0, "#a9b8a0"), (.5, "#b9c5ae"), (1, "#c9d2bd")])
-    for p, b, a, f, tilt, t, m in [(.10, .42, .07, .8, -.16, "#e9dcc3", "#dccaa9"), (.42, .55, .075, .9, -.10, "#e2a57e", "#d58f68"),
-                                   (.75, .69, .07, .8, .06, "#c4553a", "#b1452d"), (.20, .83, .06, 1., -.04, "#6f2f3c", "#5a2634")]:
-        line = b + a * np.sin(2 * np.pi * (c.x * f + p)) + a * .35 * np.sin(2 * np.pi * (c.x * f * 2.1 + p * 3)) + tilt * (c.x - .5)
-        c.below(line, t, m, .3, .30)
-    c.save("paper")
-
-
-morning()
-paper()
 dusk("dusk", 1280, 800, 1.0, (.30, .60))
 dusk("dusk-phone", 1080, 2400, .55, (.68, .50), -.10)

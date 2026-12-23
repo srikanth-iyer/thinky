@@ -152,7 +152,7 @@ fn shot(name: &str) {
         picture(name, RECT { left: r.left - m, top: r.top - m, right: r.right + m, bottom: r.bottom + m });
     }
 }
-/// The whole screen with the box where it opened: the website's picture (site/shots/add-windows.png).
+/// The whole screen with the box where it opened: the website's picture (site/shots/add-windows.jpg).
 fn desktop_shot(name: &str) {
     let mut mi = MONITORINFO { size: std::mem::size_of::<MONITORINFO>() as u32, ..Default::default() };
     unsafe {

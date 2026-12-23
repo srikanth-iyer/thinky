@@ -240,14 +240,14 @@ jobs:
           if ($notes) { echo "::notice title=Shortcut key notes::$notes" }
           foreach ($f in $fails) { echo "::error title=Shortcut key::$f" }
           if ($p.ExitCode -ne 0 -or $fails.Count -gt 0 -or $box -eq '?') { exit 1 }
-      # The website's picture of the box (site/shots/add-windows.png) on a tidy desktop with a wallpaper of the
-      # site's own (scripts/site_wallpapers.py), once for each look: a run of the same check in a folder of its
-      # own takes it, and the pictures go with the others as site-<look>.png. It can't fail the build.
-      - name: The website's desktop pictures
+      # The website's picture of the box (site/shots/add-windows.jpg) on a tidy desktop with a wallpaper of the
+      # site's own (scripts/site_wallpapers.py) and a dark taskbar: a run of the same check in a folder of its
+      # own takes it, and it goes with the other pictures as site-desktop.png. It can't fail the build.
+      - name: The website's desktop picture
         if: startsWith(github.ref, 'refs/heads/wip/')
         continue-on-error: true
         shell: pwsh
-        timeout-minutes: 6
+        timeout-minutes: 3
         run: |
           $adv = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
           Set-ItemProperty $adv HideIcons 1; Set-ItemProperty $adv ShowTaskViewButton 0
@@ -256,7 +256,7 @@ jobs:
           Set-ItemProperty $search SearchboxTaskbarMode 1 -Type DWord # (its icon only)
           $themes = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
           if (-not (Test-Path $themes)) { New-Item $themes -Force | Out-Null }
-          Set-ItemProperty $themes AppsUseLightTheme 1 -Type DWord; Set-ItemProperty $themes EnableTransparency 1 -Type DWord
+          Set-ItemProperty $themes AppsUseLightTheme 1 -Type DWord; Set-ItemProperty $themes SystemUsesLightTheme 0 -Type DWord; Set-ItemProperty $themes EnableTransparency 1 -Type DWord
           Set-ItemProperty 'HKCU:\Control Panel\Desktop' WallpaperStyle 10
           Set-ItemProperty 'HKCU:\Control Panel\Desktop' JPEGImportQuality 100 -Type DWord
           Add-Type 'using System; using System.Runtime.InteropServices; public class Desk {
@@ -268,25 +268,17 @@ jobs:
             public static void Close(string c, string t) { IntPtr h = FindWindowEx(IntPtr.Zero, IntPtr.Zero, c, t); if (h != IntPtr.Zero) PostMessage(h, 0x10, IntPtr.Zero, IntPtr.Zero); } }'
           # (a wide screen, so the picture can leave out the server's name at the desktop's right edge)
           try { Set-DisplayResolution -Width 1280 -Height 800 -Force -ErrorAction Stop } catch { Write-Host "resolution: $_" }
-          $shots = Join-Path $env:RUNNER_TEMP 'capbox-selftest\shots'
-          $n = 0
-          foreach ($look in @(@('dusk', 0), @('dusk', 1), @('morning', 1), @('paper', 1), @('paper', 0))) {
-            $n++
-            Set-ItemProperty $themes SystemUsesLightTheme $look[1] -Type DWord # (the taskbar: light or dark)
-            [void][Desk]::SystemParametersInfo(20, 0, (Resolve-Path "dev\site-wallpapers\$($look[0]).jpg").Path, 3)
-            Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue; Start-Sleep 6
-            if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer; Start-Sleep 6 }
-            # the machine's own note about its paging file, and the windows this job runs in
-            [Desk]::Close('#32770', 'System Properties')
-            (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep 1
-            [Desk]::HideAll('CASCADIA_HOSTING_WINDOW_CLASS'); [Desk]::HideAll('ConsoleWindowClass'); Start-Sleep 1
-            $own = Join-Path $env:RUNNER_TEMP "site-$n"; New-Item $own -ItemType Directory -Force | Out-Null
-            $p = Start-Process -FilePath 'target\release\lean-outliner.exe' -ArgumentList @('--capture-box-selftest', $own) -PassThru
-            if (-not $p.WaitForExit(45000)) { $p.Kill() }
-            $name = "site-$($look[0])-$(if ($look[1]) { 'light' } else { 'dark' }).png"
-            Copy-Item (Join-Path $own 'capbox-selftest\shots\8-desktop.png') (Join-Path $shots $name)
-            Write-Host "$name $(Get-Date -Format HH:mm:ss)"
-          }
+          [void][Desk]::SystemParametersInfo(20, 0, (Resolve-Path 'dev\site-wallpapers\dusk.jpg').Path, 3)
+          Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue; Start-Sleep 6
+          if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer; Start-Sleep 6 }
+          # (away: the machine's own note about its paging file, and the windows this job runs in)
+          [Desk]::Close('#32770', 'System Properties')
+          (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep 1
+          [Desk]::HideAll('CASCADIA_HOSTING_WINDOW_CLASS'); [Desk]::HideAll('ConsoleWindowClass'); Start-Sleep 1
+          $own = Join-Path $env:RUNNER_TEMP 'site-desktop'; New-Item $own -ItemType Directory -Force | Out-Null
+          $p = Start-Process -FilePath 'target\release\lean-outliner.exe' -ArgumentList @('--capture-box-selftest', $own) -PassThru
+          if (-not $p.WaitForExit(45000)) { $p.Kill() }
+          Copy-Item (Join-Path $own 'capbox-selftest\shots\8-desktop.png') (Join-Path $env:RUNNER_TEMP 'capbox-selftest\shots\site-desktop.png')
       - name: Keep the capture box pictures (wip builds; pushed by the capture-shots job)
         if: always() && startsWith(github.ref, 'refs/heads/wip/')
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -28,6 +28,13 @@ JOURNAL = """- Reading [[How Bread Rises]] #baking
 - DONE Call the library about the reading group
 - Saturday lunch with [[Rosa]]
 """
+# (two passages kept from that article already: the share card lists them)
+KEPT = f"""source:: [How Bread Rises · Kitchen Weekly]({LINK})
+
+- [[October 29th, 2026]]
+\t- {WORDS}. [↗]({LINK}/#:~:text=Dough)
+\t- The second passage worth keeping.
+"""
 
 
 def adb(*a, out=False):
@@ -164,14 +171,15 @@ def widget():
     shot("widget-list-2")
     if not b:
         return
-    # its picture is above its name: held, then dragged up on to the home screen
-    sh(f"input draganddrop {(b[0] + b[2]) // 2} {b[1] - 90} {W // 2} {H * 4 // 10} 2500")
+    # its picture is above its name (one with it in Google's list): held, then dragged up on to the home screen
+    y = (b[1] + b[3]) // 2 if HOME else b[1] - 90
+    sh(f"input draganddrop {(b[0] + b[2]) // 2} {y} {W // 2} {H * 4 // 10} 2500")
     time.sleep(6)
-    if HOME and not find("Due today", tries=2):  # (Google's list: a tap on the picture shows an Add button)
+    if HOME and find("4 × 3", tries=1):  # (still in the list, where a tap on the picture shows an Add button)
         shot("widget-not-dropped")
         b = find("Today's journal", tries=1)
         if b:
-            press((b[0], b[1] - 200, b[2], b[1]))
+            press(b)
             time.sleep(2)
             shot("widget-add")
             b = find("Add", last=True, exact=True)
@@ -180,7 +188,7 @@ def widget():
                 time.sleep(3)
         sh("input keyevent KEYCODE_HOME")
         time.sleep(3)
-    sh(f"input tap {W * 3 // 4} {H * 7 // 10}")  # (an empty spot: the resize handles go)
+    sh(f"input tap {W * 3 // 4} {H * 115 // 1000 if HOME else H * 7 // 10}")  # (an empty spot: the resize handles go)
     time.sleep(2)
     shot("widget")
 
@@ -256,6 +264,7 @@ def home():
         f.write(c + "\n :quick-capture-options {:insert-today? true}}\n")
     adb("push", "/tmp/vault", "/sdcard/")
     TODAY = f"/sdcard/vault/Diary/{today}.md"
+    push(KEPT, "/sdcard/vault/pages/How Bread Rises.md")
     sh("settings put global development_settings_enabled 1")
     sh(f"appops set --uid {PKG} MANAGE_EXTERNAL_STORAGE allow")
     wallpaper()
