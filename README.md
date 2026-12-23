@@ -1,6 +1,6 @@
 # thinky
 
-A small, fast outliner for Logseq-style Markdown notes, on Windows and Android.
+A small, fast, Markdown-based outliner for Windows and Android, inspired by Logseq and Obsidian.
 
 Journals, `[[links]]`, `#tags`, `key:: value` properties, linked references, to-dos and quick
 capture, on the same plain Markdown files Logseq uses. Your notes stay ordinary files in a folder
@@ -52,7 +52,7 @@ works, with some of Obsidian's own marks shown as plain text, and editing change
   already in your notes when you revisit an article.
 - Optional AI, completely out of sight until you choose a provider (Claude, OpenAI, Gemini,
   OpenRouter, or offline Ollama/LM Studio) in Settings › AI. Keys stay in Windows or Android, never
-  in your notes; suggestions preview in place and save nothing until you press Keep.
+  in your notes; suggestions preview in place and save nothing until you accept them.
 - Tabs, two pages side by side, zip or git backups, 11 looks (light and dark), and signed updates—
   all from one small Rust core (~3 MB Windows installer).
 

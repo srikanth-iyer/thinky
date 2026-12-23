@@ -22,12 +22,14 @@
 * { box-sizing: border-box; }
 html { color-scheme: light dark; }
 body {
-  margin:0; background-color:var(--s-bg); color:var(--s-text); font:17px/1.65 var(--s-body);
+  margin:0; background-color:var(--s-bg); color:var(--s-text); font:1.0625rem/1.65 var(--s-body);
   /* a look's own paper (Paper's dots), as in the app */
   background-image:var(--page-image, none); background-size:var(--page-image-size, auto); background-attachment:fixed;
 }
 main { max-width:680px; margin:0 auto; padding:40px 16px 40px; }
-header.top { display:flex; align-items:center; gap:12px; margin:0 0 6px; }
+/* a title is never broken inside a word: when its longest word has no room, the buttons go to a line of their own */
+header.top { display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin:0 0 6px; }
+header.top h1 { flex:1 1 0; min-width:min-content; }
 header.top img { width:48px; height:48px; border-radius:11px; }
 h1 { font-family:var(--s-title); font-size:2.2rem; line-height:1.15; margin:0; font-weight:var(--title-weight, 600); letter-spacing:var(--title-tracking, 0); }
 h2 { font-family:var(--s-title); font-size:1.15rem; margin:36px 0 8px; font-weight:var(--title-weight, 600); }
@@ -143,18 +145,18 @@ html { scroll-padding-top:16px; }
   body.has-side main, body.has-side footer { margin-left:calc(240px + max(24px, (100% - 240px - 680px) / 2)); margin-right:auto; }
 }
 @media (max-width:999.98px) {
-  .site-side { transform:translateX(-100%); transition:transform .18s ease; box-shadow:none; }
-  body.ss-shown .site-side { transform:none; box-shadow:0 0 40px -10px rgba(0,0,0,.45); }
+  .site-side { transform:translateX(-100%); visibility:hidden; transition:transform .18s ease, visibility 0s .18s; box-shadow:none; } /* (hidden: Tab and screen readers skip the closed menu) */
+  body.ss-shown .site-side { transform:none; visibility:visible; transition:transform .18s ease; box-shadow:0 0 40px -10px rgba(0,0,0,.45); }
   body.has-side .ss-open { display:inline-flex; }
   body.ss-shown .ss-shade { display:block; position:fixed; inset:0; z-index:19; background:rgba(0,0,0,.28); }
 }
 @media print { .site-side, .ss-open, .ss-shade { display:none !important; } }
 .looks > summary { white-space:nowrap; }
-/* a phone's top line: ☰, the logo, the title, Try it and Look all fit on one line */
+/* a phone's top line: ☰, the logo, the title, Try it and Look; the last two go under a long title together */
 @media (max-width:560px) {
-  header.top { gap:8px; }
+  header.top { gap:2px 8px; }
   header.top img { width:36px; height:36px; border-radius:8px; }
-  header.top h1 { font-size:1.7rem; min-width:0; overflow-wrap:anywhere; }
+  header.top h1 { font-size:1.7rem; }
 }
 
 /* Nov 25, his notes on the preview: clear headings between the parts, each with a small icon in a soft
@@ -180,46 +182,49 @@ html { scroll-padding-top:16px; }
 .btn.dl:hover { border-color:var(--s-muted); }
 .btn.dl .logo { width:18px; height:18px; }
 /* Get started: a small picture beside the words */
-.pic-row { display:grid; grid-template-columns:200px 1fr; gap:18px; align-items:start; }
+/* (the words go under the picture when large text leaves them no room beside it) */
+.pic-row { display:flex; flex-wrap:wrap; gap:18px; align-items:flex-start; }
+.pic-row > :first-child { flex:0 1 16rem; } .pic-row > :last-child { flex:1 1 13rem; min-width:0; }
 .pic-row p:last-child { margin-bottom:0; }
-@media (max-width:560px) { .pic-row { grid-template-columns:1fr; } }
+@media (max-width:560px) { .pic-row { display:grid; grid-template-columns:minmax(0, 1fr); } }
 .tree { font-family:var(--s-mono); font-size:0.8rem; line-height:1.5; background:var(--s-note); border-radius:var(--r-l, 8px); padding:10px 12px; }
-.tree p { margin:0; white-space:nowrap; }
+.tree p { margin:0; }
 .tree .t1 { padding-left:14px; } .tree .t2 { padding-left:28px; }
 .tree b { font-weight:500; }
 .tree span { color:var(--s-muted); font-family:var(--s-body); font-size:0.78rem; margin-left:4px; }
 .f-dir::before { content:"▸ "; color:var(--s-mark); } .f-file::before { content:"· "; color:var(--s-muted); }
-.same-folder { display:flex; align-items:center; justify-content:space-between; gap:4px; background:var(--s-note); border-radius:var(--r-l, 8px); padding:12px 10px; font-size:0.78rem; text-align:center; line-height:1.2; }
+.same-folder { display:flex; align-items:center; justify-content:space-between; gap:4px; background:var(--s-note); border-radius:var(--r-l, 8px); padding:12px 10px; font-size:min(0.78rem, 4vw); text-align:center; line-height:1.2; }
 .same-folder p { margin:0; display:grid; justify-items:center; gap:5px; }
 .sf-app .logo, .sf-app img { width:26px; height:26px; border-radius:6px; }
 .sf-dir svg { width:26px; height:26px; color:var(--s-mark); }
 .sf-ar { color:var(--s-muted); font-size:1rem; }
 /* What it does: a grid of small cards, each with an icon */
-.feats { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin:12px 0 16px; font-family:var(--s-body); font-size:1rem; font-weight:400; }
+.feats { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:12px; margin:12px 0 16px; font-family:var(--s-body); font-size:1rem; font-weight:400; }
 .feat { background:var(--s-note); border-radius:var(--r-l, 10px); padding:14px 16px; }
 .feat.wide { grid-column:1 / -1; }
 .feat p { margin:0 0 8px; } .feat > p:last-child { margin-bottom:0; }
 .f-h { display:flex; align-items:center; gap:8px; font-family:var(--s-title); font-weight:var(--title-weight, 600); }
 .f-h svg { color:var(--s-mark); }
-@media (max-width:560px) { .feats { grid-template-columns:1fr; } }
+@media (max-width:560px) { .feats { grid-template-columns:minmax(0, 1fr); } }
 /* the AI services, each with its mark */
 .ai-chips { display:flex; flex-wrap:wrap; gap:6px; }
 .chip { display:inline-flex; align-items:center; gap:6px; border:1px solid var(--s-line); border-radius:999px; padding:2px 10px 2px 8px; font-size:0.88rem; background:var(--s-surface); }
 .outline li strong .logo { vertical-align:-0.12em; }
 /* the Markdown page: a file beside how thinky shows it */
-.md-pair { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
-@media (max-width:560px) { .md-pair { grid-template-columns:1fr; } }
+.md-pair { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:12px; }
+@media (max-width:560px) { .md-pair { grid-template-columns:minmax(0, 1fr); } }
 .md-l { margin:0 0 4px; font-size:0.8rem; color:var(--s-muted); }
 .md-pair pre { margin:0; background:var(--s-note); border-radius:var(--r-l, 8px); padding:10px 12px; font-size:0.85rem; line-height:1.55; overflow-x:auto; }
 .md-out { border:1px solid var(--s-line); border-radius:var(--r-l, 8px); padding:10px 12px; font-size:0.92rem; line-height:1.5; }
 .md-out .md-h { font-family:var(--s-title); font-weight:var(--title-weight, 600); font-size:1.15rem; margin:0 0 4px; }
-.md-out ul { margin:0; padding-left:1.1em; } .md-out li { margin:0 0 2px; }
+.md-out ul { margin:0; padding-left:1.1em; list-style:disc; } .md-out li { margin:0 0 2px; }
 .md-box { display:inline-block; width:12px; height:12px; border:1.5px solid var(--s-muted); border-radius:3px; vertical-align:-1px; }
 .h-ic .logo { width:20px; height:20px; }
 /* the look as a small icon (look.js, online: Light, Dark, System), and the same as a row in the side menu */
 .lk-toggle { display:inline-grid; place-items:center; width:32px; height:32px; border:0; border-radius:50%; background:none; color:var(--s-muted); cursor:pointer; }
 .lk-toggle:hover { background:var(--s-note); color:var(--s-text); }
 .lk-toggle svg, .ss-lk svg { width:19px; height:19px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
+.top-r { display:flex; align-items:center; margin-left:auto; }
 .try-top + #looks { margin-left:4px; }
 .ss-look { margin-top:18px; padding-top:10px; border-top:1px solid var(--line-soft, var(--s-line)); }
 .ss-lk { display:flex; align-items:center; gap:9px; width:100%; padding:5px 8px; border:0; border-radius:var(--r-l, 8px); background:none; color:var(--s-muted); font:inherit; cursor:pointer; text-align:left; }
@@ -228,10 +233,10 @@ html { scroll-padding-top:16px; }
 /* his Nov 25 notes: a heading's icon on the left read as a button (where the bullets are), so it sits
    after the words, small and plain; the same for the cards' headings. The demo's button is a slim
    pill in the words' own colour with an arrow after it (a triangle read as a fold toggle). */
-.outline > li.h > h2 { gap:9px; }
-.h-ic { order:2; width:auto; height:auto; background:none; border-radius:0; color:var(--s-muted); opacity:.75; }
-.h-ic svg { width:19px; height:19px; stroke-width:1.6; }
-.h-ic .logo { width:19px; height:19px; }
+.outline > li.h > h2 { display:block; }
+.h-ic { display:inline-block; vertical-align:-.12em; margin-left:.12em; width:auto; height:auto; background:none; border-radius:0; color:var(--s-muted); opacity:.75; }
+.h-ic svg { display:block; width:19px; height:19px; stroke-width:1.6; }
+.h-ic .logo { display:block; width:19px; height:19px; }
 .f-h svg { order:2; width:15px; height:15px; color:var(--s-muted); opacity:.75; }
 /* Dec 23, his note: smaller, nicer, with room under the heading. The pill has the icon's own paper and ink, so
    the scribble sits right on it; ::after keeps a finger-sized target around the slim shape. */
@@ -268,3 +273,4 @@ html { scroll-padding-top:16px; }
 .more { margin:10px 0 0; }
 .more > summary { cursor:pointer; color:var(--s-link); }
 .more > .outline { margin-top:8px; }
+body { overflow-wrap:break-word; } code, .tree { overflow-wrap:anywhere; } /* (a long path never pushes a phone's page sideways) */

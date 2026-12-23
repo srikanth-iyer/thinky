@@ -45,8 +45,10 @@
         h.id = id;
       }
       used[h.id] = true;
-      return '<li><a href="#' + esc(h.id) + '">' + icon('sec') + '<span>' + esc(h.textContent) + '</span></a></li>';
+      return '<li><a href="#' + esc(h.id) + '">' + icon('sec') + '<span>' + esc(h.textContent.trim()) + '</span></a></li>';
     });
+    var onPage = '<p class="ss-h">On this page</p><ul class="ss-list ss-secs">' + secs.join('') + '</ul>';
+    var many = secs.length > 15; // (the changelog's builds: the pages come first, or they sit two screens down)
     var side = document.createElement('nav');
     side.className = 'site-side';
     side.id = 'site-side';
@@ -54,8 +56,9 @@
     side.innerHTML =
       '<a class="ss-brand" href="index.html"><img src="icon.svg" alt=""><span>thinky</span></a>' +
       '<ul class="ss-list">' + PAGES.slice(0, 2).map(link).join('') + '</ul>' +
-      (secs.length ? '<p class="ss-h">On this page</p><ul class="ss-list ss-secs">' + secs.join('') + '</ul>' : '') +
+      (secs.length && !many ? onPage : '') +
       '<p class="ss-h">Pages</p><ul class="ss-list">' + PAGES.slice(2).map(link).join('') + '</ul>' +
+      (many ? onPage : '') +
       // the look (look.js): Light, Dark or System, one press moves on to the next (he asked, Nov 25)
       (window.thinkyLook && window.thinkyLook.simple() ? '<div class="ss-look"><button type="button" class="ss-lk"></button></div>' : '');
     document.body.insertBefore(side, document.body.firstChild);
