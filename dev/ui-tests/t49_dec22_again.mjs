@@ -20,6 +20,7 @@ write('pages/Again10.md', 'tags:: idea\n\n- a note\n');
 write('pages/Again11.md', '- TODO \uE000 icon\n  SCHEDULED: <2026-12-22 Tue>\n');
 write('pages/Again12.md', '---\ndate created: 2026-12-01\n---\nSome words.\n');
 write('pages/Again13.md', '---\nmood: calm\n---\n\n- a note\n');
+write('pages/Again14.md', 'tags:: a\ntags:: b\n\n- a note\n');
 write('pages/Again8.md', '- TODO call\n- a\n  same\n  x\n  same\n');
 write('pages/Again5.md', `- wood\n  id:: ${ID}\n- stays\n`);
 write('pages/Again6.md', '- here\n');
@@ -150,6 +151,19 @@ check(t.startsWith('---\nup: 1\nmood: calm\n---\ndue:: 5\n'), 'below a YAML head
 await page.evaluate(() => document.activeElement.blur());
 await sleep(300);
 
+await go(page, '#/page/Again14');
+await page.locator('.page-props').click();
+await page.waitForSelector('.preamble-ed');
+await key('Control+End');
+write('pages/Again14.md', 'tags:: a\ntags:: b, c\n\n- a note\n');
+await key('q', 'Backspace'); // (a save, which brings it in)
+await page.waitForFunction(() => /b, c/.test(document.querySelector('.preamble-ed')?.value ?? ''), null, { timeout: 6000 }).catch(() => {});
+await page.keyboard.type('Z');
+t = await file('Again14', (x) => /Z/.test(x));
+check(t.startsWith('tags:: a\ntags:: b, cZ\n'), 'the same property twice, the second changed elsewhere: typing stays in the second', t);
+await page.evaluate(() => document.activeElement.blur());
+await sleep(300);
+
 console.log('4. cut, Undo, paste elsewhere');
 await go(page, '#/page/Again5');
 await editBlock(page, 'wood');
@@ -222,7 +236,7 @@ await page.evaluate(async () => {
   let n = 2000;
   const real = window.fetch;
   window.fetch = async (u, o) => (String(u).includes('backup_now')
-    ? new Response(JSON.stringify({ status: "nochange", message: "x", changed: 0, deleted: 0, made: null, not_uploaded: true, warning: `the upload didn't work (after ${n++} ms: no answer).` }), { headers: { 'content-type': 'application/json' } }) : real(u, o));
+    ? new Response(JSON.stringify({ status: "nochange", message: "x", changed: 0, deleted: 0, made: null, not_uploaded: true, warning: `the upload didn't work (after ${n++} milliseconds: no answer).` }), { headers: { 'content-type': 'application/json' } }) : real(u, o));
 });
 said = [await look(), await look(), await look()];
 check(/no answer/.test(said[0]) && said[1] === '' && said[2] === '', 'the same failed upload with another time in its words: said once', JSON.stringify(said));

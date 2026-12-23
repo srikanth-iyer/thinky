@@ -1815,11 +1815,11 @@ class App {
         if (words() === was.trim()) return;
         const now = words().split('\n'), above = was.slice(0, c).split('\n'), col = above.pop().length;
         const line = was.split('\n')[above.length];
-        // (the same line, the 2nd "---" as the 2nd; else the one of the same property, changed there meanwhile)
-        const nth = (l, n) => now.reduce((at, x, j) => (x === l && n-- >= 0 ? j : at), -1); // (the last one when there are fewer)
+        // (the same line, the 2nd "---" as the 2nd; else the one of the same property, changed there meanwhile, the 2nd again as the 2nd)
+        const nth = (l, n, is = (x) => x === l) => now.reduce((at, x, j) => (is(x) && n-- >= 0 ? j : at), -1); // (the last one when there are fewer)
         const key = line.match(/^[^:\s][^:]*:/)?.[0];
         let k = line.trim() ? nth(line, above.filter((l) => l === line).length) : -1;
-        if (k < 0 && key) k = now.findIndex((l) => l.startsWith(key));
+        if (k < 0 && key) k = nth(key, above.filter((l) => l.startsWith(key)).length, (x) => x.startsWith(key));
         const own = k >= 0;
         if (!own) { // on an empty line, ready for a new property: still on one, so what is typed next joins nothing
           const before = above.filter((l) => l.trim()).pop();
