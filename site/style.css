@@ -252,6 +252,10 @@ html { scroll-padding-top:16px; }
 .ways img { width:100%; aspect-ratio:320 / 394; border-radius:12px; border:1px solid var(--s-line); }
 .ways figcaption { font-size:0.86rem; line-height:1.4; }
 .ways b, .ways em { color:var(--s-text); }
+/* the browsers' stores: Microsoft's badge as it is, and a button of ours the same height beside it */
+.stores { gap:14px; margin:4px 0 14px; } .stores img { display:block; width:auto; height:46px; }
+.btn.store { display:inline-flex; align-items:center; justify-content:center; gap:9px; width:174px; height:46px; padding:0; font-size:0.9rem; background:#1d2730; color:#fff; border:1px solid #c9ced2; border-radius:6px; }
+.btn.store .logo { width:24px; height:24px; }
 .ext-pair { display:grid; grid-template-columns:520fr 340fr; gap:10px; align-items:start; }
 @media (max-width:560px) { .ways { grid-template-columns:1fr 1fr; } .ext-pair { grid-template-columns:1fr; } }
 /* detail folded away */
