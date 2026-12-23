@@ -22,8 +22,8 @@ its own.
 - It follows that folder's `config.edn`: where journals and pages live, the journal date and file
   name formats, favourites, the to-do workflow, quick-capture templates and shortcuts.
 - It writes Logseq's own Markdown: `- ` bullets, `key:: value` properties, `[[links]]`, `#tags`,
-  `((block references))`, TODO/DOING/DONE, SCHEDULED and DEADLINE. Lines you didn't touch are written
-  back byte for byte, so Logseq opens every file it saves.
+  `((block references))`, TODO/DOING/DONE, SCHEDULED and DEADLINE. In notes written as
+  bullets, lines you didn't touch are written back byte for byte, so Logseq opens every file it saves.
 - Logseq can keep using the same folder, on the desktop or the phone, even while thinky has it open.
   When both change a page, thinky merges the two, or shows both for you to choose. It checks the file
   again right before each save, but a change that lands at that very moment can still be missed.
@@ -34,7 +34,8 @@ its own.
 
 It works with Logseq's Markdown folders (Logseq 0.10 and its file-based graphs). It doesn't read
 Org-mode (`.org`) files, whiteboards or Logseq's newer database version, `{{query …}}` shows as plain
-text, and Obsidian's folder layout can't be read yet.
+text, and an Obsidian vault can't be opened where it is yet: a copy of its notes in `pages` and `journals`
+works, with some of Obsidian's own marks shown as plain text.
 
 ## What it does
 
@@ -43,7 +44,7 @@ text, and Obsidian's folder layout can't be read yet.
   slides open when you want to write on one—no file is created until you type.
 - Calm, smooth motion for folding notes, references, and menus, while typing and opening pages stay
   instant (with an Animations off switch in Settings).
-- Safe alongside sync apps (Google Drive, Syncthing…): untouched lines write back byte for byte,
+- Safe alongside sync apps (Google Drive, Syncthing…): untouched bullets write back byte for byte,
   changes made elsewhere merge or highlight just the differing words side by side, failed saves
   retry, and per-device safety copies feed each page's History.
 - Quick capture: an instant native Windows box on a shortcut key (its helper waits in about 52 KB of memory), formatted Android
