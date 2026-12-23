@@ -51,8 +51,8 @@ went up. Builds 35 to 40 still update to it (each release keeps a signature file
   update by hand from the downloads page.
 - The website shows the ways to add a note on Windows, Android and in the browser, with real pictures and less text, and how to try
   thinky with a copy of Obsidian notes. It, the README and the store text name Autosync for Google Drive (Drivesync) for the phone.
-  The buttons for the demo and the two browser stores carry their logos, and grow with the text size. On a
-  phone the two laptop pictures are close-ups, and the demo's first note says what AI does and what it leaves to the reader. The browser tests find Playwright wherever it is installed.
+  The buttons for the demo and the two browser stores carry their logos, and grow with the text size. The
+  pictures of the app on the home page are taken again with this version; on a phone the two laptop ones are close-ups, and the demo's first note says what AI does and what it leaves to the reader. The browser tests find Playwright wherever it is installed.
 
 ## Build 67 · version 0.7.0 (December 2026)
 
