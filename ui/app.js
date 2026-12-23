@@ -1815,14 +1815,16 @@ class App {
         if (words() === was.trim()) return;
         const now = words().split('\n'), above = was.slice(0, c).split('\n'), col = above.pop().length;
         const line = was.split('\n')[above.length];
-        let k = line.trim() ? now.indexOf(line) : -1;
+        // (the same line, the 2nd "---" as the 2nd; else the one of the same property, changed there meanwhile)
+        const same = now.map((l, j) => (l === line ? j : -1)).filter((j) => j >= 0), key = line.match(/^[^:\s][^:]*:/)?.[0];
+        let k = !line.trim() ? -1 : same.length ? same[Math.min(above.filter((l) => l === line).length, same.length - 1)] : key ? now.findIndex((l) => l.startsWith(key)) : -1;
         const own = k >= 0;
         if (!own) { // on an empty line, ready for a new property: still on one, so what is typed next joins nothing
           const before = above.filter((l) => l.trim()).pop();
           k = before === undefined ? 0 : now.indexOf(before) + 1 || now.length;
           now.splice(k, 0, '');
         }
-        const at = now.slice(0, k).join('\n').length + (k ? 1 : 0) + (own ? col : 0);
+        const at = now.slice(0, k).join('\n').length + (k ? 1 : 0) + (own ? (col === line.length ? now[k].length : Math.min(col, now[k].length)) : 0);
         ta.value = now.join('\n');
         ta.setSelectionRange(at, at);
       };
@@ -2682,7 +2684,7 @@ class App {
   /** His own looks, read again from the notes folder: when it opens, on Refresh, when he comes back to the
    *  app and when Settings → Look opens. Only a change redraws anything. */
   async loadOwnLooks() {
-    if (isWebDemo) return;
+    if (isWebDemo || !this.summary) return; // (no folder open yet)
     let files;
     try { files = await call('own_looks'); } catch { return; } // (no folder open, or it can't be read just now: as they were)
     const looks = files.map((f) => ownLook(f, own() + '/looks'));
@@ -4056,10 +4058,13 @@ class App {
     // one that didn't work, or wasn't uploaded, isn't a finished backup: tried again at the next hourly
     // look, and said at most once a day meanwhile (Settings shows it all the time)
     const failed = r.status === 'failed', bad = failed || r.not_uploaded;
-    // (another reason, or that many files are gone, is said at once: the warning holds both)
-    const told = failed ? said : r.warning || '';
-    const again = quiet && bad && !!told && (b.told || '').startsWith(told) && Date.now() - (b.toldUp || 0) < 86400e3;
-    this.setBackupPrefs({ ...(bad ? {} : { last: Date.now() }), said, saidAt: Date.now(), told: again ? b.told : told, toldUp: !bad ? 0 : again ? b.toldUp : Date.now() });
+    // (told: each reason said in the last day, and when. Another one, or that many files are gone, is said
+    // at once: the warning holds both. git's "after 2076 ms" isn't a new reason.)
+    const why = (failed ? said : r.warning || '').replace(/\d+ ms/g, ''), now = Date.now();
+    const told = Object.fromEntries(Object.entries(bad ? b.told || {} : {}).filter(([, t]) => now - t < 86400e3));
+    const again = quiet && bad && Object.keys(told).some((k) => k.startsWith(why));
+    if (bad && !again) told[why] = now;
+    this.setBackupPrefs({ ...(bad ? {} : { last: now }), said, saidAt: now, told });
     if (!again && ((!quiet && !r.not_uploaded) || failed)) this.toast(said, r.status === 'failed' ? 8000 : 3000);
     if (r.warning && !again) this.toast(`Backup: ${r.warning}`, 10000);
     return r;

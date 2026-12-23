@@ -2487,7 +2487,10 @@ export class Outline {
     if (!this.stillHere(i, text)) { this.app.toast('The note changed meanwhile, so the date wasn’t set. Please pick it again.', 5000); return; }
     this.snap();
     // the caret is followed as a mark in the words, so it lands where its own words went
-    const mark = '\uE000', typing = this.cur === i && this.ta, c = typing ? this.ta.selectionStart : 0;
+    // (a character no note has: a private one, another if this note has it; it never goes in the note)
+    let m = 0xE000;
+    while (text.includes(String.fromCharCode(m))) m++;
+    const mark = String.fromCharCode(m), typing = this.cur === i && this.ta, c = typing ? this.ta.selectionStart : 0;
     const marked = typing ? joinHidden(this.ta.value.slice(0, c) + mark + this.ta.value.slice(c), this.hiddenLines) : text;
     const next = withDate(marked, word, stampText(pick.date, st?.time, pick.repeat ?? st?.repeat), mark);
     const at = splitHidden(next).shown.indexOf(mark), after = next.replace(mark, '');

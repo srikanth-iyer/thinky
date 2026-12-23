@@ -4,6 +4,7 @@
 //  3. a property that synced in while an empty line was ready in the properties box joined what was typed next;
 //  4. cut, Undo, then paste on another page gave two notes one id;
 //  5. Enter in a line that is all inline code;
+//  (3 also: a YAML header with a name of two words was read as notes, and an edit there broke it);
 //  6. an automatic backup that is refused said so every hour (the core's side: core/tests/backup.rs).
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -15,6 +16,9 @@ write('pages/Again2.md', '- TODO a\n  SCHEDULED: <2026-12-22 Tue> old words\n  D
 write('pages/Again3.md', '- TODO code\n  ```\n  SCHEDULED: <2026-12-22 Tue>\n  key:: x\n  ```\n- end\n');
 write('pages/Again4.md', 'tags:: idea\n\n- a note\n');
 write('pages/Again9.md', 'tags:: idea\n\n- a note\n');
+write('pages/Again10.md', 'tags:: idea\n\n- a note\n');
+write('pages/Again11.md', '- TODO \uE000 icon\n  SCHEDULED: <2026-12-22 Tue>\n');
+write('pages/Again12.md', '---\ndate created: 2026-12-01\n---\nSome words.\n');
 write('pages/Again8.md', '- TODO call\n- a\n  same\n  x\n  same\n');
 write('pages/Again5.md', `- wood\n  id:: ${ID}\n- stays\n`);
 write('pages/Again6.md', '- here\n');
@@ -67,6 +71,14 @@ t = await file('Again8', (x) => /!/.test(x));
 check(/- TODO a\n {2}same\n {2}x\n {2}same!\n/.test(t), 'made a to-do with the caret at the end: it stays there', t);
 await out();
 
+await go(page, '#/page/Again11');
+await page.locator('.outline .date-chip').first().click();
+await page.waitForSelector('.quick button');
+await page.locator('.quick button', { hasText: 'Tomorrow' }).click();
+t = await file('Again11', (x) => /12-23/.test(x));
+check(t === '- TODO \uE000 icon\n  SCHEDULED: <2026-12-23 Wed>\n', 'an icon font’s letter in the note stays', JSON.stringify(t));
+await out();
+
 console.log('2. Enter above a code block');
 await go(page, '#/page/Again3');
 await editBlock(page, 'code');
@@ -102,6 +114,27 @@ t = await file('Again9', (x) => /ideas|1s|xs/.test(x));
 check(t.startsWith('due:: 1\ntags:: ideas\nsource:: x\n'), 'one above and one below came in: the caret is still in its own', t);
 await page.evaluate(() => document.activeElement.blur());
 await sleep(300);
+
+await go(page, '#/page/Again10');
+await page.locator('.page-props').click();
+await page.waitForSelector('.preamble-ed');
+await key('End');
+write('pages/Again10.md', 'due:: 1\ntags:: idea, more\n\n- a note\n');
+await key('Enter', 'Backspace');
+await page.waitForFunction(() => /more/.test(document.querySelector('.preamble-ed')?.value ?? ''), null, { timeout: 6000 }).catch(() => {});
+await page.keyboard.type(', mine');
+t = await file('Again10', (x) => /mine/.test(x));
+check(t.startsWith('due:: 1\ntags:: idea, more, mine\n'), 'the line he is in was added to there: he goes on in it', t);
+await page.evaluate(() => document.activeElement.blur());
+await sleep(300);
+
+await go(page, '#/page/Again12');
+check(/date created\s*2026-12-01/.test(await page.locator('.page-props').innerText()), 'a YAML name of two words is a property', await page.locator('.page-props').innerText());
+await editBlock(page, 'Some words');
+await page.keyboard.type('!');
+t = await file('Again12', (x) => /!/.test(x));
+check(t === '---\ndate created: 2026-12-01\n---\n- Some words.!\n', 'and an edit below leaves the header as it is', t);
+await out();
 
 console.log('4. cut, Undo, paste elsewhere');
 await go(page, '#/page/Again5');
@@ -169,6 +202,16 @@ said = await look();
 check(/isn't a git repository/.test(said), 'another reason is said at once', said);
 said = await look(25 * 3600e3);
 check(/isn't a git repository/.test(said), 'and again the next day', said);
+
+// (an upload that fails with a time in git's words, another each hour)
+await page.evaluate(async () => {
+  let n = 2000;
+  const real = window.fetch;
+  window.fetch = async (u, o) => (String(u).includes('backup_now')
+    ? new Response(JSON.stringify({ status: "nochange", message: "x", changed: 0, deleted: 0, made: null, not_uploaded: true, warning: `the upload didn't work (after ${n++} ms: no answer).` }), { headers: { 'content-type': 'application/json' } }) : real(u, o));
+});
+said = [await look(), await look(), await look()];
+check(/no answer/.test(said[0]) && said[1] === '' && said[2] === '', 'the same failed upload with another time in its words: said once', JSON.stringify(said));
 
 if (errors.length) { console.log('script errors:', errors); process.exitCode = 1; }
 await browser.close();

@@ -242,6 +242,12 @@ fn leftovers_dont_stop_a_backup_and_a_site_with_pages_is_refused() {
         put(&v, "pages/first name.md", b"- c\n");
         assert_eq!(backup_git(&v, &repo, false, "s").status, "failed");
         std::fs::rename(v.join("pages/first name.md"), v.join("pages/second name.md")).unwrap();
+        // (a version before 0.7.1 kept no list of its copies: they only wait in git)
+        let copying = std::fs::read(repo.join(".git/thinky-copying")).unwrap();
+        std::fs::remove_file(repo.join(".git/thinky-copying")).unwrap();
+        let r = backup_git(&v, &repo, false, "s");
+        assert!(r.message.contains("save the snapshot"), "it goes on, as far as the hook lets it: {r:?}");
+        std::fs::write(repo.join(".git/thinky-copying"), copying).unwrap();
         // (also when it stopped before git had looked at the copies)
         assert!(git(&repo, &["reset", "-q"]));
         put(&repo, "thesis.txt", b"mine");

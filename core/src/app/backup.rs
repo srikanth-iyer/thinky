@@ -574,10 +574,11 @@ fn in_last_snapshot(repo: &Path) -> Vec<String> {
     git(repo, &["ls-tree", "-r", "-z", "--name-only", "HEAD"]).unwrap_or_default().split('\0').filter(|s| !s.is_empty()).map(str::to_string).collect()
 }
 
-/// Files in the repo that git hasn't saved as they are now (never added, or changed since).
-fn unsaved_there(repo: &Path) -> Result<Vec<String>, String> {
+/// Files in the repo that git hasn't saved as they are now (never added, or changed since), each with
+/// whether it is only waiting for a snapshot (added to git as it is, as a backup does before it saves).
+fn unsaved_there(repo: &Path) -> Result<Vec<(String, bool)>, String> {
     let out = git(repo, &["status", "--porcelain", "-z", "--no-renames", "--untracked-files=all", "--ignore-submodules=all"])?;
-    Ok(out.split('\0').filter(|l| l.len() > 3 && repo.join(&l[3..]).is_file()).map(|l| l[3..].to_string()).collect())
+    Ok(out.split('\0').filter(|l| l.len() > 3 && repo.join(&l[3..]).is_file()).map(|l| (l[3..].to_string(), l.starts_with("A "))).collect())
 }
 
 /// Where a backup names the files it is copying in, until git has saved them: one that stops part way (git
@@ -657,16 +658,16 @@ pub fn backup_git(root: &Path, repo: &Path, push: bool, stamp: &str) -> BackupRe
         Err(e) => return fail(format!("git couldn't look through the backup folder ({e}).")),
     };
     // a file of his own dropped in there: he is asked to move it, not left to find it uploaded. (Not what
-    // Windows and macOS leave in folders, nor copies an earlier backup made and couldn't save.)
+    // Windows and macOS leave in folders, nor copies an earlier backup made and couldn't save: those are saved now.)
     let left = |rel: &str| skip_file(rel.rsplit('/').next().unwrap_or(rel)) || rel.match_indices('/').any(|(i, _)| skip_dir(&rel[..i]));
-    let his: Vec<&String> = unsaved.iter().filter(|rel| !files.contains_key(*rel) && !repo_own(rel) && !ours.contains(*rel) && !left(rel)).collect();
+    let his: Vec<&String> = unsaved.iter().filter(|(_, waiting)| !waiting).map(|(rel, _)| rel).filter(|rel| !files.contains_key(*rel) && !repo_own(rel) && !ours.contains(*rel) && !left(rel)).collect();
     if let Some(first) = his.first() {
         let more = if his.len() > 1 { format!(" and {} more", his.len() - 1) } else { String::new() };
         return fail(format!("the backup folder holds {first}{more}, which isn't in your notes and which git hasn't saved, so a backup could lose it. Move it out of {}, then back up again.", repo.display()));
     }
     // only what a snapshot holds, as it is now, is taken out; anything else is saved in this one first
     let mut saved: std::collections::HashSet<String> = in_last_snapshot(&repo).into_iter().collect();
-    for rel in &unsaved {
+    for (rel, _) in &unsaved {
         saved.remove(rel);
     }
     ours.extend(files.keys().cloned());
