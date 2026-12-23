@@ -46,7 +46,8 @@ const INTRO = `- **thinky**: a Markdown-based outliner for Windows and Android t
 \t- Inspired by Logseq and Obsidian: every note is a plain Markdown file in a folder you own.
 \t- Made for everyone.
 \t- Built around linked references, so each note stays in view of its larger context, and ideas connect to the setting and function they belong to.
-\t- Works with AI tools that can read and change your notes directly (in the app; they're off in this demo).
+\t- Optional AI: it can tidy a note or answer a question about a page when you ask, and saves nothing until you accept it (in the app; it's off in this demo).
+\t- The notes are plain files, so AI tools on your computer can work on them too. thinky shows what they change.
 \t- Open source and free for anyone to use and adopt.
 - This is an online demo of thinky, running in your browser. Try anything: your notes stay in this browser and nothing is sent anywhere.
 - To get thinky for Windows or Android, see the [thinky website](https://srikanth-iyer.github.io/thinky/).
