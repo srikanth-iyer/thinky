@@ -2,8 +2,8 @@
 
 thinky was built in public releases numbered "Build N". This history is told in five milestones,
 each one the code exactly as it was released at its last build. Later releases add a section at
-the top. (Until Build 32 the app was called Lean Outliner; its downloads and hidden id keep that
-name, so updates install over older builds.)
+the top. (Until Build 32 the app was called Lean Outliner; its hidden id keeps that name, so
+updates install over older builds. The downloads are named thinky since Build 35, with copies under the old name until 0.7.1.)
 
 Versions (decided Nov 9, 2026): the first number goes up when thinky is released to the public, the middle one for
 big changes, the last for small ones (back to 0 when the middle one goes up). Until Build 40 the app itself carried
@@ -12,7 +12,7 @@ working outliner (Builds 1–22), 0.2 safety, tabs, updates and references (23�
 0.4 thinky's name, brand and public releases (32–38), 0.5 day and night looks and the quieter phone (39 on).
 From Build 41 these versions are the app's own: they show in Settings → About and in each release's
 title on GitHub, and updates compare them, so a release is newer when its version is higher, whichever part
-went up. Build 40 and older still update to it (each release keeps a signature file made their way).
+went up. Builds 35 to 40 still update to it (each release keeps a signature file made their way).
 
 ## Build 68 · version 0.7.1 (December 2026)
 
@@ -480,7 +480,7 @@ Fixes from three independent reviews of Build 48, and your picks of Nov 14.
 - In "Check this folder", a click on a picture nothing uses (or its name) shows it big, so you can see what it is before moving it to the bin. Its tick box works on its own.
 - In "Deleted pages and pictures", a click on a page shows what it holds (read-only, with "Restore this page" there too), and a click on a picture shows it big, so you can decide before bringing one back.
 - "Pictures nothing uses" has "Where was it used?" beside each picture: it looks through the older copies of your pages (the backups in logseq/bak, the safety copies, and your backups when they're on) and shows the notes that used the picture, with the notes above them and the date. "Open the page…" asks before taking you there, since the note isn't on the page now.
-- Sync-conflict copies (like "Page (conflict 2026-11-08-13-18-30).md") have "Compare and merge…" in "Check this folder". It opens the page and shows it side by side with the copy, only where they differ, with "Keep both" suggested where each has its own words, so nothing is lost by default. After you choose, the page is saved (its earlier version kept in logseq/bak) and the copy goes to the bin. A copy that says exactly what its page says is simply offered to the bin.
+- Sync-conflict copies (like "Page (conflict 2026-11-08-13-18-30).md") have "Compare and merge…" in "Check this folder". It opens the page and shows it side by side with the copy, only where they differ, with "Keep both" suggested where each has its own words. After you choose, the page is saved (its earlier version kept in logseq/bak) and the copy goes to the bin. A copy that says exactly what its page says is simply offered to the bin.
 - Compare and merge highlights what differs: in two versions of a note, only the words that changed are marked, each side in its own colour; a note only one side has is tinted; the same words indented differently say so. Spaces at line ends and a note's folded state no longer count as differences, so those spots aren't shown at all. Where the two versions of a note differ only by a word or an indent, this page's is suggested (keeping both would show the note twice).
 - "Check this folder" keeps its report: go elsewhere and come back, and the last results are still there, saying when they were made, with "Check again".
 
@@ -638,7 +638,7 @@ Fixes from a security review made before the code went public. None of these wer
 ## Milestone 3 — Builds 23 to 26 · versions 0.2.0–0.2.3 (October 26, 2026)
 
 - Reading and writing: coloured note boxes and quotes, page icons, easier links, find and replace, press and hold to preview a link, pinned parent notes, swipes on the phone.
-- The clash screen: when a page changed here and elsewhere, both versions side by side with a suggested pick, and nothing is ever lost.
+- The clash screen: when a page changed here and elsewhere, both versions side by side with a suggested pick.
 - Safety copies of recently changed notes, and a bin for pictures nothing uses.
 - Pictures you can resize, as in Logseq.
 - An "Add note" tile in Android's Quick Settings and shortcuts on the app icon.
