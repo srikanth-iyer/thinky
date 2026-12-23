@@ -44,7 +44,7 @@ works, with some of Obsidian's own marks shown as plain text, and editing change
   slides open when you want to write on one—no file is created until you type.
 - Calm, smooth motion for folding notes, references, and menus, while typing and opening pages stay
   instant (with an Animations off switch in Settings).
-- Safe alongside sync apps (Google Drive, Syncthing…): untouched bullets write back byte for byte,
+- Safe alongside sync apps (Google Drive, and Autosync for Google Drive (Drivesync) on the phone): untouched bullets write back byte for byte,
   changes made elsewhere merge or highlight just the differing words side by side, failed saves
   retry, and per-device safety copies feed each page's History.
 - Quick capture: an instant native Windows box on a shortcut key (its helper waits in about 52 KB of memory), formatted Android
