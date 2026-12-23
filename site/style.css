@@ -233,13 +233,18 @@ html { scroll-padding-top:16px; }
 .h-ic svg { width:19px; height:19px; stroke-width:1.6; }
 .h-ic .logo { width:19px; height:19px; }
 .f-h svg { order:2; width:15px; height:15px; color:var(--s-muted); opacity:.75; }
-.try-card .try-btn { display:inline-flex; align-items:center; gap:7px; padding:7px 14px 7px 16px; border-radius:999px; font-size:.95rem; font-weight:600; line-height:1.3;
-  background:var(--s-text); color:var(--s-bg, var(--bg, #fff)); }
-.try-card .try-btn:hover { opacity:.88; }
+/* Dec 23, his note: smaller, nicer, with room under the heading. The pill has the icon's own paper and ink, so
+   the scribble sits right on it; ::after keeps a finger-sized target around the slim shape. */
+.outline > li:has(> .try-card) { margin:26px 0 22px; }
+.try-card .try-btn { position:relative; display:inline-flex; align-items:center; gap:6px; padding:2px 12px 2px 7px; border:1px solid #dfd5c2; border-radius:999px; font-size:.9rem; font-weight:600; line-height:1.3;
+  background:#f4eee3; color:#1d1a2e; }
+.try-btn img { width:28px; height:28px; }
+.try-btn::after { content:""; position:absolute; inset:-6px 0; }
+.try-card .try-btn:hover { border-color:#c9b998; }
 .b-ar { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; transition:transform .15s; }
 .try-card .try-btn:hover .b-ar { transform:translateX(2px); }
-.try-card { margin:2px 0 4px; }
-.try-card p { margin:6px 0 0; }
+.try-card { margin:0; }
+.try-card p { margin:9px 0 0; }
 /* Add a note from anywhere (he asked, Dec 22): each way with a picture and a line or two */
 .shot { display:block; width:100%; height:auto; border:1px solid var(--s-line); border-radius:8px; }
 .shot + p, picture + p, .ext-pair + p { margin-top:10px; }
@@ -250,10 +255,12 @@ html { scroll-padding-top:16px; }
 .ways img { width:100%; height:auto; border-radius:12px; border:1px solid var(--s-line); }
 .ways figcaption { font-size:0.86rem; line-height:1.4; }
 .ways b, .ways em { color:var(--s-text); }
-/* the browsers' stores: Microsoft's badge as it is, and a button of ours the same height beside it */
-.stores { gap:14px; margin:4px 0 14px; } .stores img { display:block; width:auto; height:46px; }
-.btn.store { display:inline-flex; align-items:center; justify-content:center; gap:9px; width:174px; height:46px; padding:0; font-size:0.9rem; background:#1d2730; color:#fff; border:1px solid #c9ced2; border-radius:6px; }
-.btn.store .logo { width:24px; height:24px; }
+/* the browsers' stores: Microsoft's badge as it is, and beside it a button of ours made to match (he asked, Dec 23):
+   the same size, ink and two lines, with Chrome's logo in its own colours */
+.stores { gap:14px; margin:4px 0 14px; } .stores > a > img { display:block; width:auto; height:46px; }
+.btn.store { display:inline-flex; align-items:center; gap:7px; width:174px; height:46px; padding:0 0 0 8px; background:#091f2c; color:#fff; border:1px solid #cecfcf; border-radius:4px; font-size:1.06rem; font-weight:600; line-height:1.1; letter-spacing:-.02em; white-space:nowrap; }
+.stores > .store > img { width:28px; height:28px; }
+.btn.store small { display:block; font-size:.7rem; font-weight:500; letter-spacing:0; }
 .ext-pair { display:grid; grid-template-columns:520fr 340fr; gap:10px; align-items:start; }
 @media (max-width:560px) { .ways { grid-template-columns:1fr 1fr; } .ext-pair { grid-template-columns:1fr; } }
 /* detail folded away */

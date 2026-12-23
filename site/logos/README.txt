@@ -6,3 +6,6 @@ edge-badge.png is Microsoft's own Edge Add-ons badge (learn.microsoft.com, "Use 
 badge"), only made smaller. Its rules: always a link to the extension's page there, at least 32 px tall,
 nothing changed or taken out of it, and no smaller than the badges beside it. Edge's logo alone needs a
 licence from Microsoft, so the site doesn't use it.
+chrome.svg is Chrome's logo in its own colours, unchanged, from the browser-logos collection
+(@browser-logos/chrome 2.0.0 on npm). It belongs to Google; the site shows it only on the button that opens
+the extension's page in the Chrome Web Store.
