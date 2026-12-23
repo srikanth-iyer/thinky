@@ -1,6 +1,8 @@
 # Runs the Android app on an emulator and drives it: file-access prompt, opening a sample
 # vault, editing, the share-to-journal pop-up. Triggered by "[android-test]" in a commit
 # message (or by hand). Screenshots + log are force-pushed to the android-test-results branch.
+# "[site-pictures]" instead takes only the website's home-screen pictures (scripts/android_site_shots.py
+# home), on an Android with Google's own home screen; the checks keep to the plain one.
 name: android-test
 
 permissions:
@@ -13,7 +15,7 @@ on:
 
 jobs:
   emulator:
-    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[android-test]')
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[android-test]') || contains(github.event.head_commit.message, '[site-pictures]')
     # a newer phone test of the same branch stops the older one (saves build minutes); set on the job,
     # so a push that doesn't ask for a phone test (the job is skipped) never stops one that's running
     concurrency:
@@ -21,6 +23,8 @@ jobs:
       cancel-in-progress: true
     runs-on: ubuntu-latest
     timeout-minutes: 50
+    env:
+      PICTURES: ${{ contains(github.event.head_commit.message, '[site-pictures]') && 'yes' || '' }}
     permissions:
       contents: read
     steps:
@@ -65,15 +69,16 @@ jobs:
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           emulator-boot-timeout: 900
-          api-level: 34
+          api-level: ${{ env.PICTURES && 35 || 34 }}
           # plain Android, without Google Play services: they often stall on the emulator, and Android
           # then closes every app connected to them (the app needs none of them)
-          target: default
+          target: ${{ env.PICTURES && 'google_apis' || 'default' }}
+          profile: ${{ env.PICTURES && 'pixel_6' || '' }}
           arch: x86_64
           disable-animations: true
-          disk-size: 4096M
+          disk-size: ${{ env.PICTURES && '7000M' || '4096M' }}
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: mkdir -p android-test && date -u +"emulator up %H:%M:%S" > android-test/started.txt && bash scripts/android_test.sh
+          script: mkdir -p android-test && date -u +"emulator up %H:%M:%S" > android-test/started.txt && if [ -n "$PICTURES" ]; then timeout 1500 python3 -u scripts/android_site_shots.py home apk android-test dev/site-wallpapers/dusk-phone.jpg 2>&1 | tee android-test/log.txt; else bash scripts/android_test.sh; fi
       - name: Keep the results for the publishing job
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

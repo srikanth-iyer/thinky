@@ -1,11 +1,20 @@
 """The website's phone pictures (site/shots/add-*.png are cut from these), taken by android_test.sh at its
 end: "Add to thinky" in another app's text menu, today's journal as a home-screen widget, the share card
 and the Add note tile's card, all on made-up notes, on a bigger screen than the checks use. Nothing here
-can fail the test: what couldn't be taken is only said. Usage: android_site_shots.py <package> <out folder> <today's journal file>"""
-import functools, html, http.server, os, re, subprocess, sys, tempfile, threading, time
+can fail the test: what couldn't be taken is only said. Usage: android_site_shots.py <package> <out folder> <today's journal file>
+The home-screen ones (the widget, the tile's card) are nicer on Google's own home screen, on a phone with nothing
+else done to it: android_site_shots.py home <folder with the apk> <out folder> <wallpaper .jpg>
+(android-test.yml, "[site-pictures]")."""
+import functools, glob, html, http.server, os, re, struct, subprocess, sys, tempfile, threading, time
 
-PKG, OUT, TODAY = sys.argv[1:4]
-W, H = 720, 1440  # (2 pixels to a dp: 360 dp wide, an ordinary phone)
+HOME = sys.argv[1] == "home"
+if HOME:
+    APK, OUT, WALLPAPER = sys.argv[2:5]
+    PKG, TODAY = "", ""  # (known once it is installed: home())
+    W, H = 1080, 2400  # (a Pixel's own screen)
+else:
+    PKG, OUT, TODAY = sys.argv[1:4]
+    W, H = 720, 1440  # (2 pixels to a dp: 360 dp wide, an ordinary phone)
 LINK = "https://kitchenweekly.org/how-bread-rises"
 WORDS = "Dough needs warm air before it rises"
 PAGE = f"""<!doctype html><meta name=viewport content="width=device-width"><title>How Bread Rises</title>
@@ -54,12 +63,12 @@ def nodes():
     return out
 
 
-def find(what, last=False, tries=3):
+def find(what, last=False, tries=3, exact=False):
     """Where `what` is on the screen (looked for a few times: a page's words reach the list late), or None."""
     seen = []
     for _ in range(tries):
         seen = nodes()
-        hits = [b for w, b in seen if what.lower() in w.lower() and b[2] > b[0] and b[3] > b[1]]
+        hits = [b for w, b in seen if (what.lower() == w.lower() if exact else what.lower() in w.lower()) and b[2] > b[0] and b[3] > b[1]]
         if hits:
             return hits[-1] if last else hits[0]
         time.sleep(1.5)
@@ -135,42 +144,126 @@ def widget():
     if not b:
         return
     # its picture is above its name: held, then dragged up on to the home screen
-    sh(f"input draganddrop {(b[0] + b[2]) // 2} {b[1] - 90} {W // 2} {H * 2 // 5} 2500")
+    sh(f"input draganddrop {(b[0] + b[2]) // 2} {b[1] - 90} {W // 2} {H * (6 if HOME else 4) // 10} 2500")
     time.sleep(6)
-    sh(f"input tap {W * 3 // 4} {H * 7 // 10}")  # (an empty spot: the resize handles go)
+    if HOME and not find("Due today", tries=2):  # (Google's list: a tap on the picture shows an Add button)
+        shot("widget-not-dropped")
+        b = find("Today's journal", tries=1)
+        if b:
+            press((b[0], b[1] - 200, b[2], b[1]))
+            time.sleep(2)
+            shot("widget-add")
+            b = find("Add", last=True, exact=True)
+            if b:
+                press(b)
+                time.sleep(3)
+        sh("input keyevent KEYCODE_HOME")
+        time.sleep(3)
+    sh(f"input tap {W * 3 // 4} {H * (3 if HOME else 7) // 10}")  # (an empty spot: the resize handles go)
     time.sleep(2)
     shot("widget")
 
 
-def cards():
+def share():
     print(sh(f"am start -n {PKG}/.QuickCaptureActivity -a android.intent.action.SEND -t text/plain "
              f"--es android.intent.extra.SUBJECT 'How Bread Rises' --es android.intent.extra.TEXT '{LINK}'"))
     time.sleep(5)
     shot("share")
     sh("input keyevent KEYCODE_BACK")
     sh("input keyevent KEYCODE_BACK")
+
+
+def tile():
     sh("input keyevent KEYCODE_HOME")
     time.sleep(1)
     sh("cmd statusbar expand-settings")
     time.sleep(3)
     b = find("Add note", last=True)
-    if not b:
+    if not b and HOME:  # (not among the tiles shown: the same card, as the tile opens it)
+        sh("cmd statusbar collapse")
+        time.sleep(2)
+        print(sh(f"am start -n {PKG}/.QuickCaptureActivity"))
+    elif not b:
         return
-    press(b)
+    else:
+        press(b)
     time.sleep(4)
     shot("tile")
     sh("input keyevent KEYCODE_BACK")
     sh("input keyevent KEYCODE_BACK")
 
 
-sh(f"wm size {W}x{H}")
-sh("wm density 320")
+def top_colour():
+    """The colour near the screen's top edge, from the picture's raw bytes (its size and format come first)."""
+    raw = adb("exec-out", "screencap", out=True)
+    w = struct.unpack("<I", raw[:4])[0]
+    at = 16 + (180 * w + w // 2) * 4
+    return tuple(raw[at:at + 3])
+
+
+def wallpaper():
+    """Our own picture behind the icons: put where Android keeps it (a test phone lets us be root), then
+    Android's screens started again. The colour at the top says whether it took."""
+    print("before:", top_colour(), adb("root"))
+    time.sleep(3)
+    adb("wait-for-device")
+    d = "/data/system/users/0"
+    for name in ("wallpaper_orig", "wallpaper", "wallpaper_lock_orig", "wallpaper_lock"):
+        adb("push", WALLPAPER, f"{d}/{name}")
+        sh(f"chown system:system {d}/{name}; chmod 600 {d}/{name}; restorecon {d}/{name}")
+    print(sh(f"rm -f {d}/wallpaper_info.xml; ls -lZ {d} | grep -i wallp; stop; start"))
+    time.sleep(20)
+    for _ in range(40):
+        if sh("getprop sys.boot_completed") == "1" and "nexuslauncher" in sh("dumpsys window | grep mCurrentFocus").lower():
+            break
+        sh("input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard; input keyevent KEYCODE_HOME")
+        time.sleep(3)
+    time.sleep(8)
+    print("after:", top_colour(), sh("dumpsys window | grep mCurrentFocus"))
+    shot("home")
+
+
+def home():
+    """Installs the app, opens the made-up notes in it, and takes the pictures on the phone's own home screen."""
+    global PKG, TODAY
+    print(adb("install", "-r", sorted(glob.glob(APK + "/*.apk"))[0]))
+    PKG = next(p[8:] for p in sh("pm list packages").split() if "leanoutliner" in p)
+    today = subprocess.run([sys.executable, "scripts/make_test_vault.py", "/tmp/vault"], capture_output=True, text=True).stdout.strip()
+    config = "/tmp/vault/logseq/config.edn"
+    c = open(config).read().rstrip().rstrip("}") if os.path.exists(config) else "{"
+    with open(config, "w") as f:
+        f.write(c + "\n :quick-capture-options {:insert-today? true}}\n")
+    adb("push", "/tmp/vault", "/sdcard/")
+    TODAY = f"/sdcard/vault/Diary/{today}.md"
+    sh("settings put global development_settings_enabled 1")
+    sh(f"appops set --uid {PKG} MANAGE_EXTERNAL_STORAGE allow")
+    wallpaper()
+    print(sh(f"am start -W -n {PKG}/.MainActivity"))
+    time.sleep(12)
+    pid = sh(f"pidof {PKG}").split()[0]
+    adb("forward", "tcp:9222", f"localabstract:webview_devtools_remote_{pid}")
+    js = """(async () => { const s = (ms) => new Promise((r) => setTimeout(r, ms));
+      document.querySelector('[data-w=open]')?.click(); await s(1500);
+      [...document.querySelectorAll('.picker li button')].find((x) => x.textContent.trim().startsWith('vault'))?.click(); await s(1000);
+      document.querySelector('.picker [data-use]')?.click(); await s(4000); return document.querySelector('.sheet .page-title')?.textContent; })()"""
+    r = subprocess.run(["node", "scripts/android_cdp.mjs", "eval", js], capture_output=True, text=True, timeout=120)
+    print("opened:", r.stdout.strip(), r.stderr[-300:])
+    shot("app")
+
+
+if HOME:
+    takes = (home, widget, tile)
+else:
+    takes = (widget, text_menu, share, tile)
+    sh(f"wm size {W}x{H}")
+    sh("wm density 320")
 sh("settings put system font_scale 1.0")
 time.sleep(5)
-for take in (widget, text_menu, cards):
+for take in takes:
     try:
         take()
     except Exception as e:  # (a picture only: the checks are done)
         print(f"{take.__name__}: {e!r}")
-sh("wm size reset")
-sh("wm density reset")
+if not HOME:
+    sh("wm size reset")
+    sh("wm density reset")

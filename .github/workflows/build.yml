@@ -202,30 +202,6 @@ jobs:
       # The native "Add to journal" box on a real Windows: how soon it's on screen after the
       # program starts, and that it works (a made-up notes folder in a fresh capbox-selftest folder
       # of its own; the box never takes the keyboard itself).
-      # (a plain desktop behind the box, for the website's picture of it: other windows down, no icons)
-      - name: Plain desktop
-        if: startsWith(github.ref, 'refs/heads/wip/')
-        continue-on-error: true
-        shell: pwsh
-        timeout-minutes: 2
-        run: |
-          Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' HideIcons 1
-          Add-Type -AssemblyName System.Drawing
-          $bmp = New-Object System.Drawing.Bitmap 64, 64
-          $g = [System.Drawing.Graphics]::FromImage($bmp); $g.Clear([System.Drawing.Color]::FromArgb(58, 110, 165)); $g.Dispose()
-          $f = Join-Path $env:RUNNER_TEMP 'plain.bmp'; $bmp.Save($f, [System.Drawing.Imaging.ImageFormat]::Bmp)
-          Set-ItemProperty 'HKCU:\Control Panel\Desktop' WallpaperStyle 2
-          Add-Type 'using System.Runtime.InteropServices; public class Wall { [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern bool SystemParametersInfo(int a, int b, string c, int d); }'
-          [Wall]::SystemParametersInfo(20, 0, $f, 3)
-          # (a wide screen, so the picture can leave out the server's name at the desktop's right edge)
-          try { Set-DisplayResolution -Width 1280 -Height 800 -Force -ErrorAction Stop } catch { Write-Host "resolution: $_" }
-          Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue; Start-Sleep 5
-          if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer; Start-Sleep 5 }
-          Get-Process | Where-Object MainWindowTitle | ForEach-Object { Write-Host "$($_.ProcessName): $($_.MainWindowTitle)" }
-          # (the machine's own note about its paging file)
-          Add-Type 'using System; using System.Runtime.InteropServices; public class Box { [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string c, string t); [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l); }'
-          $h = [Box]::FindWindow('#32770', 'System Properties'); if ($h -ne [IntPtr]::Zero) { [void][Box]::PostMessage($h, 0x10, [IntPtr]::Zero, [IntPtr]::Zero) }
-          (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep 2
       - name: Capture box check
         shell: pwsh
         timeout-minutes: 3
@@ -264,6 +240,53 @@ jobs:
           if ($notes) { echo "::notice title=Shortcut key notes::$notes" }
           foreach ($f in $fails) { echo "::error title=Shortcut key::$f" }
           if ($p.ExitCode -ne 0 -or $fails.Count -gt 0 -or $box -eq '?') { exit 1 }
+      # The website's picture of the box (site/shots/add-windows.png) on a tidy desktop with a wallpaper of the
+      # site's own (scripts/site_wallpapers.py), once for each look: a run of the same check in a folder of its
+      # own takes it, and the pictures go with the others as site-<look>.png. It can't fail the build.
+      - name: The website's desktop pictures
+        if: startsWith(github.ref, 'refs/heads/wip/')
+        continue-on-error: true
+        shell: pwsh
+        timeout-minutes: 6
+        run: |
+          $adv = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+          Set-ItemProperty $adv HideIcons 1; Set-ItemProperty $adv ShowTaskViewButton 0
+          $search = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Search'
+          if (-not (Test-Path $search)) { New-Item $search -Force | Out-Null }
+          Set-ItemProperty $search SearchboxTaskbarMode 1 -Type DWord # (its icon only)
+          $themes = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
+          if (-not (Test-Path $themes)) { New-Item $themes -Force | Out-Null }
+          Set-ItemProperty $themes AppsUseLightTheme 1 -Type DWord; Set-ItemProperty $themes EnableTransparency 1 -Type DWord
+          Set-ItemProperty 'HKCU:\Control Panel\Desktop' WallpaperStyle 10
+          Set-ItemProperty 'HKCU:\Control Panel\Desktop' JPEGImportQuality 100 -Type DWord
+          Add-Type 'using System; using System.Runtime.InteropServices; public class Desk {
+            [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern bool SystemParametersInfo(int a, int b, string c, int d);
+            [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowEx(IntPtr p, IntPtr after, string c, string t);
+            [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int how);
+            [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+            public static void HideAll(string c) { IntPtr h = IntPtr.Zero; for (int i = 0; i < 20 && (h = FindWindowEx(IntPtr.Zero, h, c, null)) != IntPtr.Zero; i++) ShowWindow(h, 0); }
+            public static void Close(string c, string t) { IntPtr h = FindWindowEx(IntPtr.Zero, IntPtr.Zero, c, t); if (h != IntPtr.Zero) PostMessage(h, 0x10, IntPtr.Zero, IntPtr.Zero); } }'
+          # (a wide screen, so the picture can leave out the server's name at the desktop's right edge)
+          try { Set-DisplayResolution -Width 1280 -Height 800 -Force -ErrorAction Stop } catch { Write-Host "resolution: $_" }
+          $shots = Join-Path $env:RUNNER_TEMP 'capbox-selftest\shots'
+          $n = 0
+          foreach ($look in @(@('dusk', 0), @('dusk', 1), @('morning', 1), @('paper', 1), @('paper', 0))) {
+            $n++
+            Set-ItemProperty $themes SystemUsesLightTheme $look[1] -Type DWord # (the taskbar: light or dark)
+            [void][Desk]::SystemParametersInfo(20, 0, (Resolve-Path "dev\site-wallpapers\$($look[0]).jpg").Path, 3)
+            Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue; Start-Sleep 6
+            if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer; Start-Sleep 6 }
+            # the machine's own note about its paging file, and the windows this job runs in
+            [Desk]::Close('#32770', 'System Properties')
+            (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep 1
+            [Desk]::HideAll('CASCADIA_HOSTING_WINDOW_CLASS'); [Desk]::HideAll('ConsoleWindowClass'); Start-Sleep 1
+            $own = Join-Path $env:RUNNER_TEMP "site-$n"; New-Item $own -ItemType Directory -Force | Out-Null
+            $p = Start-Process -FilePath 'target\release\lean-outliner.exe' -ArgumentList @('--capture-box-selftest', $own) -PassThru
+            if (-not $p.WaitForExit(45000)) { $p.Kill() }
+            $name = "site-$($look[0])-$(if ($look[1]) { 'light' } else { 'dark' }).png"
+            Copy-Item (Join-Path $own 'capbox-selftest\shots\8-desktop.png') (Join-Path $shots $name)
+            Write-Host "$name $(Get-Date -Format HH:mm:ss)"
+          }
       - name: Keep the capture box pictures (wip builds; pushed by the capture-shots job)
         if: always() && startsWith(github.ref, 'refs/heads/wip/')
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
