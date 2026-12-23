@@ -34,7 +34,7 @@ its own.
 
 It works with Logseq's Markdown folders (Logseq 0.10 and its file-based graphs). It doesn't read
 Org-mode (`.org`) files, whiteboards or Logseq's newer database version, `{{query …}}` shows as plain
-text, and an Obsidian vault can't be opened where it is yet: a copy of its notes in `pages` and `journals`
+text, and an Obsidian vault can't be opened where it is: a copy of its notes in `pages` and `journals`
 works, with some of Obsidian's own marks shown as plain text, and editing changes a note's layout.
 
 ## What it does

@@ -71,7 +71,7 @@ for (const phone of [false, true]) {
     await sleep(200);
   }
   const msg = await p.locator('.pk-msg').textContent();
-  check(/an Obsidian folder, but thinky can’t read Obsidian’s layout yet/.test(msg), 'an Obsidian folder: it says plainly that it can’t be read', msg);
+  check(/an Obsidian folder, but thinky can’t read Obsidian’s layout: it reads/.test(msg) && !/yet/.test(msg), 'an Obsidian folder: it says plainly that it can’t be read', msg);
   await p.locator('[data-use]').click();
   await p.waitForSelector('.modal');
   const m = await p.locator('.modal').textContent();

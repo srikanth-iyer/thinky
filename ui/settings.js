@@ -494,7 +494,7 @@ async function newFolder(list) {
 
 /** Why the notes in this folder can't be read (list_dir's `other_notes`: Obsidian's folders, or other Markdown
  *  files), or ''. */
-const cantRead = (l) => (!l.other_notes ? '' : `${l.other_notes === 'obsidian' ? 'This is an Obsidian folder' : 'This folder has Markdown notes'}, but thinky can’t read ${l.other_notes === 'obsidian' ? 'Obsidian’s layout' : 'this layout'} yet: it reads notes kept in <code>pages</code> and <code>journals</code> folders, as Logseq keeps them.`);
+const cantRead = (l) => (!l.other_notes ? '' : `${l.other_notes === 'obsidian' ? 'This is an Obsidian folder' : 'This folder has Markdown notes'}, but thinky can’t read ${l.other_notes === 'obsidian' ? 'Obsidian’s layout' : 'this layout'}: it reads notes kept in <code>pages</code> and <code>journals</code> folders, as Logseq keeps them.`);
 
 /** "Use this folder": a notes folder opens; inside one, that one is offered; any other folder can be
  *  started as a new notes folder (startHere). */

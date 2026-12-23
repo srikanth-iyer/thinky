@@ -20,7 +20,7 @@ WORDS = "Dough needs warm air before it rises"
 PAGE = f"""<!doctype html><meta name=viewport content="width=device-width"><title>How Bread Rises</title>
 <style>body{{font:19px/1.6 serif;margin:28px 24px;color:#222}}h1{{font-size:30px;line-height:1.2}}p{{margin:0 0 18px}}</style>
 <h1>How Bread Rises</h1><p>Good bread is mostly waiting. The yeast does the work, and it asks for very little.</p>
-<p>{WORDS}.</p><p>Cover the bowl, leave it near the oven, and come back when it has doubled.</p>
+<p><span style="user-select:all">{WORDS}.</span></p><p>Cover the bowl, leave it near the oven, and come back when it has doubled.</p>
 <p>A cold night in the fridge works too. It takes longer and tastes better.</p>"""
 JOURNAL = """- Reading [[How Bread Rises]] #baking
 - Dough needs warm air before it rises
@@ -53,7 +53,7 @@ def push(text, to):
 
 def nodes():
     """What is on the screen: [(words, (left, top, right, bottom))]."""
-    sh("uiautomator dump /sdcard/site.xml")
+    sh(f"uiautomator dump {'--windows ' if HOME else ''}/sdcard/site.xml")  # (every window: menus have their own)
     out = []
     for n in re.findall(r"<node [^>]*>", sh("cat /sdcard/site.xml")):
         b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
@@ -89,6 +89,10 @@ def text_menu():
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 8099), serve)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     adb("reverse", "tcp:8099", "tcp:8099")
+    if HOME:  # (Chrome without its welcome pages)
+        sh("echo 'chrome --disable-fre --no-first-run --no-default-browser-check' > /data/local/tmp/chrome-command-line; "
+           "chmod 644 /data/local/tmp/chrome-command-line; am set-debug-app --persistent com.android.chrome; "
+           "pm grant com.android.chrome android.permission.POST_NOTIFICATIONS")
     print(sh("am start -W -a android.intent.action.VIEW -d http://localhost:8099/bread.html"))
     time.sleep(8)
     shot("text-page")
@@ -98,6 +102,17 @@ def text_menu():
     # (a word of the sentence, held: Android selects it and its menu comes up; then its right handle dragged to
     # the sentence's end. The menu isn't in uiautomator's list, so its ⋮ is pressed where this screen has it.)
     x, y = b[0] + 100, b[1] + (b[3] - b[1]) // 4
+    if HOME:  # (one press takes the whole sentence here, and the menu is in the list)
+        sh(f"input swipe {x} {y} {x} {y} 1200")
+        time.sleep(3)
+        shot("text-menu")
+        more = None if find("Add to thinky", tries=1) else find("More options", last=True, tries=1)
+        if more:
+            press(more)
+            time.sleep(2)
+        shot("text-menu-more")
+        server.shutdown()
+        return
     for name in ("word", "sentence"):
         sh(f"input swipe {x} {y} {x} {y} 1200")
         time.sleep(2)
@@ -119,9 +134,15 @@ def widget():
     time.sleep(2)
     icon = find("thinky")
     if not icon:  # (the list of all apps)
-        sh(f"input swipe {W // 2} {H * 4 // 5} {W // 2} {H // 5} 300")
+        sh("input keyevent 284" if HOME else f"input swipe {W // 2} {H * 4 // 5} {W // 2} {H // 5} 300")
         time.sleep(3)
         icon = find("thinky")
+    if not icon and HOME:  # (or its key did nothing, or thinky is further down)
+        for _ in range(2):
+            sh(f"input swipe {W // 2} {H * 3 // 4} {W // 2} {H // 6} 600")
+            time.sleep(3)
+            shot("all-apps")
+            icon = icon or find("thinky", tries=1)
     if not icon:
         return
     press(icon, hold=True)
@@ -144,7 +165,7 @@ def widget():
     if not b:
         return
     # its picture is above its name: held, then dragged up on to the home screen
-    sh(f"input draganddrop {(b[0] + b[2]) // 2} {b[1] - 90} {W // 2} {H * (6 if HOME else 4) // 10} 2500")
+    sh(f"input draganddrop {(b[0] + b[2]) // 2} {b[1] - 90} {W // 2} {H * 4 // 10} 2500")
     time.sleep(6)
     if HOME and not find("Due today", tries=2):  # (Google's list: a tap on the picture shows an Add button)
         shot("widget-not-dropped")
@@ -159,7 +180,7 @@ def widget():
                 time.sleep(3)
         sh("input keyevent KEYCODE_HOME")
         time.sleep(3)
-    sh(f"input tap {W * 3 // 4} {H * (3 if HOME else 7) // 10}")  # (an empty spot: the resize handles go)
+    sh(f"input tap {W * 3 // 4} {H * 7 // 10}")  # (an empty spot: the resize handles go)
     time.sleep(2)
     shot("widget")
 
@@ -252,7 +273,7 @@ def home():
 
 
 if HOME:
-    takes = (home, widget, tile)
+    takes = (home, widget, tile, text_menu, share)
 else:
     takes = (widget, text_menu, share, tile)
     sh(f"wm size {W}x{H}")

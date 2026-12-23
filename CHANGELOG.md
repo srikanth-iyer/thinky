@@ -42,7 +42,7 @@ went up. Build 40 and older still update to it (each release keeps a signature f
   - Backups belong to the notes folder they were set up for: another one opened for a while doesn't replace them.
   - Backups turned on with no folder chosen say that nothing is backed up yet.
 - For new users: Settings → Help has "Open the tour" (its pages come back if they were deleted) and "Guide" (the website), also in the
-  command list. A folder of Obsidian or other Markdown notes says that thinky can't read its layout yet, instead of "no notes".
+  command list. A folder of Obsidian or other Markdown notes says that thinky can't read its layout, instead of "no notes".
   Corrected: the tour's words about the phone's buttons, Android's first screen, the problems log, the × on the phone's welcome
   screen, and Ctrl+Y after undoing a deleted note.
 - A page's YAML header with a name of several words ("date created", as Obsidian's add-ons write) is read as its properties. It showed
