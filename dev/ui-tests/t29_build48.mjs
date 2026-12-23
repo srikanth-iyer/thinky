@@ -275,7 +275,7 @@ await sleep(300);
 check(await page.evaluate(() => !document.querySelector('[id^="sp-typing"]').hidden), 'the old #/settings/writing opens Typing & keys');
 await go(page, '#/settings/help');
 await page.waitForSelector('.fb .fb-msg');
-check(await page.locator('.set-panel:not([hidden]) .card > h2').allTextContents().then((x) => x.join('|')) === 'Learn|Send feedback|Problems log', 'Help: Learn (Dec 22), Send feedback and the problems log');
+check(await page.locator('.set-panel:not([hidden]) .card > h2').allTextContents().then((x) => x.join('|').replace(/ +\|/g, '|')) === 'Learn|Send feedback|Problems log', 'Help: Learn (Dec 22), Send feedback and the problems log', await page.locator('.set-panel:not([hidden]) .card > h2').allTextContents().then((x) => x.join('|')));
 
 console.log('Show attachments on this page');
 await go(page, '#/page/' + encodeURIComponent('Attach test'));

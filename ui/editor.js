@@ -159,18 +159,19 @@ export function contentEnd(s) {
   s.split('\n').forEach((l, k) => { if (k === 0 || !(isProp(l) || isDate(l))) end = pos + l.length; pos += l.length + 1; });
   return end;
 }
-/** The caret at c in was, in now: the same place in its own line, wherever that line went (words after a
- *  date that was taken away are a line of their own). A line with only a date: the end of the note's
- *  words. null: its line is gone. */
-function caretLine(was, now, c) {
-  const words = (l) => l.replace(/^\s*(SCHEDULED|DEADLINE):\s*<[^>]*>\s*/, '');
-  const at = was.slice(0, c).lastIndexOf('\n') + 1, line = was.slice(at).split('\n')[0], lines = now.split('\n');
-  if (isDate(line)) return contentEnd(now);
-  let k = lines.indexOf(line);
-  if (k < 0) k = lines.indexOf(words(line).trim());
-  if (k < 0) return null;
-  const start = lines.slice(0, k).join('\n').length + (k ? 1 : 0);
-  return start + Math.max(0, lines[k].length - (line.length - (c - at)));
+/** A note's words t with the date `word: stamp` as their second line, in place of an old one; words
+ *  written after the old date stay, as a line of their own. mark: the caret's place in t, kept with the
+ *  words beside it, and gone when it was in the old date itself. */
+function withDate(t, word, stamp, mark) {
+  const re = new RegExp(`^\\s*${word}:\\s*<[^>]*>`);
+  const lines = t.split('\n').flatMap((l) => {
+    const bare = l.replace(mark, ''), date = bare.match(re)?.[0];
+    if (!date) return [l];
+    const words = (l.indexOf(mark) >= date.length ? l : bare).slice(date.length).trim().replace(new RegExp(`^(${mark}?)\\s+`), '$1');
+    return words === mark ? [] : [words].filter(Boolean);
+  });
+  lines.splice(1, 0, `${word}: ${stamp}`);
+  return lines.join('\n');
 }
 const propKey = (l) => l.match(PROP)?.[1].toLowerCase();
 /** A note's own id: the value of its id:: line ('' when the line is empty), null without one. */
@@ -2431,8 +2432,9 @@ export class Outline {
     }
   }
 
-  /** Change a block's text with fn(text) → text, keeping the caret where it was if editing. */
-  setText(i, fn) {
+  /** Change a block's text with fn(text) → text, keeping the caret where it was if editing (caret: its
+   *  place in the new words, when the caller knows better than "moved with the words after it"). */
+  setText(i, fn, caret = null) {
     const before = this.textOf(i);
     const after = fn(before);
     this.blocks[i].text = after;
@@ -2440,14 +2442,9 @@ export class Outline {
       const c = this.ta.selectionStart;
       const { shown, hidden } = splitHidden(after);
       const delta = shown.length - this.ta.value.length;
-      const was = this.ta.value;
-      // only words after the caret changed, as when a date line is added: it stays; only words before it:
-      // it moves with them; both (a date line that moved): it goes where its own line went
-      const pos = shown.startsWith(was.slice(0, c)) ? c
-        : was.slice(c) && shown.endsWith(was.slice(c)) ? c + delta
-          : caretLine(was, shown, c) ?? Math.max(0, Math.min(shown.length, c + delta));
       this.hiddenLines = hidden;
       this.ta.value = shown;
+      const pos = caret ?? Math.max(0, Math.min(shown.length, c + (c > 0 ? delta : 0)));
       this.ta.setSelectionRange(pos, pos);
       this.autosize();
     } else this.refreshBlock(i);
@@ -2489,13 +2486,12 @@ export class Outline {
     // the picker waits for him: the note may have changed or moved meanwhile (the page read again)
     if (!this.stillHere(i, text)) { this.app.toast('The note changed meanwhile, so the date wasn’t set. Please pick it again.', 5000); return; }
     this.snap();
-    this.setText(i, (t) => {
-      // the old date goes; words written after it stay, as a line of their own
-      const re = new RegExp(`^\\s*${word}:\\s*<[^>]*>`);
-      const lines = t.split('\n').flatMap((l) => (re.test(l) ? [l.replace(re, '').trim()].filter(Boolean) : [l]));
-      lines.splice(1, 0, `${word}: ${stampText(pick.date, st?.time, pick.repeat ?? st?.repeat)}`);
-      return lines.join('\n');
-    });
+    // the caret is followed as a mark in the words, so it lands where its own words went
+    const mark = '\uE000', typing = this.cur === i && this.ta, c = typing ? this.ta.selectionStart : 0;
+    const marked = typing ? joinHidden(this.ta.value.slice(0, c) + mark + this.ta.value.slice(c), this.hiddenLines) : text;
+    const next = withDate(marked, word, stampText(pick.date, st?.time, pick.repeat ?? st?.repeat), mark);
+    const at = splitHidden(next).shown.indexOf(mark), after = next.replace(mark, '');
+    this.setText(i, () => after, typing ? (at < 0 ? contentEnd(splitHidden(after).shown) : at) : null);
     this.ta?.focus();
   }
 

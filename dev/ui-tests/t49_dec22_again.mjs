@@ -14,6 +14,8 @@ write('pages/Again1.md', '- TODO a\n  more words\n  SCHEDULED: <2026-12-22 Tue>\
 write('pages/Again2.md', '- TODO a\n  SCHEDULED: <2026-12-22 Tue> old words\n  DEADLINE: <2026-12-25 Fri>\n- end\n');
 write('pages/Again3.md', '- TODO code\n  ```\n  SCHEDULED: <2026-12-22 Tue>\n  key:: x\n  ```\n- end\n');
 write('pages/Again4.md', 'tags:: idea\n\n- a note\n');
+write('pages/Again9.md', 'tags:: idea\n\n- a note\n');
+write('pages/Again8.md', '- TODO call\n- a\n  same\n  x\n  same\n');
 write('pages/Again5.md', `- wood\n  id:: ${ID}\n- stays\n`);
 write('pages/Again6.md', '- here\n');
 write('pages/Again7.md', '- first\n  ```whole line```\n- end\n');
@@ -50,6 +52,21 @@ t = await file('Again2', (x) => /XX/.test(x));
 check(/SCHEDULED: <2026-12-23 Wed>\n/.test(t) && /DEADLINE: <2026-12-25 Fri>/.test(t) && /old words *XX/.test(t), 'also from the words after the old date', t);
 await out();
 
+await go(page, '#/page/Again8');
+await editBlock(page, 'call');
+await key('End', 'Shift+Enter');
+await tomorrow();
+await page.keyboard.type('bring papers');
+t = await file('Again8', (x) => /bring papers/.test(x));
+check(/- TODO call\n {2}SCHEDULED: <2026-12-23 Wed>\n {2} ?bring papers\n/.test(t), 'on a new line of the note: the date and the words each on their own', t);
+await out();
+await editBlock(page, 'x');
+await key('Control+End', 'Control+Enter');
+await page.keyboard.type('!');
+t = await file('Again8', (x) => /!/.test(x));
+check(/- TODO a\n {2}same\n {2}x\n {2}same!\n/.test(t), 'made a to-do with the caret at the end: it stays there', t);
+await out();
+
 console.log('2. Enter above a code block');
 await go(page, '#/page/Again3');
 await editBlock(page, 'code');
@@ -70,6 +87,19 @@ await page.waitForFunction(() => /due::/.test(document.querySelector('.preamble-
 await page.keyboard.type('foo:: bar');
 t = await file('Again4', (x) => /foo:: bar/.test(x));
 check(/^foo:: bar$/m.test(t) && /^due:: 2027-01-05$/m.test(t) && /^tags:: idea$/m.test(t), 'three properties, each on its own line', t);
+await page.evaluate(() => document.activeElement.blur());
+await sleep(300);
+
+await go(page, '#/page/Again9');
+await page.locator('.page-props').click();
+await page.waitForSelector('.preamble-ed');
+await key('End');
+write('pages/Again9.md', 'due:: 1\ntags:: idea\nsource:: x\n\n- a note\n');
+await key('Enter', 'Backspace');
+await page.waitForFunction(() => /source::/.test(document.querySelector('.preamble-ed')?.value ?? ''), null, { timeout: 6000 }).catch(() => {});
+await page.keyboard.type('s');
+t = await file('Again9', (x) => /ideas|1s|xs/.test(x));
+check(t.startsWith('due:: 1\ntags:: ideas\nsource:: x\n'), 'one above and one below came in: the caret is still in its own', t);
 await page.evaluate(() => document.activeElement.blur());
 await sleep(300);
 
@@ -120,16 +150,25 @@ for (const f of ['pages/index.md', 'pages/about.md', 'theme.css', 'config.toml']
 await page.evaluate((dest) => localStorage.setItem('backup', JSON.stringify({ on: true, kind: 'git', dest, every: 'day' })), OTHER);
 await page.clock.install({ time: new Date('2026-12-22T13:00:00') });
 await page.goto('about:blank'); await page.goto(process.env.BASE + '/#/journals'); await page.waitForSelector('.sheet .outline');
+const prefs = () => page.evaluate(() => JSON.parse(localStorage.getItem('backup')));
+/** The app's next look at the backups (ms on), once it has tried: what it says on the screen. */
 const look = async (ms = 3600e3) => {
   await page.evaluate(() => document.querySelectorAll('#toast').forEach((x) => { x.textContent = ''; }));
+  const was = (await prefs()).saidAt || 0;
   await page.clock.fastForward(ms);
-  await sleep(1500);
+  await page.waitForFunction((w) => JSON.parse(localStorage.getItem('backup')).saidAt > w, was, { timeout: 20000, polling: 100 });
+  await sleep(200);
   return page.evaluate(() => [...document.querySelectorAll('#toast')].map((x) => x.textContent).join(' | '));
 };
 let said = await look(61e3);
 check(/Backup failed: .*holds other files/.test(said) && fs.existsSync(OTHER + '/theme.css'), 'another project with a pages folder: refused, and he is told', said);
 said = await look();
-check(said === '', 'an hour later: not said again', said);
+check(said === '' && /holds other files/.test((await prefs()).said), 'an hour later: not said again (Settings has it)', said);
+fs.rmSync(OTHER + '/.git', { recursive: true, force: true });
+said = await look();
+check(/isn't a git repository/.test(said), 'another reason is said at once', said);
+said = await look(25 * 3600e3);
+check(/isn't a git repository/.test(said), 'and again the next day', said);
 
 if (errors.length) { console.log('script errors:', errors); process.exitCode = 1; }
 await browser.close();

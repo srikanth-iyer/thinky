@@ -555,10 +555,11 @@ fn remove_planted(dir: &Path, repo: &Path) {
 /// holds nothing but its own files (`repo_own`), when thinky has backed up there before (its commit
 /// message), when at least half its files are in the notes folder too, or when every one is, or is where a
 /// notes folder keeps its own (a copy made some other way, long ago).
-/// shortcut: another Logseq folder's repository passes the last one (git still has its files); compare
-/// words if that ever happens.
+/// What its last snapshot holds counts too (a clone made without its files looks empty).
+/// shortcut: a repository of nothing but pages/ and assets/ (another Logseq folder's, say) passes the last
+/// one (git still has its files); compare words if that ever happens.
 fn is_notes_copy(files: &BTreeMap<String, (PathBuf, u64, u64)>, repo: &Path) -> bool {
-    let there: Vec<String> = git_files(backup_files(repo)).into_keys().filter(|k| !repo_own(k)).collect();
+    let there: std::collections::BTreeSet<String> = git_files(backup_files(repo)).into_keys().chain(in_last_snapshot(repo)).filter(|k| !repo_own(k)).collect();
     let note = |k: &str| {
         let page = ["pages/", "journals/"].iter().any(|d| k.starts_with(d)) && (k.ends_with(".md") || k.ends_with(".org"));
         page || ["assets/", "logseq/", ".thinky/"].iter().any(|d| k.starts_with(d))
@@ -568,24 +569,20 @@ fn is_notes_copy(files: &BTreeMap<String, (PathBuf, u64, u64)>, repo: &Path) -> 
         || git(repo, &["log", "-1", "--format=%h", "-E", "--grep=^Backup .*\\([0-9]+ changed, [0-9]+ deleted\\)$"]).is_ok_and(|s| !s.trim().is_empty())
 }
 
-/// Files in the repo that aren't in the notes and that git hasn't saved as they are now (never added, or
-/// changed since): taking them out would lose them for good. (Ones git is told to ignore: `mirror` leaves
-/// them where they are.) Not the leftovers a backup never holds (desktop.ini and the like: nothing takes
-/// them out), nor `ours`: copies an earlier backup made and couldn't save (`copying`).
-fn unsaved_there(files: &BTreeMap<String, (PathBuf, u64, u64)>, repo: &Path, ours: &std::collections::HashSet<String>) -> Result<Vec<String>, String> {
+/// The files in the repo's last snapshot (none when it has no snapshot yet).
+fn in_last_snapshot(repo: &Path) -> Vec<String> {
+    git(repo, &["ls-tree", "-r", "-z", "--name-only", "HEAD"]).unwrap_or_default().split('\0').filter(|s| !s.is_empty()).map(str::to_string).collect()
+}
+
+/// Files in the repo that git hasn't saved as they are now (never added, or changed since).
+fn unsaved_there(repo: &Path) -> Result<Vec<String>, String> {
     let out = git(repo, &["status", "--porcelain", "-z", "--no-renames", "--untracked-files=all", "--ignore-submodules=all"])?;
-    let left = |rel: &str| skip_file(rel.rsplit('/').next().unwrap_or(rel)) || rel.match_indices('/').any(|(i, _)| skip_dir(&rel[..i]));
-    Ok(out
-        .split('\0')
-        .filter(|l| l.len() > 3 && repo.join(&l[3..]).is_file())
-        .map(|l| l[3..].to_string())
-        .filter(|rel| !files.contains_key(rel) && !repo_own(rel) && !ours.contains(rel) && !left(rel))
-        .collect())
+    Ok(out.split('\0').filter(|l| l.len() > 3 && repo.join(&l[3..]).is_file()).map(|l| l[3..].to_string()).collect())
 }
 
 /// Where a backup names the files it is copying in, until git has saved them: one that stops part way (git
-/// has no name to sign with, the app is closed) leaves copies git doesn't have, and the next backup must
-/// know them from a file of his own.
+/// has no name to sign with, the app is closed) leaves copies git doesn't have, and the next backup goes on
+/// with those instead of stopping. By name only: they are saved first, never removed on that word.
 fn copying(repo: &Path) -> PathBuf {
     repo.join(".git").join("thinky-copying")
 }
@@ -655,22 +652,26 @@ pub fn backup_git(root: &Path, repo: &Path, push: bool, stamp: &str) -> BackupRe
     let before = git_files(backup_files(&repo)).len();
     remove_planted(&repo, &repo); // (before git looks through the folder)
     let mut ours: std::collections::HashSet<String> = std::fs::read_to_string(copying(&repo)).unwrap_or_default().split('\0').map(str::to_string).collect();
-    match unsaved_there(&files, &repo, &ours) {
-        Ok(v) if v.is_empty() => {}
-        Ok(v) => {
-            let more = if v.len() > 1 { format!(" and {} more", v.len() - 1) } else { String::new() };
-            return fail(format!("the backup folder holds {}{more}, which isn't in your notes and which git hasn't saved, so a backup would lose it. Move it out of {}, then back up again.", v[0], repo.display()));
-        }
+    let unsaved = match unsaved_there(&repo) {
+        Ok(v) => v,
         Err(e) => return fail(format!("git couldn't look through the backup folder ({e}).")),
-    }
-    let tracked: std::collections::HashSet<String> = match git(&repo, &["ls-files", "-z"]) {
-        Ok(s) => s.split('\0').map(str::to_string).collect(),
-        Err(e) => return fail(format!("git couldn't list the backup folder ({e}).")),
     };
-    let theirs = ours.clone();
+    // a file of his own dropped in there: he is asked to move it, not left to find it uploaded. (Not what
+    // Windows and macOS leave in folders, nor copies an earlier backup made and couldn't save.)
+    let left = |rel: &str| skip_file(rel.rsplit('/').next().unwrap_or(rel)) || rel.match_indices('/').any(|(i, _)| skip_dir(&rel[..i]));
+    let his: Vec<&String> = unsaved.iter().filter(|rel| !files.contains_key(*rel) && !repo_own(rel) && !ours.contains(*rel) && !left(rel)).collect();
+    if let Some(first) = his.first() {
+        let more = if his.len() > 1 { format!(" and {} more", his.len() - 1) } else { String::new() };
+        return fail(format!("the backup folder holds {first}{more}, which isn't in your notes and which git hasn't saved, so a backup could lose it. Move it out of {}, then back up again.", repo.display()));
+    }
+    // only what a snapshot holds, as it is now, is taken out; anything else is saved in this one first
+    let mut saved: std::collections::HashSet<String> = in_last_snapshot(&repo).into_iter().collect();
+    for rel in &unsaved {
+        saved.remove(rel);
+    }
     ours.extend(files.keys().cloned());
     let _ = std::fs::write(copying(&repo), ours.into_iter().collect::<Vec<_>>().join("\0"));
-    let unread = match mirror(&files, &repo, &|rel| tracked.contains(rel) || theirs.contains(rel)) {
+    let unread = match mirror(&files, &repo, &|rel| saved.contains(rel)) {
         Ok((_, unread)) => unread,
         Err(e) => return fail(e),
     };

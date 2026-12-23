@@ -220,6 +220,11 @@ fn leftovers_dont_stop_a_backup_and_a_site_with_pages_is_refused() {
     let site = repo_with("left_site", &[("pages/index.md", "# hi\n"), ("pages/about.md", "# us\n"), ("theme.css", "a{}"), ("config.toml", "x=1")]);
     let r = backup_git(&v, &site, false, "s");
     assert!(r.status == "failed" && r.message.contains("holds other files") && site.join("pages/about.md").is_file(), "{r:?}");
+    // also when its files aren't there (git clone -n)
+    for f in ["pages/index.md", "pages/about.md", "theme.css", "config.toml"] {
+        std::fs::remove_file(site.join(f)).unwrap();
+    }
+    assert_eq!(backup_git(&v, &site, false, "s").status, "failed");
     // what Windows and macOS leave in folders: nothing takes them out, so nothing is said
     let repo = repo_with("left_repo", &[]);
     assert_eq!(backup_git(&v, &repo, false, "s").status, "saved");
@@ -246,8 +251,23 @@ fn leftovers_dont_stop_a_backup_and_a_site_with_pages_is_refused() {
         std::fs::remove_file(repo.join(".git/hooks/pre-commit")).unwrap();
         let r = backup_git(&v, &repo, false, "s");
         assert_eq!(r.status, "saved", "{r:?}");
-        assert!(!repo.join("pages/first name.md").exists() && repo.join("pages/second name.md").is_file());
-        assert!(!repo.join(".git/thinky-copying").exists());
+        assert!(repo.join("pages/second name.md").is_file() && !repo.join(".git/thinky-copying").exists());
+        // the old one is saved first, then taken out by the next backup
+        assert!(git(&repo, &["cat-file", "-e", "HEAD:pages/first name.md"]));
+        put(&v, "pages/b.md", b"- b, more\n");
+        assert_eq!(backup_git(&v, &repo, false, "s").status, "saved");
+        assert!(!repo.join("pages/first name.md").exists() && git(&repo, &["cat-file", "-e", "HEAD~1:pages/first name.md"]));
+        // after a snapshot that failed, words he changed in the copy of a page that then left his notes
+        put(&repo, ".git/hooks/pre-commit", b"#!/bin/sh\nexit 1\n");
+        std::fs::set_permissions(repo.join(".git/hooks/pre-commit"), std::fs::Permissions::from_mode(0o755)).unwrap();
+        put(&v, "pages/b.md", b"- b, again\n");
+        assert_eq!(backup_git(&v, &repo, false, "s").status, "failed");
+        std::fs::remove_file(repo.join(".git/hooks/pre-commit")).unwrap();
+        put(&repo, "pages/second name.md", b"- his words\n");
+        std::fs::remove_file(v.join("pages/second name.md")).unwrap();
+        assert_eq!(backup_git(&v, &repo, false, "s").status, "saved");
+        assert!(git(&repo, &["cat-file", "-e", "HEAD:pages/second name.md"]));
+        assert_eq!(std::fs::read(repo.join("pages/second name.md")).unwrap(), b"- his words\n");
     }
     for d in [&v, &site, &repo] {
         let _ = std::fs::remove_dir_all(d);

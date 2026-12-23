@@ -1810,19 +1810,20 @@ class App {
       // is typed here, or asked about, never read under the box and then written over
       outline.propsBox = ta;
       const words = () => outline.doc.preamble.replace(/\r\n/g, '\n').replace(/\n+$/, '');
-      outline.propsFresh = () => { // (a merge brought other properties in: Outline.applyMerged)
+      outline.propsFresh = () => { // (a merge brought other properties in: Outline.applyMerged; the caret stays in its own line)
         const was = ta.value, c = ta.selectionStart;
-        let now = words();
-        if (now === was.trim()) return;
-        let at = now.startsWith(was.slice(0, c)) ? c : now.endsWith(was.slice(c)) ? now.length - (was.length - c) : now.length;
-        // the caret was on an empty line, ready for a new property: it still is, so what is typed next
-        // never joins a line that came in
-        if (/(^|\n)$/.test(was.slice(0, c)) && /^(\n|$)/.test(was.slice(c))) {
-          const a = now.slice(0, at).replace(/\n+$/, ''), z = now.slice(at).replace(/^\n+/, '');
-          now = (a && a + '\n') + (z && '\n' + z);
-          at = a ? a.length + 1 : 0;
+        if (words() === was.trim()) return;
+        const now = words().split('\n'), above = was.slice(0, c).split('\n'), col = above.pop().length;
+        const line = was.split('\n')[above.length];
+        let k = line.trim() ? now.indexOf(line) : -1;
+        const own = k >= 0;
+        if (!own) { // on an empty line, ready for a new property: still on one, so what is typed next joins nothing
+          const before = above.filter((l) => l.trim()).pop();
+          k = before === undefined ? 0 : now.indexOf(before) + 1 || now.length;
+          now.splice(k, 0, '');
         }
-        ta.value = now;
+        const at = now.slice(0, k).join('\n').length + (k ? 1 : 0) + (own ? col : 0);
+        ta.value = now.join('\n');
         ta.setSelectionRange(at, at);
       };
       let snapped = false;
@@ -4055,9 +4056,10 @@ class App {
     // one that didn't work, or wasn't uploaded, isn't a finished backup: tried again at the next hourly
     // look, and said at most once a day meanwhile (Settings shows it all the time)
     const failed = r.status === 'failed', bad = failed || r.not_uploaded;
-    const told = failed ? said : 'upload'; // (another reason is said at once)
-    const again = quiet && bad && told === b.told && Date.now() - (b.toldUp || 0) < 86400e3;
-    this.setBackupPrefs({ ...(bad ? {} : { last: Date.now() }), said, saidAt: Date.now(), told, toldUp: !bad ? 0 : again ? b.toldUp : Date.now() });
+    // (another reason, or that many files are gone, is said at once: the warning holds both)
+    const told = failed ? said : r.warning || '';
+    const again = quiet && bad && !!told && (b.told || '').startsWith(told) && Date.now() - (b.toldUp || 0) < 86400e3;
+    this.setBackupPrefs({ ...(bad ? {} : { last: Date.now() }), said, saidAt: Date.now(), told: again ? b.told : told, toldUp: !bad ? 0 : again ? b.toldUp : Date.now() });
     if (!again && ((!quiet && !r.not_uploaded) || failed)) this.toast(said, r.status === 'failed' ? 8000 : 3000);
     if (r.warning && !again) this.toast(`Backup: ${r.warning}`, 10000);
     return r;
