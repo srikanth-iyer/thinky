@@ -1,4 +1,4 @@
-"""The website's phone pictures (site/shots/add-*.png are cut from these), taken by android_test.sh at its
+"""The website's phone pictures (site/shots/add-*.jpg are cut from these), taken by android_test.sh at its
 end: "Add to thinky" in another app's text menu, today's journal as a home-screen widget, the share card
 and the Add note tile's card, all on made-up notes, on a bigger screen than the checks use. Nothing here
 can fail the test: what couldn't be taken is only said. Usage: android_site_shots.py <package> <out folder> <today's journal file>

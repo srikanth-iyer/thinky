@@ -1,4 +1,4 @@
-"""The wallpapers behind the website's own pictures (site/shots/add-*.png), drawn here so they are nobody
+"""The wallpapers behind the website's own pictures (site/shots/add-*.jpg), drawn here so they are nobody
 else's: hills from sums of sine waves, in thinky's reds, cream and plum. Writes them as .jpg.
 Needs numpy and Pillow. Usage: site_wallpapers.py [out folder]   (default dev/site-wallpapers)"""
 import sys

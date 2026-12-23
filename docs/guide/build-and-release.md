@@ -87,6 +87,10 @@ search `docs/guide/`.
   throw-away update key, so it would refuse every real update; wip and debug APKs aren't signed with the release key, so
   releases can't update them. Test with the portable exe.
   Artifact/release downloads are blocked from the cloud workspace.
+- The website's own pictures (site/shots/add-*.jpg), on wallpapers drawn by `scripts/site_wallpapers.py` (dev/site-wallpapers): the
+  phone's with `[site-pictures]` in a commit message on `wip/**` (`scripts/android_site_shots.py home`, on Google's own home
+  screen, no checks), to `android-test-results`; the Windows desktop with every `wip/**` build, `site-desktop.png` on
+  `capture-box-shots`. Cut by hand: the desktop without the server's name at its right, the phone without the test page's address.
 - Index cache: `<app cache dir>/vault-<hash>.json` (file stamps + text); startup only re-reads changed
   files; the cache is written when the app hides/quits (or after ≥20 outside changes). Beside it,
   `pages-<hash>.json`: the page list for quick capture (review L5, Build 61), written with it.
