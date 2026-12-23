@@ -1816,12 +1816,15 @@ class App {
         const now = words().split('\n'), above = was.slice(0, c).split('\n'), col = above.pop().length;
         const line = was.split('\n')[above.length];
         // (the same line, the 2nd "---" as the 2nd; else the one of the same property, changed there meanwhile)
-        const same = now.map((l, j) => (l === line ? j : -1)).filter((j) => j >= 0), key = line.match(/^[^:\s][^:]*:/)?.[0];
-        let k = !line.trim() ? -1 : same.length ? same[Math.min(above.filter((l) => l === line).length, same.length - 1)] : key ? now.findIndex((l) => l.startsWith(key)) : -1;
+        const nth = (l, n) => now.reduce((at, x, j) => (x === l && n-- >= 0 ? j : at), -1); // (the last one when there are fewer)
+        const key = line.match(/^[^:\s][^:]*:/)?.[0];
+        let k = line.trim() ? nth(line, above.filter((l) => l === line).length) : -1;
+        if (k < 0 && key) k = now.findIndex((l) => l.startsWith(key));
         const own = k >= 0;
         if (!own) { // on an empty line, ready for a new property: still on one, so what is typed next joins nothing
           const before = above.filter((l) => l.trim()).pop();
-          k = before === undefined ? 0 : now.indexOf(before) + 1 || now.length;
+          // (with nothing above: at the top, or under a YAML header that came in, which must stay first)
+          k = before === undefined ? (now[0] === '---' ? now.indexOf('---', 1) + 1 : 0) : nth(before, above.filter((l) => l === before).length - 1) + 1 || now.length;
           now.splice(k, 0, '');
         }
         const at = now.slice(0, k).join('\n').length + (k ? 1 : 0) + (own ? (col === line.length ? now[k].length : Math.min(col, now[k].length)) : 0);
@@ -4060,7 +4063,7 @@ class App {
     const failed = r.status === 'failed', bad = failed || r.not_uploaded;
     // (told: each reason said in the last day, and when. Another one, or that many files are gone, is said
     // at once: the warning holds both. git's "after 2076 ms" isn't a new reason.)
-    const why = (failed ? said : r.warning || '').replace(/\d+ ms/g, ''), now = Date.now();
+    const why = (failed ? said : r.warning || '').replace(/\d+ (ms|milliseconds)/g, ''), now = Date.now();
     const told = Object.fromEntries(Object.entries(bad ? b.told || {} : {}).filter(([, t]) => now - t < 86400e3));
     const again = quiet && bad && Object.keys(told).some((k) => k.startsWith(why));
     if (bad && !again) told[why] = now;

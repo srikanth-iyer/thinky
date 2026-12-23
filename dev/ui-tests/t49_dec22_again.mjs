@@ -19,6 +19,7 @@ write('pages/Again9.md', 'tags:: idea\n\n- a note\n');
 write('pages/Again10.md', 'tags:: idea\n\n- a note\n');
 write('pages/Again11.md', '- TODO \uE000 icon\n  SCHEDULED: <2026-12-22 Tue>\n');
 write('pages/Again12.md', '---\ndate created: 2026-12-01\n---\nSome words.\n');
+write('pages/Again13.md', '---\nmood: calm\n---\n\n- a note\n');
 write('pages/Again8.md', '- TODO call\n- a\n  same\n  x\n  same\n');
 write('pages/Again5.md', `- wood\n  id:: ${ID}\n- stays\n`);
 write('pages/Again6.md', '- here\n');
@@ -135,6 +136,19 @@ await page.keyboard.type('!');
 t = await file('Again12', (x) => /!/.test(x));
 check(t === '---\ndate created: 2026-12-01\n---\n- Some words.!\n', 'and an edit below leaves the header as it is', t);
 await out();
+
+await go(page, '#/page/Again13');
+await page.locator('.page-props').click();
+await page.waitForSelector('.preamble-ed');
+await key('Control+End');
+write('pages/Again13.md', '---\nup: 1\nmood: calm\n---\n\n- a note\n');
+await key('Enter');
+await page.waitForFunction(() => /up:/.test(document.querySelector('.preamble-ed')?.value ?? ''), null, { timeout: 6000 }).catch(() => {});
+await page.keyboard.type('due:: 5');
+t = await file('Again13', (x) => /due/.test(x));
+check(t.startsWith('---\nup: 1\nmood: calm\n---\ndue:: 5\n'), 'below a YAML header: still below it', t);
+await page.evaluate(() => document.activeElement.blur());
+await sleep(300);
 
 console.log('4. cut, Undo, paste elsewhere');
 await go(page, '#/page/Again5');
