@@ -61,7 +61,7 @@ fn remember_vault(root: &Path) {
         let _ = std::fs::write(d.join("last-vault.txt"), root.display().to_string());
     }
 }
-const CACHE_VERSION: u32 = 2;
+const CACHE_VERSION: u32 = 3; // (3: YAML names of several words)
 
 /// What we know about a file without reading it: change time and size.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -1057,9 +1057,10 @@ fn yaml_header_simple(text: &str) -> bool {
             continue;
         }
         match crate::doc::yaml_key(t) {
-            Some((_, v)) => {
+            Some((k, v)) => {
                 let v = v.trim();
-                if v.starts_with('|') || v.starts_with('>') {
+                // (a name of several words can't be a `key::` line)
+                if v.starts_with('|') || v.starts_with('>') || k.contains(' ') {
                     return false;
                 }
                 list = v.is_empty();
@@ -2314,7 +2315,7 @@ impl App {
             None => None,
         };
         if from_text.as_deref().is_some_and(|t| !yaml_header_simple(t)) {
-            return Err(format!("“{}” starts with a YAML header that can't all become properties (a value over several lines, or nested ones), so the pages weren't merged and nothing was changed. Move those lines into a note first.", info.name));
+            return Err(format!("“{}” starts with a YAML header that can't all become properties (a value over several lines, nested ones, or a name of several words), so the pages weren't merged and nothing was changed. Move those lines into a note first.", info.name));
         }
         let before = read_text(&t_path).map_err(|e| e.say(&format!("the file of “{name}”")))?.ok_or_else(|| format!("The file of “{name}” is gone."))?;
         // the page's own links to the old name, then the notes that come over

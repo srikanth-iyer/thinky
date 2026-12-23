@@ -163,6 +163,11 @@ fn bullets_between_rules_are_not_front_matter() {
     let d = split_doc(s);
     assert_eq!(d.preamble, "");
     assert_eq!(join_doc(&d), s);
+    // names of several words (Obsidian and its add-ons write "date created"): a header too, kept as written
+    let s = "---\ndate created: 2026-12-01\ndate modified: 2026-12-22\n---\nWords.\n";
+    let d = split_doc(s);
+    assert_eq!(d.preamble, "---\ndate created: 2026-12-01\ndate modified: 2026-12-22\n---\n");
+    assert_eq!((d.blocks.len(), join_doc(&d)), (1, s.to_string()));
     let s = "---\naliases:\n- x\n- y\n---\n- body\n";
     assert_eq!(split_doc(s).preamble, "---\naliases:\n- x\n- y\n---\n");
 }

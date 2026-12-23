@@ -229,10 +229,11 @@ pub fn front_matter_len(lines: &[&str]) -> Option<usize> {
     None
 }
 
-/// `key: value` (YAML) → (key, value). Not `key:: value` (that is a Logseq property).
+/// `key: value` (YAML) → (key, value). Not `key:: value` (that is a Logseq property). A key can be
+/// several words ("date created", as Obsidian and its add-ons write).
 pub fn yaml_key(t: &str) -> Option<(&str, &str)> {
     let (k, v) = t.split_once(':')?;
-    let ok_key = !k.is_empty() && k.chars().all(|c| c.is_alphanumeric() || "-_.".contains(c));
+    let ok_key = !k.is_empty() && k.trim() == k && k.chars().all(|c| c.is_alphanumeric() || "-_. ".contains(c));
     (ok_key && (v.is_empty() || v.starts_with(' '))).then_some((k, v))
 }
 
