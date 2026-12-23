@@ -188,7 +188,7 @@ def widget():
                 time.sleep(3)
         sh("input keyevent KEYCODE_HOME")
         time.sleep(3)
-    sh(f"input tap {W * 3 // 4} {H * 115 // 1000 if HOME else H * 7 // 10}")  # (an empty spot: the resize handles go)
+    sh("input keyevent KEYCODE_HOME" if HOME else f"input tap {W * 3 // 4} {H * 7 // 10}")  # (the resize handles go)
     time.sleep(2)
     shot("widget")
 
