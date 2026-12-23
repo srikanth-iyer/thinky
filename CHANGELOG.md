@@ -49,8 +49,8 @@ went up. Build 40 and older still update to it (each release keeps a signature f
   as notes, and an edit there broke it.
 - Downloads no longer come under the old LeanOutliner names: old direct links to those files stop working, and Build 34 and older
   update by hand from the downloads page.
-- The website shows the ways to add a note on Windows, Android and in the browser, with less text, and how to try thinky with a copy of
-  Obsidian notes. The browser tests find Playwright wherever it is installed.
+- The website shows the ways to add a note on Windows, Android and in the browser, with real pictures and less text, and how to try
+  thinky with a copy of Obsidian notes. It, the README and the store text name Autosync for Google Drive (Drivesync) for the phone. The browser tests find Playwright wherever it is installed.
 
 ## Build 67 · version 0.7.0 (December 2026)
 
