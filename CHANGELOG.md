@@ -14,6 +14,44 @@ From Build 41 these versions are the app's own: they show in Settings → About 
 title on GitHub, and updates compare them, so a release is newer when its version is higher, whichever part
 went up. Build 40 and older still update to it (each release keeps a signature file made their way).
 
+## Build 68 · version 0.7.1 (December 2026)
+
+- Colours of your own (he asked, Dec 22): a small text file in the notes folder with ten named colours is one more look, on every
+  device the folder syncs to. Settings → Look → "Start from this look" makes the file. A mistake in it is named on the look's card,
+  and that one colour stays thinky's own.
+- The Automaton look is gone (he asked, Dec 22); whoever had it opens in thinky's own look.
+- Files a sync is still writing (a reader's comment, Dec 22): a page's file that is clearly cut off part way isn't merged or written
+  over; thinky waits for the rest, says after a few seconds that the page isn't saved yet, and asks if the file stays unfinished. (One
+  cut exactly between two notes, or inside a new note at the end, can't be told from an edited page, and is merged like one.) A file
+  that keeps changing is tried again, further apart each time. The app, the website and the README say what can still be missed: a change that lands at
+  the very moment of a save.
+- Fixes from the independent review of Dec 22, 2026 (findings 3 to 12):
+  - Words typed after a to-do's date were hidden on the page, and ticking a repeating to-do or picking a new date deleted them. Typing
+    on after picking a date now goes on in the note's words, and words already after a date show and stay, with their links changed
+    when a page is renamed. Enter leaves the date with its to-do.
+  - A page's properties box that is open no longer overwrites a property that syncs in: the two are merged, or thinky asks. After a
+    choice between two versions the page shows the properties it kept.
+  - Delete pressed again after deleting a note, or after folding the selected one away, no longer takes notes you can't see.
+  - Notes cut or copied in thinky paste back as the same notes: a single one too, with their code and blank lines, and a copy without
+    the original's id.
+  - Enter inside a code block starts a new line of code instead of a new note; a paste there stays code; Enter above one leaves it whole.
+  - ↑ and ↓ go row by row through a long note.
+  - The GitHub backup refuses most folders that hold another project, and no longer removes a file there that git hasn't saved.
+  - A backup that can't be uploaded says so, and is tried again every hour instead of the next week. One that keeps failing says so
+    once a day.
+  - Backups belong to the notes folder they were set up for: another one opened for a while doesn't replace them.
+  - Backups turned on with no folder chosen say that nothing is backed up yet.
+- For new users: Settings → Help has "Open the tour" (its pages come back if they were deleted) and "Guide" (the website), also in the
+  command list. A folder of Obsidian or other Markdown notes says that thinky can't read its layout yet, instead of "no notes".
+  Corrected: the tour's words about the phone's buttons, Android's first screen, the problems log, the × on the phone's welcome
+  screen, and Ctrl+Y after undoing a deleted note.
+- A page's YAML header with a name of several words ("date created", as Obsidian's add-ons write) is read as its properties. It showed
+  as notes, and an edit there broke it.
+- Downloads no longer come under the old LeanOutliner names: old direct links to those files stop working, and Build 34 and older
+  update by hand from the downloads page.
+- The website shows the ways to add a note on Windows, Android and in the browser, with less text, and how to try thinky with a copy of
+  Obsidian notes. The browser tests find Playwright wherever it is installed.
+
 ## Build 67 · version 0.7.0 (December 2026)
 
 - Gentler motion across the app: pop-ups, menus and search open over 260 ms and close over 210 ms (were 200 / 150), still growing out of their button and folding back into it; things that slide open or shut in the page (note folds, linked references, quiet days, filter bars, sidebar lists, namespaces) take 340 / 280 ms (were 300 / 260), and the sidebar and the phone drawer slide over 340 ms (were 300), these slides all on the same gentle ease-in-out curve; and the rows and boxes that slide now fade in and out as they go; the message at the bottom sinks a little as it fades out.
