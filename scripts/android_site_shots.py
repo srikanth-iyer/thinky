@@ -2,7 +2,7 @@
 end: "Add to thinky" in another app's text menu, today's journal as a home-screen widget, the share card
 and the Add note tile's card, all on made-up notes, on a bigger screen than the checks use. Nothing here
 can fail the test: what couldn't be taken is only said. Usage: android_site_shots.py <package> <out folder> <today's journal file>"""
-import functools, http.server, os, re, subprocess, sys, tempfile, threading, time
+import functools, html, http.server, os, re, subprocess, sys, tempfile, threading, time
 
 PKG, OUT, TODAY = sys.argv[1:4]
 W, H = 720, 1440  # (2 pixels to a dp: 360 dp wide, an ordinary phone)
@@ -48,18 +48,23 @@ def nodes():
     out = []
     for n in re.findall(r"<node [^>]*>", sh("cat /sdcard/site.xml")):
         b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
-        words = [w for w in re.findall(r' (?:text|content-desc)="([^"]+)"', n)]
+        words = [html.unescape(w) for w in re.findall(r' (?:text|content-desc)="([^"]+)"', n)]
         if words and b:
             out.append((" ".join(words), tuple(map(int, b.groups()))))
     return out
 
 
-def find(what, last=False):
-    hits = [b for w, b in nodes() if what.lower() in w.lower()]
-    if not hits:
-        print(f"not on the screen: {what}; there is: {[w for w, _ in nodes()][:40]}")
-        return None
-    return hits[-1] if last else hits[0]
+def find(what, last=False, tries=3):
+    """Where `what` is on the screen (looked for a few times: a page's words reach the list late), or None."""
+    seen = []
+    for _ in range(tries):
+        seen = nodes()
+        hits = [b for w, b in seen if what.lower() in w.lower() and b[2] > b[0] and b[3] > b[1]]
+        if hits:
+            return hits[-1] if last else hits[0]
+        time.sleep(1.5)
+    print(f"not on the screen: {what}; there is: {[w for w, _ in seen][:40]}")
+    return None
 
 
 def press(b, hold=False):
@@ -115,7 +120,14 @@ def widget():
     press(b)
     time.sleep(3)
     shot("widget-list")
-    b = find("Today's journal")
+    b = find("Today's journal", tries=1)
+    for _ in range(3):  # (the list has the one-tap + first)
+        if b and b[3] < H - 40:
+            break
+        sh(f"input swipe {W // 2} {H * 8 // 10} {W // 2} {H * 5 // 10} 500")
+        time.sleep(2)
+        b = find("Today's journal", tries=1)
+    shot("widget-list-2")
     if not b:
         return
     # its picture is above its name: held, then dragged up on to the home screen
@@ -133,7 +145,12 @@ def cards():
     sh("input keyevent KEYCODE_BACK")
     sh("input keyevent KEYCODE_HOME")
     time.sleep(1)
-    sh(f"cmd statusbar click-tile {PKG}/.AddNoteTile")
+    sh("cmd statusbar expand-settings")
+    time.sleep(3)
+    b = find("Add note", last=True)
+    if not b:
+        return
+    press(b)
     time.sleep(4)
     shot("tile")
     sh("input keyevent KEYCODE_BACK")
