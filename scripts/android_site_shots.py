@@ -86,17 +86,21 @@ def text_menu():
     b = find(WORDS)
     if not b:
         return
-    # (a word of the sentence, held: Android selects it and its menu comes up)
+    # (a word of the sentence, held: Android selects it and its menu comes up; then its right handle dragged to
+    # the sentence's end. The menu isn't in uiautomator's list, so its ⋮ is pressed where this screen has it.)
     x, y = b[0] + 100, b[1] + (b[3] - b[1]) // 4
-    sh(f"input swipe {x} {y} {x} {y} 1200")
-    time.sleep(2)
-    shot("text-menu")
-    if not find("Add to thinky"):
-        more = find("More options", last=True)
-        if more:
-            press(more)
-            time.sleep(1)
-            shot("text-menu-more")
+    for name in ("word", "sentence"):
+        sh(f"input swipe {x} {y} {x} {y} 1200")
+        time.sleep(2)
+        if name == "sentence":
+            sh("input swipe 188 664 200 725 900")
+            time.sleep(2)
+        shot("text-menu-" + name)
+        sh("input tap 469 516")
+        time.sleep(1.5)
+        shot(f"text-menu-{name}-more")
+        sh(f"input tap {W // 2} {H * 9 // 10}")
+        time.sleep(1.5)
     server.shutdown()
 
 
@@ -133,6 +137,8 @@ def widget():
     # its picture is above its name: held, then dragged up on to the home screen
     sh(f"input draganddrop {(b[0] + b[2]) // 2} {b[1] - 90} {W // 2} {H * 2 // 5} 2500")
     time.sleep(6)
+    sh(f"input tap {W * 3 // 4} {H * 7 // 10}")  # (an empty spot: the resize handles go)
+    time.sleep(2)
     shot("widget")
 
 
