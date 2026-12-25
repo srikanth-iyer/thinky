@@ -200,25 +200,33 @@ search `docs/guide/`.
   (`workflow_run` of `build`, a push's on main), on a push touching site/ or web/, and by hand. It builds the demo from the
   newest `build-N` tag (from main only before a release has web/), with `web/build-demo.sh` (ui/ + `web/demo/` +
   the core for wasm32-wasip1 from `web/core-wasm`), and publishes only if `web/demo-test.mjs` passes (Chromium via
-  Playwright from /opt/npm-tools: it starts on the journal with the intro notes, links "Start here", keeps a typed note
-  over a reload, no page errors; laptop and phone). `web/demo/web-core.js` (the core in the page, its notes in
+  Playwright from /opt/npm-tools: it starts on the journal with the intro notes, links "Start here", scrolls through 60
+  days, has every look, keeps a typed note, a day put in with the +, a renamed page and a picture over a reload, keeps what
+  two tabs write, brings an earlier visitor's notes along, says when nothing can be kept, no page errors; laptop and phone). `web/demo/web-core.js` (the core in the page, its notes in
   localStorage under `SAVED`; `INTRO` = the first notes, in his words) and `web/demo/wasi/` (the WASI file layer) stay
   out of ui/ so the app doesn't pack them; ui/api.js imports web-core.js by a name the type check doesn't look up.
   Core changes for wasm: jobs run one at a time (app.rs, app/history.rs), `crate::process_id()` (lib.rs) is 1.
-  A change to the demo's first notes needs a new `SAVED` key, or returning visitors keep the old ones.
+  The demo must look and behave like the app (he asked, Dec 25, 2026): same looks, same screens. Its journal goes back two
+  years: `web/demo/sample-days.js` makes the days and the pages they link to, counted from the visitor's own day, with
+  no weekday, season or weather in them. Nothing is kept until the visitor changes something, so the days stay fresh;
+  after that the notes and file times are in `SAVED` and pictures in IndexedDB `webDemoPictures`; another tab's changes come in
+  through the `storage` event (one page changed in both within a second or so: the later one stays). The tour's pages lose the lines marked for the other kind of device (`onlyFor`). Notes kept by Builds 60 to 67 (`OLD_SAVED`) are brought
+  along, except files still as the demo made them (`OLD_FIRST`, their hashes). `web/demo/first.js` runs before boot.js:
+  it lets go of the Plain looks those builds saved unasked. What a browser can't do is said on its settings card
+  (`demoSays`, settings.js). `crate::real_path` (lib.rs) stands in for canonicalize, which WebAssembly lacks.
 - The website's looks (Build 60, he asked Nov 25, 2026: the home page in thinky's outline form, "and also maybe allow it
   to have different looks"; whole site in the app itself: advised against, for load time, search and direct links):
   `site/index.html` is an outline (`ul.outline`, `li.h` for a heading note, a `.props` box); `site/style.css` reads
   only the app's look tokens (`--bg`, `--ink`, `--accent`, `--font-body`…, through its own `--s-*` names, with the
   old warm colours as fallback). pages.yml runs `web/site-looks.mjs` (from main) on the same release as the demo: it
   copies ui/skins.css, fonts, skins/ pictures (also to the site's root: browsers resolve a look's `url(skins/…)`
-  next to style.css) and the wordmark into `look/`, and reads `ALL_SKINS` out of ui/app.js, kept to `WEB_LOOKS`,
-  into `look/looks.js`. Online only Plain and Plain night (he asked, Nov 25: "just keep the plain and the plain
-  night. That is light, dark, or system"): `WEB_LOOKS` in ui/app.js; in the demo (`isWebDemo`, api.js) `SKINS` is
-  only those, the sidebar's Look offers Light/Dark/System, and boot.js paints them first. The app keeps all looks.
+  next to style.css) and the wordmark into `look/`, and reads `SKINS` out of ui/app.js, kept to its own `WEB_LOOKS`,
+  into `look/looks.js`. On the site's own pages only Plain and Plain night (he asked, Nov 25: "just keep the plain and the plain
+  night. That is light, dark, or system"): `WEB_LOOKS` in web/site-looks.mjs. The demo has every look, as the app does
+  (he asked, Dec 25, 2026: "the look option in the online demo is not like the actual app").
   `site/look.js` (in each page's head) sets `data-skin` before paint and builds the "Look" menu into `#looks`
   (just Light/Dark/System when there is one look of each kind); it saves `lookMode`/`skinDay`/`skinNight` as the
-  app does, so site and demo (same origin) share a look.
+  app does, so site and demo (same origin) share Light/Dark/System; the site's switch leaves the demo's looks alone.
   With nothing saved the site follows the system with Plain / Plain night.
   `site/nav.js` (deferred, each page) adds the side menu like the app's sidebar (he asked Nov 25): Home, Try it,
   the page's own h2 sections (ids made from their words) and the other pages; fixed at the left from 1000px,

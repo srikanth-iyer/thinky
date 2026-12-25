@@ -47,12 +47,18 @@ went up. Builds 35 to 40 still update to it (each release keeps a signature file
   screen, and Ctrl+Y after undoing a deleted note.
 - A page's YAML header with a name of several words ("date created", as Obsidian's add-ons write) is read as its properties. It showed
   as notes, and an edit there broke it.
+- The website's demo looks and behaves like the app (he asked, Dec 25): a journal of about two years of made-up days to scroll
+  through, with the + between days; every look, starting in thinky's own; deleted pages come back from the bin; pictures, renamed
+  pages and file dates are kept over a reload, and two open tabs share their notes (one page changed in both at the same moment
+  keeps the later change). It says when the browser can't keep a change, and Settings there says what needs the app. The tour
+  leaves out the lines marked for the other kind of device. What someone wrote in the earlier demo is brought along.
 - Downloads no longer come under the old LeanOutliner names: old direct links to those files stop working, and Build 34 and older
   update by hand from the downloads page.
 - The website shows the ways to add a note on Windows, Android and in the browser, with real pictures and less text, and how to try
   thinky with a copy of Obsidian notes. It, the README and the store text name Autosync for Google Drive (Drivesync) for the phone.
   The buttons for the demo and the two browser stores carry their logos, and grow with the text size. The
-  pictures of the app on the home page are taken again with this version; on a phone the two laptop ones are close-ups, and the demo's first note says what AI does and what it leaves to the reader. The browser tests find Playwright wherever it is installed.
+  pictures of the app on the home page are taken again with this version; on a phone the laptop one is a close-up, and the demo's first note says what AI does and what it leaves to the reader. The browser tests find Playwright wherever it is installed.
+- The website has two short parts on context, memory, ADHD and linked notes, with the three studies behind them, and "Why I made it" now leads into them. The headings and icons under "What it does" stand out more, the services there have their own colours, the highlights show in a browser window, and the page is drawn as the app draws a page: a dot and a vertical line for every heading, the app's spacing, folds and quotes (he asked, Dec 23 to 25). It also says that thinky doesn't sync by itself, and gives two ways to do it (Google Drive with Autosync, or GitHub), with how thinky settles a page that changed on both devices. The Windows picture has a few desktop icons and a clock, the four phone pictures are larger, and a line under the title says what an outliner is. The links at the foot of every page fit on one line, or two even ones on a phone.
 
 ## Build 67 · version 0.7.0 (December 2026)
 

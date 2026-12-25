@@ -54,7 +54,7 @@ search `docs/guide/`.
   read is kept in localStorage `ownLooks`, so boot.js paints it first. `App.loadOwnLooks` reads again when the folder
   opens, on Refresh, when he comes back to the app and when Settings → Look opens. A file that's gone, or now says the
   other kind: thinky / thinky night shows in that slot (`lookState`). Settings gets one line under the cards
-  ("Start from this look"); a mistake is named on the look's own card. Not on the website's demo. Tested by
+  ("Start from this look"); a mistake is named on the look's own card. The website's demo only says the app has it. Tested by
   t45_own_looks and core/tests/own_looks.rs.
 - Starting fresh (Build 32; `ui/welcome.js`, settings.js `folderPicker`, core `start.rs`; t16_start):
   with no notes folder ever chosen (localStorage `vault` empty) the app opens at `#/welcome` (tabs.js

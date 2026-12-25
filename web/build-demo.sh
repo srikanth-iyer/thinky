@@ -20,4 +20,10 @@ fi
 # the demo's page: the app's own, marked as the demo (api.js then calls the core in the page)
 sed -i 's/<html lang="en" data-skin="thinky">/<html lang="en" data-skin="thinky" data-web-demo>/' "$OUT/index.html"
 grep -q data-web-demo "$OUT/index.html"
+# (before boot.js, which reads the saved look)
+sed -i 's|<script src="boot.js"></script>|<script src="first.js"></script>\n  &|' "$OUT/index.html"
+grep -q first.js "$OUT/index.html"
+# the release it is built from (pages.yml: its build-N tag), for Settings → About, as in the app
+N=$(git -C "$ROOT" describe --tags --exact-match --match 'build-*' 2>/dev/null | sed 's/^build-//' || true)
+[ -z "$N" ] || echo "export const BUILD = $N;" > "$OUT/build.js"
 echo "demo in $OUT ($(du -sh "$OUT" | cut -f1))"

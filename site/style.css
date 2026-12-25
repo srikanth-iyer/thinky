@@ -37,7 +37,7 @@ p, li { margin:0 0 12px; }
 ul { padding-left:1.2em; }
 a { color:var(--s-link); text-decoration-color:var(--link-line, currentColor); text-underline-offset:2px; }
 .sub { color:var(--s-muted); margin:6px 0 20px; font-style:italic; }
-.sub.long { font-size:0.84rem; line-height:1.5; text-wrap:balance; } /* (the home page's, two lines on a phone: he found it too big) */
+.sub.long { font-size:0.84rem; line-height:1.5; text-wrap:balance; } .sub:has(+ .sub) { margin-bottom:0; } .sub + .sub { margin-top:2px; } /* (the home page's, two lines on a phone: he found it too big) */
 .note { background:var(--s-note); border-left:3px solid var(--s-mark); padding:12px 16px; margin:8px 0 12px; border-radius:0 var(--r-m, 6px) var(--r-m, 6px) 0; }
 .note p:last-child { margin-bottom:0; }
 code { font-family:var(--s-mono); font-size:0.85em; }
@@ -52,31 +52,50 @@ figcaption { color:var(--s-muted); font-size:0.9rem; margin-top:6px; }
 @media (max-width:560px) { .pair { grid-template-columns: 1fr; } .pair figure:last-child { max-width:260px; } }
 footer { max-width:680px; margin:0 auto; padding:20px 16px 48px; border-top:1px solid var(--s-line); color:var(--s-muted); font-size:0.9rem; }
 footer p { margin:0 0 6px; }
+/* his comment, Dec 25: one line, or lines of about the same length; no dots, so none can end up at a line's end */
+.f-links { font-size:0.8rem; line-height:1.9; text-wrap:balance; } .f-links a { white-space:nowrap; } .f-links a:not(:last-child) { margin-right:0.6em; }
 
 /* the home page as a thinky page */
 /* a page's properties box (key:: value), as the app shows it under a title */
-.props { background:var(--props-bg, var(--s-note)); border-radius:var(--props-radius, 6px); padding:6px 12px; margin:4px 0 22px; font-size:0.88rem; line-height:1.6; }
+.props { background:var(--props-bg, var(--s-note)); border-radius:var(--props-radius, 6px); padding:var(--props-pad, 4px 8px); margin:4px 0 22px; font-size:0.9rem; line-height:var(--props-lh, 1.5); }
 .props div { margin:0; }
-.props .k { color:var(--props-key-ink, var(--s-muted)); font-family:var(--props-key-font, inherit); }
+.props .k { color:var(--props-key-ink, var(--s-muted)); font-family:var(--props-key-font, inherit); font-weight:var(--props-key-weight, 500); }
 .props .k::after { content:":"; }
 .props .v { color:var(--props-val-ink, var(--s-text)); }
 .tag { display:inline-block; background:var(--tag-bg, var(--s-note)); color:var(--tag-ink, var(--s-text)); border-radius:var(--tag-radius, 999px); padding:0 7px; font-size:0.85em; text-decoration:none; line-height:1.5; }
-/* the outline: each note a bullet; the notes under a note sit to the right of a pale line from its bullet */
-.outline { list-style:none; margin:0; padding:0; }
-.outline > li { position:relative; padding-left:24px; margin:0 0 6px; }
+/* the outline, drawn as the app draws it (Dec 25, he asked; ui/app.css .outline, .blk, .bul): a dot for each note,
+   also for a heading, and a pale line straight down from a note's dot past everything under it. The steps, the room
+   between notes and the line's gap under its dot are the look's own numbers. --fl: the height of a note's first line */
+.outline { --ind:var(--indent, 26px); --txt:24px; --pad:var(--bc-pad-y, 3px); list-style:none; margin:0; padding:0; line-height:var(--lh, 1.5); }
+.outline > li { --fl:1lh; position:relative; padding:var(--pad) 0 var(--pad) var(--txt); margin:0; }
 .outline > li::before {
-  content:""; position:absolute; left:calc(10px - var(--bullet-w, 6px) / 2); top:calc(0.5lh - var(--bullet-h, 6px) / 2);
+  content:""; position:absolute; left:calc(9.5px - var(--bullet-w, 6px) / 2); top:calc(var(--pad) + var(--fl) / 2 - var(--bullet-h, 6px) / 2);
   width:var(--bullet-w, 6px); height:var(--bullet-h, 6px); border-radius:var(--bullet-radius, 50%); background:var(--s-bullet);
   transform:rotate(var(--bullet-rotate, 0deg));
 }
-.outline .outline { margin:6px 0 4px -14px; padding-left:14px; border-left:1px solid var(--s-guide); }
-.outline li > p:last-child, .outline li > .buttons:last-child, .outline li > figure:last-child { margin-bottom:0; }
-/* a top note that is a heading: its bullet lines up with the heading's words */
-.outline > li.h { font-family:var(--s-title); font-size:1.2rem; font-weight:var(--title-weight, 600); margin-top:26px; }
-.outline > li.h > h2 { font:inherit; margin:0; }
-.outline > li.h > .outline { font-family:var(--s-body); font-size:1rem; font-weight:400; margin-top:8px; }
-.outline > li > ul:not(.outline) { padding-left:1.1em; margin:4px 0 0; }
-.outline > li > ul:not(.outline) > li { margin-bottom:6px; }
+.outline > li:is(.h, :has(> .outline, > .more[open]))::after {
+  content:""; position:absolute; left:9px; width:1px; bottom:var(--pad); background:var(--s-guide); pointer-events:none;
+  top:calc(var(--pad) + var(--fl) / 2 + var(--bullet-h, 6px) / 2 + var(--guide-gap, 8px));
+}
+.outline .outline { margin:0 0 0 calc(var(--ind) - var(--txt)); }
+.outline li > p { margin:0; } .outline li > p + p { margin-top:8px; }
+.outline li > figure, .outline li > .buttons { margin:4px 0; } .outline li > picture { display:block; margin:7px 0 4px; }
+.outline > li:has(> .note) { --fl:calc(1lh + 6px); } .outline > li:has(> figure) { margin-top:14px; }
+.outline > li:has(> .buttons) { --fl:calc(2.75rem + 8px); } .outline > li:has(> .try-card) { --fl:2.25rem; } /* (a dot beside a button: at its middle) */
+/* a numbered note: its number where the dot is */
+.outline.num { counter-reset:n; } .outline.num > li { counter-increment:n; }
+.outline.num > li::before { content:counter(n) "."; left:0; top:var(--pad); width:18px; height:auto; background:none; transform:none; text-align:right; color:var(--s-muted); }
+/* headings: 1.5 and 1.15 times the words, as # and ### are in the app */
+.outline > li.h { --fl:calc(1.5rem * 1.35); margin-top:34px; }
+.outline > li.h > h2 { font-size:1.5rem; line-height:1.35; margin:0 0 4px; }
+.outline > li.h3 { --fl:calc(1.15rem * 1.5); margin-top:14px; } .outline > li.h3:first-child { margin-top:4px; }
+.outline > li.h3 > h3 { font-family:var(--s-title); font-weight:var(--title-weight, 600); font-size:1.15rem; line-height:1.5; margin:0 0 2px; }
+/* links to the site's own pages and parts look like the app's page links (no line until pointed at); others are underlined */
+:is(.outline, .props) a:is([href^="#"], [href$=".html"], [href="try/"], [href^="./"]):not(.btn) { text-decoration:none; }
+:is(.outline, .props) a:is([href^="#"], [href$=".html"], [href="try/"], [href^="./"]):not(.btn):is(:hover, :focus-visible) { text-decoration:underline; }
+.outline code { font-size:.86em; background:var(--s-note); border-radius:var(--r-s, 4px); padding:1px 4px; } .outline .feat code { background:var(--s-surface); } .outline pre code { font-size:1em; background:none; padding:0; }
+/* a quote, as in the app: a pale bar and quieter words */
+.outline .note { background:none; border-left:3px solid var(--quote-bar, var(--s-line)); border-radius:0; padding:0 0 0 12px; margin:3px 0; color:var(--s-muted); } .outline .note strong { color:var(--s-text); }
 
 /* the choice of looks (look.js): a small "Look" button at the page's top right, opening a menu */
 #looks { margin-left:auto; position:relative; font-family:var(--s-body); }
@@ -159,21 +178,13 @@ html { scroll-padding-top:16px; }
   header.top h1 { font-size:1.7rem; }
 }
 
-/* Nov 25, his notes on the preview: clear headings between the parts, each with a small icon in a soft
-   square; a heading's bullet hidden (the icon stands for it); small headings (h3) inside "Get started" */
-.outline > li.h { margin-top:44px; padding-top:18px; border-top:1px solid var(--line-soft, var(--s-line)); }
-.outline > li.h::before { display:none; }
-.outline > li.h { padding-left:0; }
-.outline > li.h > h2 { display:flex; align-items:center; gap:10px; font-size:1.45rem; line-height:1.25; }
-.outline > li.h > .outline, .outline > li.h > .feats, .outline > li.h > .pair { margin-left:0; }
+/* Nov 25, his notes on the preview: clear headings between the parts, each with a small icon; small headings (h3) inside "Get started" */
 .h-ic { flex:none; display:inline-grid; place-items:center; width:32px; height:32px; border-radius:9px; background:color-mix(in srgb, var(--s-mark) 13%, transparent); color:var(--s-mark); }
 .h-ic svg, .f-h svg, .b-ic, .sf-dir svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
-.outline > li.h3 { margin-top:14px; }
-.outline > li.h3 > h3 { font-family:var(--s-title); font-weight:var(--title-weight, 600); font-size:1.08rem; margin:0 0 8px; }
 /* a brand's or system's mark, in the colour of the words around it (logos/, Simple Icons) */
-.logo { display:inline-block; flex:none; width:1em; height:1em; vertical-align:-0.12em; background:currentColor; -webkit-mask:var(--logo) center / contain no-repeat; mask:var(--logo) center / contain no-repeat; }
+.logo { display:inline-block; flex:none; width:1em; height:1em; vertical-align:-0.12em; background:var(--c, currentColor); -webkit-mask:var(--logo) center / contain no-repeat; mask:var(--logo) center / contain no-repeat; }
 .brand { white-space:nowrap; }
-.brand .logo { margin-right:4px; opacity:.85; }
+.brand .logo { margin-right:4px; opacity:.85; } .brand .logo[style*="--c"] { opacity:1; }
 /* the demo and the downloads: the demo's button first and largest */
 .try-card { border-left:0; padding:0; }
 .try-card .try-btn { display:inline-flex; align-items:center; gap:9px; font-size:1.05rem; padding:12px 20px; }
@@ -196,8 +207,10 @@ html { scroll-padding-top:16px; }
 .same-folder { display:flex; align-items:center; justify-content:space-between; gap:4px; background:var(--s-note); border-radius:var(--r-l, 8px); padding:12px 10px; font-size:min(0.78rem, 4vw); text-align:center; line-height:1.2; }
 .same-folder p { margin:0; display:grid; justify-items:center; gap:5px; }
 .sf-app .logo, .sf-app img { width:26px; height:26px; border-radius:6px; }
+.sync-pic { max-width:24rem; } .sf-two { display:flex; gap:8px; } .sync-pic .sf-app :is(img, .logo) { border-radius:0; object-fit:contain; }
 .sf-dir svg { width:26px; height:26px; color:var(--s-mark); }
 .sf-ar { color:var(--s-muted); font-size:1rem; }
+@media (max-width:340px) { .same-folder { padding:12px 5px; gap:0; } .sf-two { flex-direction:column; gap:4px; } } /* (room for larger text on a narrow phone) */
 /* What it does: a grid of small cards, each with an icon */
 .feats { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:12px; margin:12px 0 16px; font-family:var(--s-body); font-size:1rem; font-weight:400; }
 .feat { background:var(--s-note); border-radius:var(--r-l, 10px); padding:14px 16px; }
@@ -209,6 +222,9 @@ html { scroll-padding-top:16px; }
 /* the AI services, each with its mark */
 .ai-chips { display:flex; flex-wrap:wrap; gap:6px; }
 .chip { display:inline-flex; align-items:center; gap:6px; border:1px solid var(--s-line); border-radius:999px; padding:2px 10px 2px 8px; font-size:0.88rem; background:var(--s-surface); }
+/* the marks in their owners' own colours (Dec 25, he asked), where the published logo has any: OpenAI, Ollama and GitHub are black or white */
+.logo-own { width:1em; height:1em; }
+@supports (color:light-dark(red, red)) { .logo.openrouter { --c:light-dark(#7624f4, #c8ff00); } }
 .outline li strong .logo { vertical-align:-0.12em; }
 /* the Markdown page: a file beside how thinky shows it */
 .md-pair { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:12px; }
@@ -233,11 +249,12 @@ html { scroll-padding-top:16px; }
 /* his Nov 25 notes: a heading's icon on the left read as a button (where the bullets are), so it sits
    after the words, small and plain; the same for the cards' headings. The demo's button is a slim
    pill in the words' own colour with an arrow after it (a triangle read as a fold toggle). */
-.outline > li.h > h2 { display:block; }
 .h-ic { display:inline-block; vertical-align:-.12em; margin-left:.12em; width:auto; height:auto; background:none; border-radius:0; color:var(--s-muted); opacity:.75; }
 .h-ic svg { display:block; width:19px; height:19px; stroke-width:1.6; }
 .h-ic .logo { display:block; width:19px; height:19px; }
-.f-h svg { order:2; width:15px; height:15px; color:var(--s-muted); opacity:.75; }
+/* Dec 25, he asked: the cards' headings and icons stand out. Still after the words, with no tile behind (Nov 25), in the spark's red */
+.f-h { justify-content:space-between; font-size:1.15rem; line-height:1.25; font-weight:700; }
+.f-h svg { order:2; flex:none; width:32px; height:32px; stroke-width:2; color:var(--logo-spark, #ff4b2b); }
 /* Dec 23, his note: smaller, nicer, with room under the heading. The pill has the icon's own paper and ink, so
    the scribble sits right on it; ::after keeps a finger-sized target around the slim shape. */
 .outline > li:has(> .try-card) { margin:26px 0 22px; }
@@ -254,8 +271,7 @@ html { scroll-padding-top:16px; }
 .shot { display:block; width:100%; height:auto; border:1px solid var(--s-line); border-radius:8px; }
 .shot + p, picture + p, .ext-pair + p { margin-top:10px; }
 .h3-ic { width:1.05em; height:1.05em; vertical-align:-0.14em; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linejoin:round; }
-.outline > li.h3 { margin-bottom:18px; }
-.ways { display:grid; grid-template-columns:repeat(4, 1fr); gap:12px; }
+.ways { display:grid; grid-template-columns:1fr 1fr; gap:16px 12px; } /* (two by two, so the words in them can be read: he asked, Dec 25) */
 .ways figure { margin:0; }
 .ways img { width:100%; height:auto; border-radius:12px; border:1px solid var(--s-line); }
 .ways figcaption { font-size:0.86rem; line-height:1.4; }
@@ -267,10 +283,23 @@ html { scroll-padding-top:16px; }
 .btn.store { display:inline-flex; align-items:center; gap:7px; box-sizing:border-box; min-width:min(100%, 10.875rem); min-height:2.875rem; max-width:100%; padding:2px 8px; background:#091f2c; color:#fff; border:1px solid #cecfcf; border-radius:4px; font-size:1.06rem; font-weight:600; line-height:1.1; letter-spacing:-.02em; }
 .stores > .store > img { flex:none; width:1.75rem; height:1.75rem; }
 .btn.store small { display:block; font-size:.7rem; font-weight:500; letter-spacing:0; }
-.ext-pair { display:grid; grid-template-columns:520fr 340fr; gap:10px; align-items:start; }
-@media (max-width:560px) { .ways { grid-template-columns:1fr 1fr; } .ext-pair { grid-template-columns:1fr; } }
-/* detail folded away */
-.more { margin:10px 0 0; }
-.more > summary { cursor:pointer; color:var(--s-link); }
-.more > .outline { margin-top:8px; }
+.ext-pair { display:grid; grid-template-columns:620fr 340fr; gap:10px; align-items:start; }
+@media (max-width:560px) { .outline { --ind:20px; --txt:22px; } .ext-pair { grid-template-columns:1fr; } }
+/* detail folded away, as the app folds notes: its arrow left of the dot (at the line's right end on a phone), a soft
+   ring round the dot while folded, and its slow, even slide (ui/app.css .fold; browsers without ::details-content just open) */
+.more { margin:0; interpolate-size:allow-keywords; }
+.more > summary { cursor:pointer; list-style:none; } .more > summary::-webkit-details-marker { display:none; }
+.more > summary::before { content:""; position:absolute; left:-8px; top:calc(var(--pad) + .5lh - 3px); border:solid transparent; border-width:6px 4.5px 0; border-top-color:var(--s-muted); opacity:.75; transform:rotate(-90deg); transition:transform .34s cubic-bezier(.45, 0, .2, 1); }
+.more[open] > summary::before { transform:none; }
+.more > summary:hover::before { opacity:1; }
+.outline > li:has(> .more:not([open]))::before { box-shadow:0 0 0 4px var(--bullet-ring, var(--s-note)); }
+.more::details-content { height:0; overflow:clip; overflow-clip-margin:12px; opacity:0; transition:height .34s cubic-bezier(.45, 0, .2, 1), opacity .34s, content-visibility .34s allow-discrete; }
+.more[open]::details-content { height:auto; opacity:1; }
+@media (max-width:560px) { .more > summary { padding-right:26px; } .more > summary::before { left:auto; right:4px; } }
+@media (prefers-reduced-motion:reduce) { .more > summary::before, .more::details-content { transition:none; } }
 body { overflow-wrap:break-word; } code, .tree { overflow-wrap:anywhere; } /* (a long path never pushes a phone's page sideways) */
+/* Context, Out of sight, and the first lines of Add a note (he asked, Dec 23): each point's study under it, small and light */
+.why sup { font-size:.72em; line-height:0; } .why sup a { padding:0 .2em; text-decoration:none; font-weight:600; }
+.why .cite { margin:10px 0 0; font-size:.8125rem; line-height:1.45; color:var(--s-muted); }
+.why .cite a { color:inherit; }
+.why .cite:target { color:var(--s-text); }
