@@ -238,7 +238,9 @@ async function start() {
     clearTimeout(timer);
     if (!dirty) return;
     takeTheirs(); // (kept by another tab a moment ago, its word of it still on the way)
-    const now = snapshot(notes), text = JSON.stringify({ files: now.files, times: now.times, made });
+    const now = snapshot(notes);
+    for (const f in made) if (!(f in now.times)) delete made[f]; // (gone: a new file of that name is new)
+    const text = JSON.stringify({ files: now.files, times: now.times, made });
     if (keepNotes(text)) { dirty = false; last = now.files; lastText = text; } else cantKeep();
     keepPictures(now.pictures);
   }
@@ -274,6 +276,7 @@ async function start() {
     try { text = localStorage.getItem(SAVED); } catch { /* switched off */ }
     if (!text || text === lastText) return;
     const theirs = JSON.parse(text), here = snapshot(notes).files;
+    Object.assign(made, theirs.made);
     for (const f of new Set([...Object.keys(theirs.files), ...Object.keys(last)])) {
       if (theirs.files[f] === last[f] || here[f] !== last[f]) continue;
       if (f in theirs.files) put(notes, { [f]: theirs.files[f] }, theirs.times); else takeOut(notes, f);

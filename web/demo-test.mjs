@@ -120,6 +120,14 @@ try {
       check((await page.evaluate(async () => (await (await import('./api.js')).call('check')).pictures)) === 1, 'a picture is kept over a reload');
       check(await page.evaluate(async () => (await (await import('./api.js')).call('page', { name: 'Where things are' })).info.exists), 'a page renamed stays renamed');
       check(born > 0 && await madeAt('Soups') === born, 'a renamed page keeps the day it was made');
+      await page.evaluate(async () => { // (a new page, with the name that's free now)
+        const { call } = await import('./api.js'), full = await call('page', { name: 'Soups' }), pv = await call('page', { name: 'Soup recipes' });
+        await call('save', { name: 'Soup recipes', doc: full.doc, base_hash: pv.hash, force: false, path: pv.info.path, base: pv.doc });
+      });
+      await page.waitForTimeout(1200);
+      await page.reload();
+      await page.waitForSelector('.sheet .outline', { timeout: 30000 }).catch(() => {});
+      check(await madeAt('Soup recipes') > born, 'a new page with a freed name is new');
       await page.evaluate(async () => { await (await import('./api.js')).call('save_asset', { name: 'last.png', data: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==' }); });
       await page.reload(); // (at once)
       await page.waitForSelector('.sheet .outline', { timeout: 30000 }).catch(() => {});
@@ -132,11 +140,15 @@ try {
       const add = (p, text) => p.evaluate(async (t) => { const { call } = await import('./api.js'); await call('new_own_look', { text: 'name: ' + t + '\n' }); }, text);
       await add(page, 'one'); await page.waitForTimeout(1500);
       await add(tab, 'two'); await tab.waitForTimeout(1500);
+      const beds = await madeAt('Garden plan');
+      await tab.evaluate(async () => (await import('./api.js')).call('rename', { name: 'Garden plan', new_name: 'Garden beds' })); await tab.waitForTimeout(1500);
+      await add(page, 'three'); await page.waitForTimeout(1500);
       await tab.close();
       await page.reload();
       await page.waitForSelector('.sheet .outline', { timeout: 30000 }).catch(() => {});
       const both = await page.evaluate(async () => JSON.stringify(await (await import('./api.js')).call('own_looks')));
       check(both.includes('one') && both.includes('two'), 'two tabs open: what each one writes is kept');
+      check(beds > 0 && await madeAt('Garden beds') === beds, 'a page renamed in one tab keeps the day it was made, though the other tab saved after it');
 
       // 5. a visitor from an earlier release: what they wrote is brought along, the demo's old first day isn't
       await page.evaluate(() => {
