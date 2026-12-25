@@ -6,7 +6,7 @@
 // in .thinky/bak first (history_keep), then the page's editor saves the version the usual way
 // (Outline.putBack: one Undo step; a change made elsewhere meanwhile is merged in, or the clash
 // screen asks). Refused while a clash on the page waits, or for a file that isn't UTF-8 text.
-import { call, isAndroid, own } from './api.js';
+import { call, isAndroid, isWebDemo, own } from './api.js';
 import { esc, propsHtml, visibleProps, whenText } from './render.js';
 import { h, ICON, BRAND, plural, fadeAway } from './dom.js';
 import { Outline, docKey } from './editor.js';
@@ -49,7 +49,7 @@ export async function openHistory(app, o) {
   box.setAttribute('aria-labelledby', 'hv-title');
   box.innerHTML = `<header class="panel-head"><div class="hv-top"><h2 id="hv-title">History of “${esc(o.name)}”</h2>
       <button type="button" class="icon-btn" data-h="close" aria-label="Close" title="Close (Esc)">${ICON.winClose}</button></div>
-      <p class="note">Earlier versions of this page, newest first: backups in <code>${own()}/bak</code> and the safety copies (this ${DEVICE}’s and your ${isAndroid ? 'computer' : 'phone'}’s).</p></header>
+      <p class="note">${isWebDemo ? '' : `Earlier versions of this page, newest first: backups in <code>${own()}/bak</code> and the safety copies (this ${DEVICE}’s and your ${isAndroid ? 'computer' : 'phone'}’s).`}</p></header>
     <div class="panel-body hv-body">${BRAND.wait('Looking for earlier versions…', 'p', 'hv-wait')}</div>
     <footer class="panel-foot" hidden></footer>`;
   back.append(box);
@@ -78,7 +78,7 @@ export async function openHistory(app, o) {
     shown = null;
     foot.hidden = true;
     if (!list.length) {
-      body.innerHTML = BRAND.empty(`No earlier versions of this page yet. They come from backups (Logseq’s, and this app’s when a page is changed in two places at once or a version is put back) and from the safety copies of the pages changed in the last 3 days (this ${DEVICE}’s and your ${isAndroid ? 'computer' : 'phone'}’s).`);
+      body.innerHTML = BRAND.empty(isWebDemo ? 'This demo keeps no earlier versions of a page. The app does, so an older one can be put back.' : `No earlier versions of this page yet. They come from backups (Logseq’s, and this app’s when a page is changed in two places at once or a version is put back) and from the safety copies of the pages changed in the last 3 days (this ${DEVICE}’s and your ${isAndroid ? 'computer' : 'phone'}’s).`);
       return;
     }
     body.innerHTML = `<ul class="rows hv-list">${list.map((v, i) => `<li><button type="button" data-k="${i}"><span class="hv-when">${esc(whenText(v.when))}</span>

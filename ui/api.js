@@ -5,7 +5,7 @@
 const T = window.__TAURI__;
 // (`?.`: also loaded in plain Node by dev/ui-tests/unit.mjs, with no page or a stand-in one)
 const WEB = !T && typeof document !== 'undefined' && !!(document.documentElement?.hasAttribute?.('data-web-demo') || document.querySelector?.('meta[name="thinky-web-demo"]'));
-/** the website's demo (not the app): app.js offers only the online looks there (WEB_LOOKS) */
+/** the website's demo (not the app): settings.js says there what only the app can do */
 export const isWebDemo = WEB;
 /** the demo's core, once started (assetUrl needs it at once) */
 let web = null;
@@ -85,9 +85,11 @@ export const sameFolder = (a, b) => {
   return !!a && !!b && norm(a) === norm(b);
 };
 
+/** The demo where the browser can't keep a setting (storage full or switched off): kept while the page is open. */
+const unkept = {};
 export const store = {
-  get(k, def) { try { const v = localStorage.getItem(k); return v === null ? def : JSON.parse(v); } catch { return def; } },
-  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+  get(k, def) { if (k in unkept) return unkept[k]; try { const v = localStorage.getItem(k); return v === null ? def : JSON.parse(v); } catch { return def; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); delete unkept[k]; } catch { if (WEB) unkept[k] = v; } },
 };
 
 // the demo opens its own sample notes (web-core.js makes them in /notes) without the welcome screen

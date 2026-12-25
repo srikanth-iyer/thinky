@@ -98,7 +98,7 @@ impl App {
         // Both folders: thinky's own, and logseq/ where Logseq keeps its backups.
         for own in [crate::app::OWN_DIR, crate::app::OLD_DIR] {
         let bak = self.root.join(own).join("bak");
-        let inside = bak.canonicalize().ok().zip(self.root.canonicalize().ok()).is_some_and(|(d, r)| d.starts_with(r));
+        let inside = crate::real_path(&bak).ok().zip(crate::real_path(&self.root).ok()).is_some_and(|(d, r)| d.starts_with(r));
         let mut stack = if inside { vec![bak.clone()] } else { vec![] };
         while let Some(dir) = stack.pop() {
             for e in std::fs::read_dir(&dir).into_iter().flatten().flatten() {

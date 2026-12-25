@@ -2531,7 +2531,7 @@ impl App {
         if !std::fs::symlink_metadata(&p).is_ok_and(|m| m.is_file()) {
             return Err("That file is gone from the bin.".into());
         }
-        let inside = p.canonicalize().ok().zip(bin.canonicalize().ok()).is_some_and(|(f, b)| f.parent() == Some(b.as_path()));
+        let inside = crate::real_path(&p).ok().zip(crate::real_path(&bin).ok()).is_some_and(|(f, b)| f.parent() == Some(b.as_path()));
         if !inside {
             return Err("Not a file in the bin.".into());
         }
@@ -3000,7 +3000,7 @@ pub fn save_dropped_file(root: &Path, path: &Path) -> Result<(String, String), S
     if !md.is_file() {
         return Err("that isn't a file".into());
     }
-    if let (Ok(full), Ok(assets)) = (path.canonicalize(), root.join("assets").canonicalize()) {
+    if let (Ok(full), Ok(assets)) = (crate::real_path(path), crate::real_path(&root.join("assets"))) {
         if let Ok(rest) = full.strip_prefix(&assets) {
             // (a name with spaces or brackets, given by another app: written so the link still reads)
             let parts: Vec<String> = rest.components().map(|c| c.as_os_str().to_string_lossy().replace('%', "%25").replace(' ', "%20").replace('(', "%28").replace(')', "%29")).collect();
@@ -3042,8 +3042,8 @@ pub fn asset_file(root: &Path, p: &str) -> Option<PathBuf> {
     if rel.as_os_str().is_empty() {
         return None;
     }
-    let full = root.join(rel).canonicalize().ok()?;
-    let base = root.canonicalize().ok()?;
+    let full = crate::real_path(&root.join(rel)).ok()?;
+    let base = crate::real_path(root).ok()?;
     (full.starts_with(&base) && full.is_file()).then_some(full)
 }
 

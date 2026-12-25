@@ -21,6 +21,11 @@ const $ = (sel, root = document) => root.querySelector(sel);
 
 export const TABS = SETTINGS_TABS;
 
+/** Settings for a phone: in the Android app, and in the website's demo on a phone. */
+const onPhone = isAndroid || (isWebDemo && matchMedia('(max-width: 860px)').matches);
+/** The website's demo only: a line where a setting needs the app itself, so nothing there looks broken. */
+const demoSays = (words) => (isWebDemo ? `<p class="note"><b>In this demo:</b> ${words}</p>` : '');
+
 export async function settingsView(app, view, want = null) {
   const failed = !app.vaultOpen && app.vaultError && store.get('vault', ''); // (chosen, but it couldn't be opened just now)
   view.append(h('h1', 'page-title', app.vaultOpen || failed ? 'Settings' : 'Welcome'));
@@ -40,9 +45,9 @@ export async function settingsView(app, view, want = null) {
   const parts = {
     about: async () => [await aboutCard(app)],
     notes: async () => [folderCard(app)],
-    safety: async () => [binCard(app), safetyCard(app), ...(isAndroid ? [] : [backupCard(app)])],
+    safety: async () => [binCard(app), safetyCard(app), ...(onPhone ? [] : [backupCard(app)])],
     look: async () => [lookCard(app), ...(app.vaultOpen ? [propDisplayCard(app)] : [])],
-    typing: async () => [writingCard(), ...(isAndroid ? [] : [keysCard(app)])],
+    typing: async () => [writingCard(), ...(onPhone ? [] : [keysCard(app)])],
     capture: async () => [captureCard(app), ...(platform === 'windows' ? [browserCard(app), windowsCard(app)] : [])],
     ai: async () => [await aiCard(app)],
     help: async () => [learnCard(app), feedbackCard(app), problemsCard()],
@@ -110,7 +115,8 @@ function folderCard(app) {
     ${path ? `<div class="path">${esc(path)}</div>` : '<p class="note">No folder chosen yet.</p>'}
     ${app.vaultError ? `<p class="err">${esc(app.vaultError)}</p>` : ''}
     ${app.vaultOpen ? `<p class="note">${app.summary.pages} pages · journals in <code>${esc(app.summary.config.journals_dir)}</code> · journal titles like “${esc(app.summary.today)}”</p>` : ''}
-    <div class="btn-row${retry ? ' retry' : ''}">${retry ? '<button class="btn" data-a="again">Try again</button>' : ''}<button class="btn${retry ? ' ghost' : ''}" data-a="pick">${path ? 'Choose another folder' : 'Choose folder'}</button>
+    ${demoSays('the notes are kept in your browser. In the app they’re files in a folder that you choose here.')}
+    <div class="btn-row${retry ? ' retry' : ''}">${retry ? '<button class="btn" data-a="again">Try again</button>' : ''}<button class="btn${retry ? ' ghost' : ''}" data-a="pick"${isWebDemo ? ' disabled' : ''}>${path ? 'Choose another folder' : 'Choose folder'}</button>
     ${app.vaultOpen ? '<button class="btn ghost" data-a="check">Check this folder</button>' : ''}</div>
     <div class="check-out"></div>`;
   $('[data-a="pick"]', vc).onclick = () => folderPicker(app, vc, path);
@@ -586,7 +592,8 @@ function lookCard(app) {
   };
   cards();
   // looks of his own (own-looks.js): one line under the cards, which are drawn again when a colours file changes
-  if (app.vaultOpen && !isWebDemo) {
+  if (isWebDemo) sc.insertAdjacentHTML('beforeend', demoSays('every look works. In the app you can also make one in your own colours.'));
+  else if (app.vaultOpen) {
     sc.insertAdjacentHTML('beforeend', ownLine(own() + '/looks'));
     const start = /** @type {HTMLButtonElement} */ ($('.own-start', sc));
     start.onclick = () => { start.disabled = true; app.newOwnLook().then(paint).finally(() => { start.disabled = false; }); };
@@ -614,7 +621,7 @@ function lookCard(app) {
   };
   sc.append(size);
   // wide mode (also t w, and a page's ⋯ menu): notes use the whole width instead of a reading width
-  if (!isAndroid) {
+  if (!onPhone) {
     const wide = h('label', 'toggle wide-row', `<input type="checkbox"${app.wide ? ' checked' : ''}> Wide mode: notes use the whole width of the window <kbd>t w</kbd>`);
     $('input', wide).onchange = (e) => app.setWide(e.target.checked, true);
     sc.append(wide);
@@ -733,6 +740,7 @@ function captureCard(app) {
   card.innerHTML = `<h2>Quick capture</h2>
     <p class="note">What gets added when you share something to the app (phone share menu, the widget’s +, the shortcut key and “Send to today’s journal” from the browser extension on the laptop). Same settings as Logseq’s, kept in <code>${own()}/config.edn</code>, so Logseq uses them too.
     <br><code>{time}</code> = time, <code>{date}</code> = today’s date, <code>{text}</code> = what you shared or typed, <code>{url}</code> = its web address (or the picture).</p>
+    ${demoSays('nothing can be shared to it. The phone’s share menu, the widget, the shortcut key and the browser extension come with the app.')}
     <label class="field">Shared text and links<input data-f="text" value="${esc(c.capture_text)}"></label>
     <label class="field">Shared pictures<input data-f="media" value="${esc(c.capture_media)}"></label>
     <div class="radio"><label><input type="radio" name="${where}" value="today" ${c.capture_today ? 'checked' : ''}> Add to today’s journal</label>
@@ -970,7 +978,8 @@ async function aiCard(app) {
   const opt = (v, label, on) => `<option value="${esc(v)}"${on ? ' selected' : ''}>${esc(label)}</option>`;
   card.innerHTML = `<h2>AI <span class="note">(optional)</span></h2>
     <p class="note">Off until you choose a service. thinky sends something to the AI only when you use one of its features (Polish note, Picture to text, Ask about this page, Suggest links, aliases and a description), shows you what it suggests, and saves nothing until you press its button. Your key stays on this device, never in your notes.</p>
-    <label class="field">Service<select data-f="provider">${opt('', 'Off', !s.provider)}${list.map((p) => opt(p.id, p.name, p.id === s.provider)).join('')}</select></label>
+    ${demoSays('AI is off, because it needs the app.')}
+    <label class="field">Service<select data-f="provider"${isWebDemo ? ' disabled' : ''}>${opt('', 'Off', !s.provider)}${list.map((p) => opt(p.id, p.name, p.id === s.provider)).join('')}</select></label>
     <p class="note small ai-say"></p>
     <label class="field ai-base" hidden>Address<input data-f="base" spellcheck="false" autocomplete="off" placeholder="https://…/v1"></label>
     <div class="ai-key" hidden>
@@ -1162,8 +1171,9 @@ function backupCard(app) {
   const card = h('div', 'card backup-card');
   const b = app.backupPrefs();
   card.innerHTML = `<h2>Backups</h2><p class="note">Keep copies of your notes folder somewhere else, so a page or picture deleted by mistake can be brought back. Made only when something changed. Off unless you turn it on; each computer has its own setting.</p>
-    <label class="bk-on"><input type="checkbox" class="bk-on-in"${b.on ? ' checked' : ''}> Back up my notes</label>
-    <div class="bk-opts">
+    ${demoSays('there’s no folder to back up to. The app can do it.')}
+    <label class="bk-on"><input type="checkbox" class="bk-on-in"${b.on ? ' checked' : ''}${isWebDemo ? ' disabled' : ''}> Back up my notes</label>
+    <div class="bk-opts"${isWebDemo ? ' inert' : ''}>
       <fieldset class="bk-kind"><legend>How</legend>
         <label><input type="radio" name="bk-kind" value="zip"${b.kind !== 'git' ? ' checked' : ''}> <b>Snapshot folder</b>: a dated zip of the notes in a folder you choose (no account needed)</label>
         <label><input type="radio" name="bk-kind" value="git"${b.kind === 'git' ? ' checked' : ''}> <b>GitHub</b> (or any git repository): needs <a href="https://git-scm.com" target="_blank" rel="noopener">git</a> and a folder cloned from your backup repository; every snapshot stays in its history</label>
@@ -1274,7 +1284,8 @@ function safetyCard(app) {
   const card = h('div', 'card');
   card.innerHTML = `<h2>Safety copies</h2>
     <p class="note">Each time your notes folder opens, the app keeps a copy of the notes changed in the last 3 days. When a note is changed or removed somewhere else (your ${isAndroid ? 'computer' : 'phone'}, Claude, another app), the app also keeps its text from before. The copies are kept in your notes folder, in hidden folders in <code>${own()}</code> (<code>.safety-computer-…</code>, <code>.safety-phone-…</code>, which Logseq leaves alone), so Google Drive keeps them in the cloud too, and your computer’s and your phone’s both show here. Each keeps its newest 15, one a day for the last week, and every earlier text from the last week; all of them together at most about 100 MB (the oldest go first). The app checks a page’s file again right before it saves, but a change that lands at that very moment can still be missed. If a note gets damaged or overwritten, open a copy and put the earlier version back.</p>
-    <div class="sc"></div>`;
+    ${demoSays('no copies are made. That needs the app.')}
+    <div class="sc"${isWebDemo ? ' hidden' : ''}></div>`;
   const body = $('.sc', card);
   const when = (s) => new Date(s * 1000).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   const NOW = { same: 'same as now', changed: 'changed since', gone: 'deleted since' };
@@ -1381,6 +1392,7 @@ function keysCard(app) {
   const groups = (list, fn, cols) => list.map(([g, rows]) => `<tbody><tr class="kg"><th colspan="${cols}" scope="colgroup">${esc(g)}</th></tr>${rows.map(fn).join('')}</tbody>`).join('');
   card.innerHTML = `<h2>Keyboard shortcuts</h2>
     <p class="note">Change a shortcut: press <b>Change</b>, then the new keys (with Ctrl or Alt, an F-key, or for going places two keys one after the other like <kbd>g</kbd> <kbd>j</kbd>). It’s saved in <code>${own()}/config.edn</code> (<code>:shortcuts</code>), where Logseq reads the ones it has too (a few do slightly different things there).</p>
+    ${demoSays('your browser keeps some keys for itself, like Ctrl+T, Ctrl+W and Ctrl+Tab.')}
     <table class="keys keys-change">${groups(KEY_ROWS, row, 3)}</table>
     <h3 class="keys-h">Fixed keys</h3>
     <table class="keys keys-fixed">${groups(FIXED, ([k, what]) => `<tr><td>${esc(what)}</td><td class="kk">${k.split(' / ').map((x) => x.split(' ').map((y) => `<kbd>${esc(y)}</kbd>`).join(' ')).join(' / ')}</td></tr>`, 2)}</table>`;
@@ -1573,6 +1585,7 @@ async function aboutCard(app) {
   // (Build 42: Google Play wants the privacy policy reachable inside the app too)
   card.querySelector('[data-privacy]').addEventListener('click', (e) => { e.preventDefault(); app.openUrl(PRIVACY_URL); });
   if (isApp) card.append(await updateBox(app));
+  if (isWebDemo) card.insertAdjacentHTML('beforeend', demoSays('you’re trying it online. <a href="../">Get the app</a> for Windows or Android; it finds its own updates here.'));
   card.append(whatsNew(app));
   return card;
 }

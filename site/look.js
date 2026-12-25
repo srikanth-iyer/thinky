@@ -1,7 +1,8 @@
 // The website's choice of looks: the same looks as the app (look/looks.js and look/skins.css, which the
 // website's build copies from the newest release: web/site-looks.mjs), saved the same way the app saves
 // them (localStorage lookMode, skinDay, skinNight). The "Try it" demo lives on the same site, so a look
-// picked here is the demo's look too, and the other way round.
+// picked here is the demo's look too, and the other way round. The site itself has only Plain and Plain
+// night, the demo every look: so the site's switch sets Light, Dark or System and leaves the looks alone.
 // Loaded in each page's <head>, so the look is on before anything shows; the menu is built once the page
 // has loaded, into the page's <span id="looks">.
 (function () {
@@ -58,7 +59,9 @@
   var NEXT = { system: 'light', light: 'dark', dark: 'system' };
   function cycle() {
     var st = state();
-    set('lookMode', NEXT[st.mode] || 'light'); set('skinDay', st.day); set('skinNight', st.night);
+    set('lookMode', NEXT[st.mode] || 'light');
+    // (the demo needs all three saved: thinky's own looks until the visitor picks others there)
+    set('skinDay', get('skinDay') || 'thinky'); set('skinNight', get('skinNight') || 'thinkynight');
     apply();
   }
   window.thinkyLook = { cycle: cycle, mode: function () { return state().mode; }, icon: function (m) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + MODE_ICON[m] + '</svg>'; }, name: function (m) { return MODE_NAME[m]; }, simple: function () { return onlyModes(); } };

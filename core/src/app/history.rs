@@ -242,7 +242,7 @@ impl App {
         for (tag, folder) in [("", own), ("logseq/", crate::app::OLD_DIR)].into_iter().filter(|(t, f)| t.is_empty() || *f != own) {
         let dir = self.root.join(folder).join("bak").join(rel.trim_end_matches(".md"));
         // the folder as it really is, links followed: inside the notes folder, else not read
-        let inside = dir.canonicalize().ok().zip(self.root.canonicalize().ok()).is_some_and(|(d, r)| d.starts_with(r));
+        let inside = crate::real_path(&dir).ok().zip(crate::real_path(&self.root).ok()).is_some_and(|(d, r)| d.starts_with(r));
         for e in std::fs::read_dir(&dir).into_iter().flatten().flatten().filter(|_| inside) {
             // only files right in the folder (a link isn't one: the entry's own metadata), by their own names
             let (Ok(name), Ok(md)) = (e.file_name().into_string(), e.metadata()) else { continue };

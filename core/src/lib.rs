@@ -87,6 +87,16 @@ pub fn append_bullet(content: &str, text: &str) -> String {
     format!("{bom}{out}")
 }
 
+/// Where a path really leads (links followed), for the "is it inside the notes folder?" checks. A web browser's
+/// pretend folder (the website's demo) has no links, and can't be asked there: the path as it is, if it's there.
+pub(crate) fn real_path(p: &std::path::Path) -> std::io::Result<std::path::PathBuf> {
+    if cfg!(target_family = "wasm") {
+        std::fs::metadata(p).map(|_| p.to_path_buf())
+    } else {
+        p.canonicalize()
+    }
+}
+
 /// This program's process number, for temp file names. A web browser (the website's demo, built for
 /// WebAssembly) has no process numbers, and asking for one there stops the program: 1 there.
 pub(crate) fn process_id() -> u32 {
