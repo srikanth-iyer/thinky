@@ -22,6 +22,11 @@ went up. Builds 35 to 40 still update to it (each release keeps a signature file
 - The Automaton look is gone (he asked, Dec 22); whoever had it opens in thinky's own look.
 - The look Calm plain is called Calm now, and the first Calm, with cards, is gone (he asked, Dec 25); whoever had either opens in
   the new Calm.
+- Headings in notes have room above them (he asked, Dec 25), more the bigger their letters: about 17 pixels for `#` down to 7 for the
+  small ones, none above a page's or a day's first note, nothing added below. It opens and closes gently when a note becomes a heading,
+  when that is undone, and when a note is added above a page's first heading. The website's headings follow the same rule.
+- Long pages show sooner: past the first 300 notes they are drawn 400 at a time instead of 1,500, which held the page still for
+  about 0.2 seconds just after it opened. Going back to a tab that was scrolled far down one lands there in one step.
 - Files a sync is still writing (a reader's comment, Dec 22): a page's file that is clearly cut off part way isn't merged or written
   over; thinky waits for the rest, says after a few seconds that the page isn't saved yet, and asks if the file stays unfinished. (One
   cut exactly between two notes, or inside a new note at the end, can't be told from an edited page, and is merged like one.) A file
