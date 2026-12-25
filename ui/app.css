@@ -383,10 +383,14 @@ html.has-update #topbar [data-a="menu"]::after { position: absolute; top: 9px; r
    first line on phones and in narrow windows, so the lines and dots on the left stay clear. */
 .outline { position: relative; margin-left: -4px; }
 .outline, .pins { --ind: var(--indent); --txt: 24px; }
+/* --room: the room above a heading, more the bigger its letters are (editor.js lineLook; he asked, Dec 25:
+   headings sat as close to the section before them as to their own). It's inside the heading's own row, so
+   the pale lines run through it; none above the first note of a page or a day (editor.js easeRooms) */
+@property --room { syntax: "<length>"; inherits: true; initial-value: 0px; }
 /* --bul-h: height of the note's first line, where the dot and the arrow are centred. A heading makes
    it taller: the editor sets --hf (how much bigger the heading is, e.g. .3 for ##); --h-grow is 0
    in looks whose lines have a fixed height */
-.blk { position: relative; padding-left: calc(var(--d, 0) * var(--ind) + var(--txt)); --bul-h: calc(var(--line-box) * (1 + var(--hf, 0) * var(--h-grow))); }
+.blk { position: relative; padding: var(--room, 0px) 0 0 calc(var(--d, 0) * var(--ind) + var(--txt)); --bul-h: calc(var(--line-box) * (1 + var(--hf, 0) * var(--h-grow))); }
 /* the lines of the notes above this one, through its row. A line ends --guide-end above the bottom of
    the last note under it (--e: the levels that go on below this row, set by editor.js blockEl on the
    last row of a branch; the levels from --e to --d end here), so there is room before the next dot */
@@ -400,10 +404,10 @@ html.has-update #topbar [data-a="menu"]::after { position: absolute; top: 9px; r
    more lines) down to its children (when they're showing) */
 .blk.has-kids:not(.collapsed)::after {
   content: ""; position: absolute; left: calc(var(--d, 0) * var(--ind) + 9px); width: 1px; bottom: 0; pointer-events: none;
-  top: calc(var(--bc-pad-y) + var(--lead, 0px) + var(--bul-h) / 2 + var(--bullet-h) / 2 + var(--guide-gap)); background: var(--guide);
+  top: calc(var(--bc-pad-y) + var(--room, 0px) + var(--lead, 0px) + var(--bul-h) / 2 + var(--bullet-h) / 2 + var(--guide-gap)); background: var(--guide);
 }
 .bul {
-  position: absolute; left: calc(var(--d, 0) * var(--ind) + 2px); top: calc(var(--bc-pad-y) + var(--lead, 0px)); width: 15px; height: var(--bul-h);
+  position: absolute; left: calc(var(--d, 0) * var(--ind) + 2px); top: calc(var(--bc-pad-y) + var(--room, 0px) + var(--lead, 0px)); width: 15px; height: var(--bul-h);
   display: grid; place-items: center; cursor: pointer; border: 0; background: none; padding: 0;
 }
 .bul::after {
@@ -429,7 +433,7 @@ html.has-update #topbar [data-a="menu"]::after { position: absolute; top: 9px; r
 /* fold arrow: left of the dot, halfway between it and the line above (laptop: on hover); the same
    for the notes under a linked reference (.refhit, app.js refTree) */
 .fold {
-  position: absolute; left: calc(var(--d, 0) * var(--ind) - var(--fold-x, 11px)); top: calc(var(--bc-pad-y) + var(--lead, 0px)); width: 14px; height: var(--bul-h);
+  position: absolute; left: calc(var(--d, 0) * var(--ind) - var(--fold-x, 11px)); top: calc(var(--bc-pad-y) + var(--room, 0px) + var(--lead, 0px)); width: 14px; height: var(--bul-h);
   border: 0; background: none; padding: 0; cursor: pointer; color: var(--ink-faint); opacity: 0; display: grid; place-items: center;
 }
 .fold::before { content: ""; width: 0; height: 0; border-left: 4.5px solid transparent; border-right: 4.5px solid transparent; border-top: 6px solid currentColor; transition: transform .34s cubic-bezier(.45, 0, .2, 1); }
@@ -2169,7 +2173,7 @@ html[data-motion="off"] .fading { display: none !important; }
 .ai-card h2 .note { font-weight: 400; }
 html:not(.ai-on) #toolbar [data-t="polish"], html:not(.ai-on) .pz-spark { display: none; }
 /* the ✦ at the end of the note under the mouse: in the margin (inside a card's own padding), so it never sits on the words */
-.pz-spark { position: absolute; top: 0; right: calc(-1 * max(22px, var(--sheet-pad-x) - 2px)); width: 22px; height: var(--bul-h); padding: 0; display: flex; align-items: center; justify-content: center;
+.pz-spark { position: absolute; top: var(--room, 0px); right: calc(-1 * max(22px, var(--sheet-pad-x) - 2px)); width: 22px; height: var(--bul-h); padding: 0; display: flex; align-items: center; justify-content: center;
   border: 0; border-radius: var(--r-m); background: transparent; color: var(--accent); opacity: 0; transition: opacity .15s; }
 .pz-spark svg { width: 16px; height: 16px; }
 .blk:hover > .pz-spark { opacity: .5; }

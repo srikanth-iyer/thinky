@@ -3,7 +3,7 @@
 // Plain night = Logseq's dark one, tighter spacing elsewhere (Paper keeps its own), dots that grow on
 // hover, the hand on everything clickable, properties in a pale box one per line, Settings → Look →
 // Page links (underlined / colour only / [[ ]]), sidebar pages stepped in from their headings.
-import { open, check, failures, sleep, write, SHOTS, BASE } from './lib.mjs';
+import { open, check, failures, lookIds, sleep, write, SHOTS, BASE } from './lib.mjs';
 
 write('pages/Look test.md', '- [[Marta Pell]] wrote [the book]([[Notes on Wild Yeast]]) #reading\n'
   + '- DONE ## a finished heading\n- DONE a done note with [[Rosa Penhallow]]\n  status:: closed\n'
@@ -189,6 +189,110 @@ const side = await page.evaluate(() => {
   range.selectNodeContents(a); return [ht, range.getClientRects()[0].left];
 });
 check(side[1] - side[0] >= 10, 'sidebar: Favourites’ pages step in from the heading', JSON.stringify(side));
+
+// ---- headings in notes: room above, more the bigger the letters (he asked, Dec 25); in every look ----
+write('pages/Heading room.md', ['## First', ...[1, 2, 3, 4].flatMap((n) => ['a note', '#'.repeat(n) + ' Heading']), 'last'].map((t) => '- ' + t).join('\n') + '\n');
+await page.reload();
+const bad = [];
+for (const id of await lookIds(page)) {
+  await look(id, '#/page/Heading%20room');
+  const [room, dots] = await page.evaluate(() => {
+    const rows = [...document.querySelectorAll('.outline > .blk')].filter((b) => b.querySelector('.h'));
+    const mid = (e) => { const r = e.getBoundingClientRect(); return (r.top + r.bottom) / 2; };
+    return [rows.map((b) => b.querySelector('.bc').getBoundingClientRect().top - b.getBoundingClientRect().top), rows.map((b) => Math.abs(mid(b.querySelector('.bul')) - mid(b.querySelector('.h'))))];
+  });
+  if (room[0] !== 0 || !(room[1] > room[2] && room[2] > room[3] && room[3] > room[4] && room[4] > 4) || Math.max(...dots) > 1.5) bad.push([id, room, dots]);
+}
+check(!bad.length, 'every look: room above a heading, more above a bigger one, none above the first; its dot beside its words', JSON.stringify(bad));
+const top3 = () => page.evaluate(() => document.querySelectorAll('.outline > .blk')[4].querySelector('.bc, .ed').getBoundingClientRect().top);
+const shut = await top3();
+await page.locator('.outline > .blk').nth(4).locator('.bc').click();
+await page.waitForSelector('.ed');
+check(Math.abs(await top3() - shut) < 1, 'a heading opened for typing stays where it was');
+await page.keyboard.press('Escape');
+// Tab draws its row again while it's being written in: the room stays; folded away, it shuts to nothing
+await page.locator('.outline > .blk').nth(4).locator('.bc').click();
+await page.waitForSelector('.ed');
+await page.keyboard.press('Tab');
+await sleep(300);
+check(await page.evaluate(() => document.querySelector('.outline > .blk:has(> .ed)').style.getPropertyValue('--room')) !== '', 'a heading moved in a level while writing keeps its room');
+await page.keyboard.press('Escape');
+await page.keyboard.press('Escape');
+await sleep(300);
+const left = await page.evaluate(() => {
+  const rows = document.querySelectorAll('.outline > .blk');
+  rows[3].querySelector('.fold').click();
+  const a = rows[4].getAnimations().find((x) => x.effect.getKeyframes().some((k) => 'height' in k));
+  if (!a) return 'no slide';
+  a.pause();
+  a.currentTime = Number(a.effect.getTiming().duration) - 0.01;
+  const h = rows[4].getBoundingClientRect().height;
+  a.finish();
+  return h;
+});
+check(left < 1, 'a heading folded away slides shut all the way, its room too', left);
+// the room opens and closes gently: "## " typed and undone, a note added above the page's first heading and undone
+write('pages/Heading undo.md', '- ## First\n- plain\n- last\n');
+await look('calm', '#/page/Heading%20undo');
+const easing = () => page.evaluate(() => [...document.querySelectorAll('.outline > .blk')].map((d) => d.getAnimations().flatMap((x) => x.effect.getKeyframes().map((k) => k['--room']).filter((v) => v !== undefined))));
+const settled = async () => { await sleep(400); return page.evaluate(() => [...document.querySelectorAll('.outline > .blk')].map((d) => parseFloat(getComputedStyle(d).paddingTop))); };
+await page.locator('.outline > .blk').nth(1).locator('.bc').click();
+await page.waitForSelector('.ed');
+await page.keyboard.press('Home');
+await page.keyboard.type('## ');
+await page.keyboard.press('Escape');
+await page.keyboard.press('Escape');
+const made = [await easing(), await settled()];
+check(made[0][1].length === 2 && made[1][0] === 0 && made[1][1] > 10 && made[1][2] === 0, 'a note made a heading: its room opens gently', JSON.stringify(made));
+await page.keyboard.press('Control+z');
+const undone = [await easing(), await settled()];
+check(undone[0][1].length === 2 && !undone[1].some((v) => v), 'undone: its room closes gently', JSON.stringify(undone));
+await page.keyboard.press('Escape');
+await page.keyboard.press('Escape');
+await page.locator('.outline > .blk').first().locator('.bc').click();
+await page.waitForSelector('.ed');
+await page.keyboard.press('Home');
+await page.keyboard.press('Enter');
+const added = [await easing(), await settled()];
+check(added[0][1]?.length === 2 && added[1][0] === 0 && added[1][1] > 10, 'a note added above the first heading: the heading’s room opens gently', JSON.stringify(added));
+await page.keyboard.press('Control+z');
+const back = [await easing(), await settled()];
+check(back[0][0].length === 2 && back[1][0] === 0, 'undone: it closes gently, the heading first again', JSON.stringify(back));
+// two headings with the same words: undoing a letter in the first moves nothing; "## " undone while its room still opens turns round where it is
+write('pages/Heading twins.md', '- ## Notes\n- a\n- ## Notes\n- b\n');
+await look('calm', '#/page/Heading%20twins');
+const undoSteps = async () => {
+  await page.evaluate(() => { window.tops = []; const f = () => { window.tops.push(document.querySelectorAll('.outline > .blk')[1].querySelector('.bc, .ed').getBoundingClientRect().top); window.topsT = requestAnimationFrame(f); }; f(); });
+  await page.keyboard.press('Control+z');
+  await sleep(500);
+  const tops = await page.evaluate(() => { cancelAnimationFrame(window.topsT); return window.tops; });
+  return [Math.max(...tops) - Math.min(...tops), Math.max(...tops.slice(1).map((y, i) => y - tops[i]))]; // (how far it went, the biggest step down)
+};
+await page.locator('.outline > .blk').first().locator('.bc').click();
+await page.waitForSelector('.ed');
+await page.keyboard.type('x');
+await sleep(300);
+const twins = await undoSteps();
+check(twins[0] < 1, 'two headings with the same words: undoing a letter in the first moves nothing', JSON.stringify(twins));
+await page.keyboard.press('Escape');
+await page.keyboard.press('Escape');
+await page.locator('.outline > .blk').nth(1).locator('.bc').click();
+await page.waitForSelector('.ed');
+await page.keyboard.press('Escape');
+await page.keyboard.press('Shift+ArrowDown');
+await page.keyboard.press('Tab');
+await sleep(400);
+const moved = await undoSteps();
+check(moved[1] < 1, 'both drawn again (two notes moved in a level, undone): nothing drops', JSON.stringify(moved));
+await page.keyboard.press('Escape');
+await page.locator('.outline > .blk').nth(1).locator('.bc').click();
+await page.waitForSelector('.ed');
+await page.keyboard.press('Home');
+await page.keyboard.type('## ');
+await page.keyboard.press('Escape');
+await sleep(80);
+const turned = await undoSteps();
+check(turned[1] < 5, 'undone while the room still opens: it turns round from where it is', JSON.stringify(turned));
 await browser.close();
 
 // ---- phone: Plain fits, nothing sideways, the choices are finger-sized, no hover patch ----

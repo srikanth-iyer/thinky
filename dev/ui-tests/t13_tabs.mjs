@@ -495,6 +495,31 @@ check(await page.locator('.pop.menu').count() === 0, 'a narrow window: no tab me
 allErrors.push(...errors);
 await browser.close();
 
+console.log('back to a tab scrolled far down a long page: it lands there once, not in steps');
+write('pages/Far page.md', Array.from({ length: 4000 }, (_, i) => `- far note ${i}`).join('\n') + '\n');
+({ browser, page, errors } = await open());
+await go(page, '#/page/Left');
+await page.locator('#main .outline a[data-page="Right"]').click({ modifiers: ['Control'] });
+await sleep(700);
+await go(page, '#/page/Far page');
+await page.waitForFunction(() => document.querySelectorAll('#main .outline .blk').length >= 4000, null, { timeout: 30000 });
+await page.evaluate(() => { document.querySelector('#main').scrollTop = 90000; });
+await sleep(300);
+await tab('Left').click();
+await sleep(700);
+await page.evaluate(() => {
+  const m = document.querySelector('#main');
+  window.stops = [];
+  const look = () => { if (m.scrollTop > 0 && m.scrollTop !== window.stops.at(-1)) window.stops.push(m.scrollTop); window.stopsT = requestAnimationFrame(look); };
+  look();
+});
+await tab('Far page').click();
+await sleep(2500);
+const stops = await page.evaluate(() => { cancelAnimationFrame(window.stopsT); return window.stops; });
+check(stops.length === 1 && Math.abs(stops[0] - 90000) <= 2, 'one landing, at the same place', stops.join());
+allErrors.push(...errors);
+await browser.close();
+
 console.log('a phone-sized screen: as before');
 ({ browser, page, errors } = await open({ viewport: { width: 393, height: 851 }, touch: true }));
 await go(page, '#/page/Left');
