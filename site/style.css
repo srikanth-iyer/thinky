@@ -32,7 +32,12 @@ header.top { display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin:
 header.top h1 { flex:1 1 0; min-width:min-content; }
 header.top img { width:48px; height:48px; border-radius:11px; }
 h1 { font-family:var(--s-title); font-size:2.2rem; line-height:1.15; margin:0; font-weight:var(--title-weight, 600); letter-spacing:var(--title-tracking, 0); }
-h2 { font-family:var(--s-title); font-size:1.15rem; margin:36px 0 8px; font-weight:var(--title-weight, 600); }
+/* the room above a heading, the app's rule (Dec 25, he asked; ui/editor.js lineLook): more the bigger its letters
+   are (--hf: how much bigger than the words, .5 for half as big again), so a heading sits closer to its own words
+   than to the part before it. 2.4 times the app's, for a page of paragraphs and pictures instead of one-line notes
+   (an h2 outside an outline: on top of the 12px between paragraphs) */
+h2, .outline > li:is(.h, .h3) { --hf:.15; --room:calc((.35 + 1.4 * var(--hf)) * 2.4rem); }
+h2 { font-family:var(--s-title); font-size:1.15rem; margin:calc(12px + var(--room)) 0 8px; font-weight:var(--title-weight, 600); }
 p, li { margin:0 0 12px; }
 ul { padding-left:1.2em; }
 a { color:var(--s-link); text-decoration-color:var(--link-line, currentColor); text-underline-offset:2px; }
@@ -86,9 +91,13 @@ footer p { margin:0 0 6px; }
 .outline.num { counter-reset:n; } .outline.num > li { counter-increment:n; }
 .outline.num > li::before { content:counter(n) "."; left:0; top:var(--pad); width:18px; height:auto; background:none; transform:none; text-align:right; color:var(--s-muted); }
 /* headings: 1.5 and 1.15 times the words, as # and ### are in the app */
-.outline > li.h { --fl:calc(1.5rem * 1.35); margin-top:34px; }
+.outline > li.h { --hf:.5; --fl:calc(1.5rem * 1.35); margin-top:var(--room); }
 .outline > li.h > h2 { font-size:1.5rem; line-height:1.35; margin:0 0 4px; }
-.outline > li.h3 { --fl:calc(1.15rem * 1.5); margin-top:14px; } .outline > li.h3:first-child { margin-top:4px; }
+/* (one straight under a bigger heading: half) */
+.outline > li.h3 { --fl:calc(1.15rem * 1.5); margin-top:var(--room); } .outline > li.h3:first-child { margin-top:calc(var(--room) / 2); }
+/* (none above a page's first heading, as in the app: the line under the title has its own room) */
+.sub + h2, .sub + .outline > li.h:first-child { margin-top:0; }
+h2 + :is(ul, ol) { margin-top:0; } /* (a list starts as close to its heading as a paragraph does) */
 .outline > li.h3 > h3 { font-family:var(--s-title); font-weight:var(--title-weight, 600); font-size:1.15rem; line-height:1.5; margin:0 0 2px; }
 /* links to the site's own pages and parts look like the app's page links (no line until pointed at); others are underlined */
 :is(.outline, .props) a:is([href^="#"], [href$=".html"], [href="try/"], [href^="./"]):not(.btn) { text-decoration:none; }
