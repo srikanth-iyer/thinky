@@ -210,6 +210,7 @@ html { scroll-padding-top:16px; }
 .sync-pic { max-width:24rem; } .sf-two { display:flex; gap:8px; } .sync-pic .sf-app :is(img, .logo) { border-radius:0; object-fit:contain; }
 .sf-dir svg { width:26px; height:26px; color:var(--s-mark); }
 .sf-ar { color:var(--s-muted); font-size:1rem; }
+@media (max-width:340px) { .same-folder { padding:12px 5px; gap:0; } .sf-two { flex-direction:column; gap:4px; } } /* (room for larger text on a narrow phone) */
 /* What it does: a grid of small cards, each with an icon */
 .feats { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:12px; margin:12px 0 16px; font-family:var(--s-body); font-size:1rem; font-weight:400; }
 .feat { background:var(--s-note); border-radius:var(--r-l, 10px); padding:14px 16px; }
