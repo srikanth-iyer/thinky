@@ -6,7 +6,7 @@
 // the emulator test (scripts/android_test.sh step 7b) checks the widgets themselves.
 import { open, check, failures, sleep, BASE } from './lib.mjs';
 
-const LOOKS = ['plain', 'plainnight', 'plainteal', 'calm', 'calmplain', 'night', 'paper', 'sticker', 'stickernight'];
+const LOOKS = ['plain', 'plainnight', 'plainteal', 'calm', 'night', 'paper', 'sticker', 'stickernight'];
 const { browser, page, errors } = await open();
 await page.addInitScript(() => {
   window.__widget = [];

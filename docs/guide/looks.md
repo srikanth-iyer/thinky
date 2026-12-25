@@ -8,9 +8,10 @@ search `docs/guide/`.
   and never names a skin. Tokens inherit, so a sample with `data-skin` shows that look anywhere: the
   sidebar's Look button opens a list with small samples, Settings shows large previews. Add a look:
   token block + entry in `SKINS` (app.js: id, name, note, `dark: true` for a night look, `pair` = the other half of its family). Images live in `ui/skins/`. Looks: Plain, Plain night (near-black), Plain teal (Logseq's dark blue-green),
-  Calm, Night, Paper, Sticker, Sticker night (from the first mockups), thinky night (Build 39),
-  Calm plain (Calm without cards on a white page, a hairline between days); Azulejo went in Build 44, Automaton in 0.7.1 (he asked, Dec 22; both open as thinky). thinky (Build 32: the logo's
-  colours laid out like Calm plain (the maintainer asked: a white page, no cards, a hairline between days; the menu a hint of
+  Night, Paper, Sticker, Sticker night (from the first mockups), thinky night (Build 39),
+  Calm (no cards, a white page, a hairline between days; called Calm plain until 0.7.1, when he asked, Dec 25, for the first Calm,
+  the mockups' with cards, to go and this one to take its name: a saved one of either opens as it); Azulejo went in Build 44, Automaton in 0.7.1 (he asked, Dec 22; both open as thinky). thinky (Build 32: the logo's
+  colours laid out like Calm (the maintainer asked: a white page, no cards, a hairline between days; the menu a hint of
   cream #F4F2EE; the cream page was "too creamy"), ink #1D1A2E, its in-app icon an ink tile, accent #C2331A (a deeper red from the spark, so
   words in it read ≥4.5:1; the spark's own red stays `--spark`), ink-blue links with a red line, Inter; the scribble
   faint low in the sidebar, `ui/skins/thinky-corner.svg` as `--side-art` (Build 44: in room of its own, `.side-art`; no `--` in SVG comments: XML
@@ -43,7 +44,7 @@ search `docs/guide/`.
   tested by t15_looks (every look's today and done line, Plain's numbers, hover, cursors, properties,
   Page links, sidebar, phone) and t16_looks (Build 32: thread-line gaps in pixels, Plain's accent, no
   Grimoire, the phone's even sides in every look) and t16_looks2 (round 2: soft raised
-  shadows, round 1's reference wells, Paper's grid on the sidebar, Calm's day gap, lines under wrapped
+  shadows, round 1's reference wells, Paper's grid on the sidebar, the room between days, lines under wrapped
   notes).
 - Looks of the user's own (0.7.1, he asked Dec 22, "make sure it doesn't clutter up the settings page"): small text
   files `<own folder>/looks/*.txt` in the notes folder (core `app/own_looks.rs`: `own_looks` reads at most 12 of 8 KB,

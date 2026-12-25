@@ -2,7 +2,7 @@
 // models from the service's own list), and Polish note: the AI's version shown in the note, saved only
 // on Keep, one line of buttons, links only to pages that exist. Against a stand-in AI service on this
 // computer (the "Other (OpenAI-style)" kind), so the requests go out through the dev server's curl as
-// the app's go through Windows' curl.exe. Also Calm plain's own teal.
+// the app's go through Windows' curl.exe. Also Calm's own teal (Calm plain's until 0.7.1).
 import http from 'node:http';
 import { open, check, failures, go, sleep, write, read, readWhen, SHOTS } from './lib.mjs';
 
@@ -178,11 +178,11 @@ check((await page.locator('#ac').innerText()).includes('Polish note'), '"/polish
 await page.keyboard.press('Escape');
 await page.keyboard.press('Escape');
 
-console.log('6. Calm plain\'s own teal');
-const teal = await page.evaluate(() => { const d = document.createElement('div'); d.dataset.skin = 'calmplain'; const i = document.createElement('i'); i.style.color = 'var(--accent)'; d.append(i); document.body.append(d); const c = getComputedStyle(i).color; const l = (i.style.color = 'var(--link)', getComputedStyle(i).color); d.remove(); return [c, l]; });
+console.log('6. Calm\'s own teal');
+const teal = await page.evaluate(() => { const d = document.createElement('div'); d.dataset.skin = 'calm'; const i = document.createElement('i'); i.style.color = 'var(--accent)'; d.append(i); document.body.append(d); const c = getComputedStyle(i).color; const l = (i.style.color = 'var(--link)', getComputedStyle(i).color); d.remove(); return [c, l]; });
 check(teal[0] === 'rgb(15, 116, 135)' && teal[1] === 'rgb(11, 103, 120)', 'accent and links one teal family', teal.join(' '));
 
-for (const look of ['thinky', 'calmplain', 'thinkynight']) {
+for (const look of ['thinky', 'calm', 'thinkynight']) {
   await page.evaluate((l) => window.leanApp?.setSkin?.(l), look);
   await sleep(300);
   await page.locator('.blk').first().hover();

@@ -51,13 +51,13 @@ await sleep(500);
 let e1 = await endOf();
 check(e1.line, 'no line under a page’s notes (thinky look)', JSON.stringify(e1));
 check(e1.next - e1.plus >= 30 && e1.next - e1.plus <= 90, 'room between the "+" and what comes next, not a gap', JSON.stringify(e1));
-for (const look of ['plain', 'calmplain', 'plainnight', 'plainteal']) {
+for (const look of ['plain', 'calm', 'plainnight', 'plainteal']) {
   await page.evaluate((l) => { localStorage.setItem('skin', JSON.stringify(l)); document.documentElement.dataset.skin = l; }, look);
   await sleep(100);
   const e = await endOf();
   check(e.line, `no line in ${look} either (a look without cards)`, JSON.stringify(e));
 }
-for (const look of ['calm', 'paper', 'sticker', 'night']) { // cards keep their whole edge
+for (const look of ['paper', 'sticker', 'night']) { // cards keep their whole edge
   await page.evaluate((l) => { localStorage.setItem('skin', JSON.stringify(l)); document.documentElement.dataset.skin = l; }, look);
   await sleep(100);
   const b = await page.evaluate(() => { const c = getComputedStyle(document.querySelector('.sheet.page')); return [c.borderBottomWidth, c.borderTopWidth, c.borderBottomStyle]; });

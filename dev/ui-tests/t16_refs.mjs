@@ -1,5 +1,5 @@
 // References that read clearly (he asked, Oct 27–28): each page's references in a box of its own, sunken
-// into the page (Calm: a light well with an inner shadow, not a raised card), headed by the page's name
+// into the page (a light well with an inner shadow, not a raised card), headed by the page's name
 // (its icon, or a calendar for a journal day) with how many notes; a faint line between notes from the
 // same page; three small buttons at the right of the heading: Filter (a box under it, the words lit), Sort
 // (Last changed ↔ Name, remembered) and Fold all / Open all (kept for the session). Unlinked references and a day's references in the Journals list get
@@ -42,10 +42,10 @@ await sleep(500);
 console.log('a box per page, sunken (Calm)');
 const box = await linked(page).locator('.refgrp').first().evaluate((g) => {
   const cs = getComputedStyle(g), h3 = g.querySelector('h3');
-  return { bg: cs.backgroundColor, page: getComputedStyle(document.body).backgroundColor, shadow: cs.boxShadow, border: cs.borderTopWidth, radius: parseFloat(cs.borderTopLeftRadius),
+  return { bg: cs.backgroundColor, shadow: cs.boxShadow, border: cs.borderTopWidth, radius: parseFloat(cs.borderTopLeftRadius),
     size: parseFloat(getComputedStyle(h3).fontSize), weight: +getComputedStyle(h3).fontWeight, note: parseFloat(getComputedStyle(g.querySelector('.refhit .bc')).fontSize) };
 });
-check(box.bg === 'rgb(255, 255, 255)' && box.page !== box.bg, 'the words sit on a light canvas, not on the tinted page', JSON.stringify(box));
+check(box.bg === 'rgb(255, 255, 255)', 'the words sit on a light canvas', JSON.stringify(box));
 check(box.shadow.includes('inset') && parseFloat(box.border) >= 1 && box.radius >= 8, 'pressed in: an inner shadow (a well, not a raised card)', box.shadow);
 check(box.size >= box.note && box.weight >= 600, 'the page’s name heads it, a little bigger and bolder than the notes', JSON.stringify(box));
 const heads = await linked(page).locator('.refgrp h3').evaluateAll((hs) => hs.map((h) => ({ page: h.closest('.refgrp').dataset.page, day: !!h.querySelector('.grp-day svg'), icon: h.querySelector('.pg-ic')?.textContent ?? '', n: h.querySelector('.grp-n')?.textContent })));
@@ -147,7 +147,7 @@ const ub = await page.locator('.unlinked .refgrp').first().evaluate((g) => ({ bg
 check(ub.bg === box.bg && ub.shadow === box.shadow && ub.n === '1 note' && ub.link, 'the same box, its count, the Link button', JSON.stringify(ub));
 
 console.log('every look: a box of its own, readable');
-for (const id of ['calm', 'calmplain', 'night', 'paper', 'sticker', 'stickernight', 'plain', 'plainnight', 'plainteal']) {
+for (const id of ['calm', 'night', 'paper', 'sticker', 'stickernight', 'plain', 'plainnight', 'plainteal']) {
   await page.evaluate((id) => { document.documentElement.dataset.skin = id; }, id);
   await sleep(60);
   const st = await linked(page).locator('.refgrp').first().evaluate((g) => { const cs = getComputedStyle(g); return { bg: cs.backgroundColor, border: cs.borderTopStyle, ink: getComputedStyle(g.querySelector('.refhit .bc')).color }; });

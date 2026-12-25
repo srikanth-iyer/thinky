@@ -60,9 +60,8 @@ The Windows capture box's strip starts with the app's icon, 16 px (`Canvas::logo
 the cream tile with a faint edge, `LOGO_LINE` = icon-small.svg's line sampled to 35 points drawn as round-ended
 lines, the spark as sqrt|x|+sqrt|y| curves; tested by core/tests/capture_box.rs `the_logo_is_drawn_in_its_square`);
 its words start after it (`left` = 38 px).
-Calm's accent (Build 32, the maintainer asked: keep it green but warmer, to sit with the brand) is a sage-green
-`#2F6E52` with cream-green tints and a faintly warm page (`[data-skin="calm"], [data-skin="calmplain"]`). Calm plain has its own slate teal since Build 51 (below). The
-fallbacks when no look was saved yet are thinky's, not Calm's (Build 33, below). The thinky look's in-app icon is an ink tile with cream lines (a cream tile melted into its
+Calm's accent is a slate teal, `#0F7487` (Build 51; the look was called Calm plain until 0.7.1, when the first,
+sage-green Calm was taken out). The fallbacks when no look was saved yet are thinky's, not Calm's (Build 33, below). The thinky look's in-app icon is an ink tile with cream lines (a cream tile melted into its
 light page).
 The installer and the rename: Tauri's NSIS installer keys its folder (`%LOCALAPPDATA%\thinky`), its
 Apps & features entry and shortcuts on productName, so `src-tauri/windows/hooks.nsh` `LO_MIGRATE`

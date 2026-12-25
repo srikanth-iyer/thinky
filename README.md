@@ -53,7 +53,7 @@ works, with some of Obsidian's own marks shown as plain text, and editing change
 - Optional AI, completely out of sight until you choose a provider (Claude, OpenAI, Gemini,
   OpenRouter, or offline Ollama/LM Studio) in Settings › AI. Keys stay in Windows or Android, never
   in your notes; suggestions preview in place and save nothing until you accept them.
-- Tabs, two pages side by side, zip or git backups, 11 looks (light and dark), and signed updates—
+- Tabs, two pages side by side, zip or git backups, 10 looks (light and dark), and signed updates—
   all from one small Rust core (~3 MB Windows installer).
 
 ## Building

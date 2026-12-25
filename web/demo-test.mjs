@@ -65,11 +65,11 @@ try {
     const found = await page.evaluate(async () => { const { call } = await import('./api.js'); return JSON.stringify([await call('search', { q: 'Turn the pots' }), await call('search', { q: 'chives came up' })]); });
     check(found.includes('"Garden plan"') && /"page":"\w+ \d+\w\w, \d{4}"/.test(found), 'the days and the pages they link to are found by Search');
 
-    // 1c. the looks are the app's own: every one offered, thinky's first
-    check(await page.evaluate(() => document.documentElement.dataset.skin) === 'thinky', 'opens in thinky\'s own look, as the app does');
+    // 1c. it opens in Calm (he asked), and offers every look the app has
+    check(await page.evaluate(() => document.documentElement.dataset.skin) === 'calm', 'opens in the look Calm');
     if (touch) { await page.locator('#topbar button').first().click(); await page.waitForTimeout(600); }
     await page.locator('#side button:has(.look-cur)').click();
-    check(await page.locator('.pop.looks [data-look]').count() >= 11, 'the Look menu offers every look');
+    check(await page.locator('.pop.looks [data-look]').count() === 10, 'the Look menu offers every look');
     await page.keyboard.press('Escape');
     const tour = await page.evaluate(async () => JSON.stringify(await (await import('./api.js')).call('page', { name: 'Start here' })));
     check(tour.includes('Welcome!') && !/Where the two work differently|\*\*(Computer|Phone):/.test(tour), 'the tour has no lines for the other kind of device');
@@ -165,7 +165,7 @@ try {
         return { start: JSON.stringify(await call('page', { name: 'Start here' })), garden: JSON.stringify(await call('page', { name: 'Garden plan' })), hits: JSON.stringify(await call('search', { q: 'my own words' })), list: (await call('page', { name: 'My list' })).info.exists, fav: (await call('summary')).config.favorites, look: document.documentElement.dataset.skin, kept: Object.keys(localStorage).filter((k) => k.startsWith('webDemo')) };
       });
       check(old.garden.includes('my beds') && old.start.includes('my start') && old.hits.includes('Dec 7th, 2026') && old.list && old.fav.join() === 'My list' && old.kept.join() === 'webDemoNotes5', 'an earlier visitor\'s notes are brought along');
-      check(old.look === 'thinkynight', 'and the demo is in thinky\'s own look, dark as they had it');
+      check(old.look === 'night', 'and the demo is in Night, Calm\'s dark half, dark as they had it');
 
       // 6. no room left, or storage switched off: the demo works, and says that it can't keep changes
       for (const [what, off] of [['full', () => { Storage.prototype.setItem = () => { throw new Error('full'); }; }], ['switched off', () => { Object.defineProperty(window, 'localStorage', { get() { throw new Error('off'); } }); }]]) {

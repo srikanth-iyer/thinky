@@ -37,7 +37,7 @@ function decode(buf) {
   return { w, h, px: (x, y) => [...out.subarray(y * stride + x * ch, y * stride + x * ch + 3)] };
 }
 
-const LOOKS = ['plain', 'plainnight', 'plainteal', 'calm', 'calmplain', 'night', 'paper', 'sticker', 'stickernight'];
+const LOOKS = ['plain', 'plainnight', 'plainteal', 'calm', 'night', 'paper', 'sticker', 'stickernight'];
 
 // ---------- Grimoire taken out: a saved Grimoire opens as Calm, from the first paint ----------
 let { browser, page, errors } = await open();
@@ -48,10 +48,18 @@ await page.waitForSelector('.sheet .outline');
 await sleep(400);
 check(await page.evaluate(() => window.firstSkin) === 'calm', 'a saved Grimoire is Calm before anything paints (boot.js)', await page.evaluate(() => window.firstSkin));
 check(await page.evaluate(() => [document.documentElement.dataset.skin, localStorage.getItem('skin')]).then((x) => x[0] === 'calm' && x[1] === '"calm"'), 'and the app keeps Calm from then on');
+// (Calm plain is called Calm since 0.7.1: picked by day, it opens as that, and Night stays its night look)
+await page.evaluate(() => { for (const [k, v] of Object.entries({ lookMode: 'light', skinDay: 'calmplain', skinNight: 'night', skin: 'calmplain' })) localStorage.setItem(k, JSON.stringify(v)); });
+await page.goto(BASE + '/?t=' + Date.now() + '#/journals');
+await page.waitForSelector('.sheet .outline');
+await sleep(400);
+check(await page.evaluate(() => window.firstSkin) === 'calm', 'a saved Calm plain is Calm before anything paints (boot.js)', await page.evaluate(() => window.firstSkin));
+check((await page.evaluate(async () => { const s = (await import('/app.js')).lookState(); return [document.documentElement.dataset.skin, s.mode, s.day, s.night].join(); })) === 'calm,light,calm,night', 'and the app shows Calm by day, Night at night');
+await page.evaluate(() => { for (const k of ['lookMode', 'skinDay', 'skinNight']) localStorage.removeItem(k); });
 await page.locator('#side [data-a="looks"]').click();
 await sleep(200);
 const listed = await page.evaluate(() => [...document.querySelectorAll('.pop.looks [data-look]')].map((b) => b.dataset.look));
-check(listed.length === 11 && !listed.includes('grimoire') && !listed.includes('azulejo') && !listed.includes('automaton') && LOOKS.every((l) => listed.includes(l)), 'the Look list has 11 looks (thinky and thinky night added), no Grimoire, Azulejo or Automaton', listed.join(','));
+check(listed.length === 10 && !listed.includes('grimoire') && !listed.includes('calmplain') && !listed.includes('azulejo') && !listed.includes('automaton') && LOOKS.every((l) => listed.includes(l)), 'the Look list has 10 looks (thinky and thinky night added), no Grimoire, Azulejo, Automaton or Calm plain', listed.join(','));
 await page.keyboard.press('Escape');
 
 const look = async (id, hash = '#/page/Thread%20test') => {

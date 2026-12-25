@@ -279,7 +279,7 @@ console.log('7. the look "thinky": the logo\'s cream, ink and red');
       name: !!document.querySelector('#side .look-cur svg.wm-in'),
     };
   });
-  check(c.bg === '255,255,255' && c.ink === '29,26,46' && c.spark === '255,75,43', 'a white page, no cards, as in Calm plain (he found the cream too creamy), the ink, the red spark', JSON.stringify(c));
+  check(c.bg === '255,255,255' && c.ink === '29,26,46' && c.spark === '255,75,43', 'a white page, no cards, as in Calm (he found the cream too creamy), the ink, the red spark', JSON.stringify(c));
   check(c.inkOnSheet >= 7 && c.linkOnSheet >= 4.5 && c.linkOnPage >= 4.5 && c.accentOnPage >= 4.5 && c.accentOnSheet >= 4.5 && c.onAccent >= 4.5 && c.faint >= 3.5 && c.tag >= 4.5, 'words, links, the accent and words on it are easy to read (≥ 4.5:1)', JSON.stringify(c));
   check(/thinky-corner\.svg/.test(c.side) && c.name, 'the scribble faint in the sidebar\'s corner; its name in the sidebar is the wordmark', JSON.stringify(c));
   const img = await page.evaluate(async () => { const t = await (await fetch('/skins/thinky-corner.svg')).text(); const d = new DOMParser().parseFromString(t, 'image/svg+xml'); return { ok: !d.querySelector('parsererror'), size: t.length }; });
@@ -292,9 +292,9 @@ console.log('7. the look "thinky": the logo\'s cream, ink and red');
 }
 
 // --------------------------------------------------------------------------------------------
-console.log('9. Calm\'s accent: a warmer, creamier green');
-for (const look of ['calm', 'calmplain']) {
-  const page = await start({ look, hash: '#/settings/notes' });
+console.log('9. Calm\'s accent: its own teal');
+{
+  const page = await start({ look: 'calm', hash: '#/settings/notes' });
   await page.waitForSelector('.card .btn');
   const c = await page.evaluate(() => {
     const rgb = (v) => { const x = document.createElement('i'); x.style.color = v; document.body.append(x); const c = getComputedStyle(x).color; x.remove(); return c.match(/\d+/g).slice(0, 3).map(Number); };
@@ -305,9 +305,8 @@ for (const look of ['calm', 'calmplain']) {
     return { accent: rgb('var(--accent)').join(), tint: rgb('var(--accent-tint)'), edit: rgb('var(--edit-bg)'), onAccent: con('var(--accent-ink)', 'var(--accent)'), link: con('var(--link)', 'var(--surface)'),
       btn: btn.backgroundColor, greens: [rgb('var(--accent)'), rgb('var(--accent-tint)'), rgb('var(--edit-bg)')].filter(green).length };
   });
-  if (look === 'calm') check(c.accent === '47,110,82' && c.btn === 'rgb(47, 110, 82)', `${look}: the accent is the warmer green, buttons too`, JSON.stringify(c));
-  else check(c.accent === '15,116,135' && c.btn === 'rgb(15, 116, 135)', `${look}: the accent is its own teal since Build 51, buttons too`, JSON.stringify(c));
-  check(c.onAccent >= 4.5 && c.link >= 4.5, `${look}: words on buttons and links stay easy to read`, JSON.stringify(c));
+  check(c.accent === '15,116,135' && c.btn === 'rgb(15, 116, 135)', 'the accent is its own teal since Build 51, buttons too', JSON.stringify(c));
+  check(c.onAccent >= 4.5 && c.link >= 4.5, 'words on buttons and links stay easy to read', JSON.stringify(c));
   await page.context().close();
 }
 

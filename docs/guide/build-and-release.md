@@ -212,7 +212,8 @@ search `docs/guide/`.
   after that the notes and file times are in `SAVED` and pictures in IndexedDB `webDemoPictures`; another tab's changes come in
   through the `storage` event (one page changed in both within a second or so: the later one stays). The tour's pages lose the lines marked for the other kind of device (`onlyFor`). Notes kept by Builds 60 to 67 (`OLD_SAVED`) are brought
   along, except files still as the demo made them (`OLD_FIRST`, their hashes). `web/demo/first.js` runs before boot.js:
-  it lets go of the Plain looks those builds saved unasked. What a browser can't do is said on its settings card
+  it lets go of the Plain looks those builds saved unasked. It opens in Calm (he asked, Dec 25; `FIRST_DAY` in app.js, and build-demo.sh
+  puts it on the page for boot.js), the app in thinky. What a browser can't do is said on its settings card
   (`demoSays`, settings.js). `crate::real_path` (lib.rs) stands in for canonicalize, which WebAssembly lacks.
 - The website's looks (Build 60, he asked Nov 25, 2026: the home page in thinky's outline form, "and also maybe allow it
   to have different looks"; whole site in the app itself: advised against, for load time, search and direct links):

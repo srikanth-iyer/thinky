@@ -33,7 +33,7 @@ const settings = async () => { await page.evaluate(() => { location.hash = '#/se
 
 // ---------- in Settings ----------
 await settings();
-check(await page.locator('.skin-card').count() === 12 && (await card.locator('b').textContent()) === 'Plum <b>pie</b>', 'the file is one more card after the day looks, its name as plain words', await card.innerText());
+check(await page.locator('.skin-card').count() === 11 && (await card.locator('b').textContent()) === 'Plum <b>pie</b>', 'the file is one more card after the day looks, its name as plain words', await card.innerText());
 check((await card.locator('.label span').textContent()) === 'Yours: logseq/looks/plum "é.txt', 'its card says where the file is');
 const line = await page.locator('.own-line').boundingBox();
 check(await page.locator('.own-line').count() === 1 && line.height <= 50, 'Settings gets one short line under the looks', JSON.stringify(line));
@@ -50,7 +50,7 @@ await page.waitForSelector('.sheet .outline');
 check(JSON.stringify(await page.evaluate(() => window.first)) === JSON.stringify([ID, '#6A1B9A']), 'it is there from the first paint', JSON.stringify(await page.evaluate(() => window.first)));
 await page.screenshot({ path: SHOTS + '/t45-journals.png' });
 await page.locator('#side [data-a="looks"]').click();
-check(await page.locator('.pop.looks [data-look]').count() === 12 && (await page.locator('.pop.looks [aria-pressed="true"]').first().getAttribute('data-look')) === ID, 'the menu’s Look list has it, marked');
+check(await page.locator('.pop.looks [data-look]').count() === 11 && (await page.locator('.pop.looks [aria-pressed="true"]').first().getAttribute('data-look')) === ID, 'the menu’s Look list has it, marked');
 await page.keyboard.press('Escape');
 
 // ---------- the file changes: only plain colours are taken, a mistake is named ----------
@@ -78,7 +78,7 @@ await page.locator('.skin-card[data-skin="paper"]').click();
 await page.locator('.look-mode [data-mode="dark"]').click();
 fs.rmSync(path.join(dir, 'plum "é.txt'));
 await back();
-check(await skin() === 'thinkynight' && await page.locator('.skin-card').count() === 11, 'its file gone: thinky night in its place', await skin());
+check(await skin() === 'thinkynight' && await page.locator('.skin-card').count() === 10, 'its file gone: thinky night in its place', await skin());
 await page.locator('.look-mode [data-mode="light"]').click();
 check(await skin() === 'paper', 'and the day look stays as picked', await skin());
 

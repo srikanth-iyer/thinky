@@ -17,8 +17,8 @@ if command -v wasm-opt >/dev/null; then
 else
   cp "$WASM" "$OUT/thinky_core.wasm"
 fi
-# the demo's page: the app's own, marked as the demo (api.js then calls the core in the page)
-sed -i 's/<html lang="en" data-skin="thinky">/<html lang="en" data-skin="thinky" data-web-demo>/' "$OUT/index.html"
+# the demo's page: the app's own, marked as the demo (api.js then calls the core in the page), in the look Calm
+sed -i 's/<html lang="en" data-skin="thinky">/<html lang="en" data-skin="calm" data-web-demo>/' "$OUT/index.html"
 grep -q data-web-demo "$OUT/index.html"
 # (before boot.js, which reads the saved look)
 sed -i 's|<script src="boot.js"></script>|<script src="first.js"></script>\n  &|' "$OUT/index.html"

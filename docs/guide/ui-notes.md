@@ -38,8 +38,8 @@ search `docs/guide/`.
   fold arrow, `.day-fold`). Journals list
   days are `.sheet.day` (the maintainer asked for room, like Logseq; roomier again Build 32): its padding + 30px above,
   + 32px below (18/20 on phones), `.day-body` 28px under the date (20), a day's references 36px under its
-  notes (28), `--day-gap` between days (64px; Calm 32px, the maintainer found its gap too big, round 2; on phones at
-  most `--day-gap-phone`, 40px, Calm 22px; Plain 20px = the hairline's space below it, the same as above,
+  notes (28), `--day-gap` between days (72px between cards; 32px in the looks with a hairline, Calm and Plain; on phones at
+  most `--day-gap-phone`, 48px,
   ~48px each on a laptop: kept over Logseq's 48px above and 24px below, t8_phone and t16_refs check it),
   and a least height, 250px (today 400; phones 200/300; Logseq: 250/500), so short days don't crowd
   together. A day with no notes yet (`daySheet`: one empty note; often a day only other pages link to):
@@ -111,9 +111,9 @@ search `docs/guide/`.
   folded "Unlinked references" only when `unlinked_any` finds a mention, asked after the page shows
   (`App.addUnlinked`, as for the Journals list's days; worst case = the bench's `day_unlinked_ms`).
   Each page's group folds from its heading (Build 29, above).
-  How they look (Build 32, the maintainer asked: they read as one document; Calm's sat on the tinted page): each page's
+  How they look (Build 32, the maintainer asked: they read as one document): each page's
   references (linked, unlinked, a day's) in a box of its own, `.refgrp`, sunken into the page like a well
-  (tokens `--refgrp-bg/-border/-radius/-shadow/-line/-gap` per look: Calm a white well with a firm inner
+  (tokens `--refgrp-bg/-border/-radius/-shadow/-line/-gap` per look: by default a white well with a firm inner
   shade at the top and a light edge below (round 1's; the maintainer tried a softer one in round 2 and asked for this
   back, round 3); raised sheets' `--sheet-shadow` only blurred layers, no hard offset (round 2, the maintainer kept
   it), except Sticker/Sticker night's drawn ones); Plain/Plain night/teal Logseq's flat grey box; Paper a pencilled slip; Night a dark
