@@ -2,7 +2,7 @@
    tokens and never names a skin. Tokens inherit, so a preview card with its own data-skin
    shows that look inside the page.
    Add a skin: copy a block, change values, add an entry to SKINS in app.js.
-   Calm, Night, Paper, Sticker and Sticker night come from the first mockups. */
+   Night, Paper, Sticker and Sticker night come from the first mockups. */
 
 :root, [data-skin] {
   /* The app's own words and corners (Build 44, he said go): app.css took 17 fixed text sizes, many half
@@ -136,27 +136,16 @@
   color-scheme: light;
 }
 
-/* Calm — the Board's original: light, teal, lifted cards with firm edges. Its day cards closer
-   together (he asked, Oct 29: the gap between them looked too big; the room inside each stays) */
-[data-skin="calm"] { --day-gap: 32px; --day-gap-phone: 22px;
-  /* lower (Build 53, he asked: the cards looked lifted too high): a thin edge and a close, soft shadow */
-  --sheet-shadow: 0 1px 3px rgba(26,33,48,.05), 0 3px 10px -4px rgba(26,33,48,.08); }
-/* Calm's green, a little warmer and creamier so it sits with thinky's cream, ink and red (he asked,
-   Oct 29: keep it green, but compatible): a deeper sage-green for buttons, ticked boxes and pressed chips
-   (white words on it 5.6:1), cream-green tints for the current place and the welcome screen's squares,
-   and a faintly warm page and editing colour. Calm plain took Calm's colours until Build 51 (its own teal now, below) */
-[data-skin="calm"], [data-skin="calmplain"] { --accent: #2F6E52; --accent-ink: #FFFFFF; --accent-tint: #E5ECDC; --edit-bg: #F3F5EC; }
-[data-skin="calm"] { --bg: #F4F4EE; --line: #E0E1D8; --line-soft: #ECEDE6; --guide-ink: #DCDED4; }
-
-/* Calm plain — Calm's colours and fonts with no cards: the notes sit on a white page (the white of
-   Calm's cards), a hairline between days (as in Plain) */
-[data-skin="calmplain"] {
+/* Calm — a white page with no cards, a hairline between days (as in Plain). It was "Calm plain" until 0.7.1, when
+   the first Calm, the Board's original with lifted cards, was taken out (he asked, Dec 25); a saved one of
+   either opens as this (app.js REMOVED) */
+[data-skin="calm"] {
   --bg: #FFFFFF; --sheet-bg: var(--bg);
   --sheet-border: 0; --sheet-radius: 0; --sheet-shadow: none; --sheet-pad-x: 2px;
   --sheet-page-end: 0; --sheet-divider: 1px solid var(--line); --sheet-gap: 20px; --sheet-pad-top: 0px; --sheet-pad-bottom: 16px; --day-gap: 32px;
-  /* references: Calm's well, a little softer on the white page */
+  /* references: the usual well, a little softer on the white page */
   --refgrp-shadow: inset 0 3px 6px -2px rgba(26,33,48,.14), inset 0 1px 1px rgba(26,33,48,.06);
-  /* One colour family (Build 51, he asked: Calm's sage beside the purple links and tags was too many colours, and
+  /* One colour family (Build 51, he asked: a sage accent beside the purple links and tags was too many colours, and
      the green looked sickly; he picked "B+ richer teal" from a preview): a saturated slate teal for buttons, ticked
      boxes, links and tags, cool grey lines and dots. White on the accent 5.4:1, links 6.5:1, tags 6.7:1 */
   --accent: #0F7487; --accent-tint: #DDF1F5; --edit-bg: #F2F9FA;
@@ -381,7 +370,7 @@
   --refgrp-bg: #023643; --refgrp-border: 0; --refgrp-shadow: none; --refgrp-radius: 6px; --refgrp-line: 1px solid #0B4A5A;
 }
 
-/* thinky — the logo's own colours (Build 32), laid out like Calm plain (a white page, no cards); once a cream page, near-white cream cards; the
+/* thinky — the logo's own colours (Build 32), laid out like Calm (a white page, no cards); once a cream page, near-white cream cards; the
    ink #1D1A2E for words, a deeper red from the spark as the accent (#C2331A: 4.8:1 on the page, white
    words on it 5.5:1; the spark's own #FF4B2B is too light for words), links in a deep ink-blue with a
    red line under them, Inter (bundled) throughout, the scribble faint in the sidebar's corner */
@@ -397,7 +386,7 @@
   --edit-bg: #FAF9F6; --guide-ink: #E5E1D9; --bullet-ink: #9A92A0;
   --quote-bar: color-mix(in srgb, var(--accent) 40%, transparent);
   --side-art: url(skins/thinky-corner.svg); --side-art-show: block;
-  /* no cards, as in Calm plain (he asked, Oct 29): the notes sit on the white page, a hairline between days */
+  /* no cards, as in Calm (he asked, Oct 29): the notes sit on the white page, a hairline between days */
   --sheet-bg: var(--bg); --sheet-border: 0; --sheet-radius: 0; --sheet-shadow: none; --sheet-pad-x: 2px;
   --sheet-page-end: 0; --sheet-divider: 1px solid var(--line); --sheet-gap: 20px; --sheet-pad-top: 0px; --sheet-pad-bottom: 16px; --day-gap: 32px;
   --font-body: "Inter", "Inter Variable", "Inter var", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;

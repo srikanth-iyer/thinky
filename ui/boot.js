@@ -5,11 +5,11 @@
 // same rule; before that, one look in `skin`, which is what shows when the others aren't saved yet)
 try {
   var get1 = function (k) { return JSON.parse(localStorage.getItem(k) || 'null'); };
-  var skin = get1('skin') || 'thinky'; // (the default look since Build 33, he asked)
+  var skin = get1('skin') || document.documentElement.dataset.skin; // (index.html's: thinky, the default since Build 33, he asked; the website's demo's: calm)
   var mode = get1('lookMode'), day = get1('skinDay'), night = get1('skinNight');
   var nightNow = mode === 'dark' || (mode === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
   if (mode && day && night) skin = nightNow ? night : day;
-  skin = { grimoire: 'calm', screenplay: 'plain', azulejo: 'thinky', automaton: 'thinky' }[skin] || skin;
+  skin = { grimoire: 'calm', calmplain: 'calm', screenplay: 'plain', azulejo: 'thinky', automaton: 'thinky' }[skin] || skin;
   // a look of his own (own-looks.js): its colours as last read; gone since, or of the other kind: thinky
   var own = get1('ownLooks') || [];
   if (own.length) {

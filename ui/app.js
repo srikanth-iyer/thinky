@@ -2,7 +2,7 @@
 // toolbar, background refresh. Lists live in views.js, Settings in settings.js, blocks in
 // editor.js / render.js, floating bits in popups.js.
 
-import { call, today, nowTime, store, isApp, isAndroid, listen, pageLinkUrl, own, setOwn, sameFolder } from './api.js';
+import { call, today, nowTime, store, isApp, isAndroid, isWebDemo, listen, pageLinkUrl, own, setOwn, sameFolder } from './api.js';
 import { Outline, EDGE, PIN_H, findAgain, caretAgain, foldedIn, lineLook } from './editor.js';
 import { renderBlock, propsHtml, visibleProps, esc, pagesIn, setPropRules } from './render.js';
 import { Suggest, Preview, menu, confirmBox, promptBox, pickDate, place } from './popups.js';
@@ -30,15 +30,14 @@ export const SKINS = [
   { id: 'plain', name: 'Plain', note: 'Logseq’s own look: off-white, flat and quiet', pair: 'plainnight' },
   { id: 'plainnight', name: 'Plain night', dark: true, note: 'Plain in near-black, quiet', pair: 'plain' },
   { id: 'plainteal', name: 'Plain teal', dark: true, note: 'Logseq’s dark look: deep blue-green', pair: 'plain' },
-  { id: 'calm', name: 'Calm', note: 'The first look: light, teal, lifted cards', pair: 'night' },
-  { id: 'calmplain', name: 'Calm plain', note: 'Calm without the cards, on white', pair: 'night' },
+  { id: 'calm', name: 'Calm', note: 'White and teal, a thin line between days', pair: 'night' },
   { id: 'night', name: 'Night', dark: true, note: 'The Board’s dark look, labels set into the page', pair: 'calm' },
   { id: 'sticker', name: 'Sticker', note: 'The Board’s sticker look: bold outlines', pair: 'stickernight' },
   { id: 'stickernight', name: 'Sticker night', dark: true, note: 'Sticker, dimmed for evenings', pair: 'sticker' },
   { id: 'paper', name: 'Paper', note: 'Dot-grid paper, serif writing, highlighter' },
 ];
 /** the looks shown when none is saved (or the saved one isn't offered here) */
-const FIRST_DAY = 'thinky', FIRST_NIGHT = 'thinkynight';
+const FIRST_DAY = isWebDemo ? 'calm' : 'thinky', FIRST_NIGHT = isWebDemo ? 'night' : 'thinkynight'; // (the website's demo opens in Calm: he asked, Dec 25)
 const SKIN_IDS = new Set(SKINS.map((s) => s.id));
 /** His own looks (own-looks.js) after the built-in ones: as last read, until the notes folder is open. */
 const BUILT_IN = SKINS.length;
@@ -53,8 +52,9 @@ takeOwnLooks(store.get('ownLooks', []));
 export const lookName = (s) => (s.word ? BRAND.word + (s.after ? ' ' + esc(s.after) : '') : esc(s.name));
 const skinOf = (id) => SKINS.find((s) => s.id === id);
 /** Looks that were taken out open as another (boot.js has the same list for the first paint): Grimoire
- *  (Build 32) as Calm, Azulejo (Build 44, he asked) and Automaton (0.7.1, he asked) as thinky. */
-const REMOVED = { grimoire: 'calm', screenplay: 'plain', azulejo: 'thinky', automaton: 'thinky' };
+ *  (Build 32) as Calm, Azulejo (Build 44, he asked) and Automaton (0.7.1, he asked) as thinky; Calm plain is
+ *  called Calm now, in place of the first one with cards (0.7.1, he asked). */
+const REMOVED = { grimoire: 'calm', calmplain: 'calm', screenplay: 'plain', azulejo: 'thinky', automaton: 'thinky' };
 const kept = (id) => REMOVED[id] || id;
 /** Light / Dark / Match system and the two looks (localStorage lookMode, skinDay, skinNight; boot.js
  *  works out the same before the first paint). Before Build 39 there was one look, `skin`: a night one

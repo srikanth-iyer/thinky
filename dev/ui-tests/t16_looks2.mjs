@@ -1,7 +1,7 @@
 // Looks, Build 32 round 2 (his review, Oct 29): soft, diffused shadows on raised sheets (no hard offset
 // or 1px edge lines; Sticker keeps its drawn hard shadow on purpose); the sunken reference boxes keep
 // round 1's firmer inset (round 3: he asked for it back),
-// Paper without the dot grid under the notes (it moved to the sidebar, faint), Calm's day cards closer
+// Paper without the dot grid under the notes (it moved to the sidebar, faint), Calm's days closer
 // together, a note's own thread line starting a fixed gap under its dot even when its words wrap
 // (headings too, and on a phone).
 import { open, check, failures, sleep, write, SHOTS, BASE } from './lib.mjs';
@@ -23,12 +23,12 @@ const layers = (s) => s === 'none' ? [] : [...s.matchAll(/(?:rgba?\([^)]*\)|#\w+
   .map((m) => ({ x: +m[1], y: +m[2], blur: +m[3], inset: !!m[4] }));
 
 // ---------- shadows: the raised sheets soft and diffused, no hard lines; the reference wells as in round 1 ----------
-for (const id of ['calm', 'calmplain', 'night', 'paper']) {
+for (const id of ['calm', 'night', 'paper']) {
   await look(id, '#/page/Tobias%20Wren%20Okafor');
   const s = await page.evaluate(() => ({ sheet: getComputedStyle(document.querySelector('.sheet.page')).boxShadow, refs: getComputedStyle(document.querySelector('.refgrp')).boxShadow }));
   const sh = layers(s.sheet), rf = layers(s.refs);
-  if (id !== 'calmplain') check(sh.length >= 2 && sh.every((l) => l.blur >= 3 && !l.inset) && sh.some((l) => l.y >= (id === 'calm' || id === 'paper' ? 3 : 6)), `${id}: the sheet is raised by soft shadows only (every layer blurred ≥ 3px, no hard offset; Calm and Paper sit lower since Build 53)`, s.sheet);
-  const well = { calm: 'rgba(26, 33, 48, 0.18) 0px 3px 6px -2px inset', calmplain: 'rgba(26, 33, 48, 0.14) 0px 3px 6px -2px inset', night: 'rgba(0, 0, 0, 0.38) 0px 2px 5px 0px inset',
+  if (id !== 'calm') check(sh.length >= 2 && sh.every((l) => l.blur >= 3 && !l.inset) && sh.some((l) => l.y >= (id === 'paper' ? 3 : 6)), `${id}: the sheet is raised by soft shadows only (every layer blurred ≥ 3px, no hard offset; Paper sits lower since Build 53)`, s.sheet);
+  const well = { calm: 'rgba(26, 33, 48, 0.14) 0px 3px 6px -2px inset', night: 'rgba(0, 0, 0, 0.38) 0px 2px 5px 0px inset',
     paper: 'rgba(70, 50, 20, 0.08) 0px 1px 3px 0px inset' }[id];
   check(rf.some((l) => l.inset) && s.refs.startsWith(well), `${id}: the reference box pressed in as in round 1 (its inner shade at the top)`, s.refs);
 }
@@ -45,16 +45,15 @@ const alpha = +(pp.side.match(/rgba\([^)]*,\s*([\d.]+)\)/) || [])[1];
 check(pp.side.includes('radial-gradient') && alpha > 0 && alpha <= 0.15 && pp.sideSize.startsWith('9px 9px'), 'Paper: the sidebar has the dot grid, faint (≤ .15)', JSON.stringify(pp));
 await page.screenshot({ path: SHOTS + '/t16-paper.png' });
 
-// ---------- Calm: day cards closer together; other looks as they were ----------
+// ---------- the room between days, look by look ----------
 const dayGap = () => page.evaluate(() => { const d = [...document.querySelectorAll('.sheet.day')]; return Math.round(d[1].getBoundingClientRect().top - d[0].getBoundingClientRect().bottom); });
 await look('calm', '#/journals');
 const calmGap = await dayGap();
-const calmPad = await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.sheet.day')).paddingTop));
 await look('night', '#/journals');
 const nightGap = await dayGap();
 await look('plain', '#/journals');
 const plainGap = await dayGap();
-check(calmGap === 32 && calmPad >= 50 && nightGap === 72 && plainGap === 32, 'Calm: 32px between day cards (was 64), the room inside each kept; Night 72, Plain 32 (more room between days, Nov 25)', JSON.stringify({ calmGap, calmPad, nightGap, plainGap }));
+check(calmGap === 32 && nightGap === 72 && plainGap === 32, '32px between days in Calm and Plain; Night 72 between its cards (more room between days, Nov 25)', JSON.stringify({ calmGap, nightGap, plainGap }));
 
 // ---------- thread lines: a fixed gap under the dot, also for wrapped notes and headings ----------
 /** For note `text`: how far its own line starts below its dot, and how many lines its words take. */
@@ -79,7 +78,7 @@ await browser.close();
 ({ browser, page, errors } = await open({ viewport: { width: 390, height: 844 }, touch: true }));
 await look('calm', '#/journals');
 const pg = await dayGap();
-check(pg === 22, 'phone, Calm: 22px between day cards (was 40)', pg);
+check(pg === 32, 'phone, Calm: 32px between days, as on a laptop', pg);
 await look('calm', '#/page/Wrapped');
 const pw = await lineStart('A parent note');
 check(pw.lines >= 3 && Math.abs(pw.gap - 8) <= 0.6, 'phone: a wrapped note’s line starts 8px under its dot', JSON.stringify(pw));

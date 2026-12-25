@@ -20,6 +20,8 @@ went up. Builds 35 to 40 still update to it (each release keeps a signature file
   device the folder syncs to. Settings → Look → "Start from this look" makes the file. A mistake in it is named on the look's card,
   and that one colour stays thinky's own.
 - The Automaton look is gone (he asked, Dec 22); whoever had it opens in thinky's own look.
+- The look Calm plain is called Calm now, and the first Calm, with cards, is gone (he asked, Dec 25); whoever had either opens in
+  the new Calm.
 - Files a sync is still writing (a reader's comment, Dec 22): a page's file that is clearly cut off part way isn't merged or written
   over; thinky waits for the rest, says after a few seconds that the page isn't saved yet, and asks if the file stays unfinished. (One
   cut exactly between two notes, or inside a new note at the end, can't be told from an edited page, and is merged like one.) A file
@@ -48,7 +50,7 @@ went up. Builds 35 to 40 still update to it (each release keeps a signature file
 - A page's YAML header with a name of several words ("date created", as Obsidian's add-ons write) is read as its properties. It showed
   as notes, and an edit there broke it.
 - The website's demo looks and behaves like the app (he asked, Dec 25): a journal of about two years of made-up days to scroll
-  through, with the + between days; every look, starting in thinky's own; deleted pages come back from the bin; pictures, renamed
+  through, with the + between days; every look, starting in Calm; deleted pages come back from the bin; pictures, renamed
   pages and file dates are kept over a reload, and two open tabs share their notes (one page changed in both at the same moment
   keeps the later change). It says when the browser can't keep a change, and Settings there says what needs the app. The tour
   leaves out the lines marked for the other kind of device. What someone wrote in the earlier demo is brought along.

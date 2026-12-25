@@ -137,7 +137,7 @@ const ratios = await page.evaluate(() => {
   const cr = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
   const col = (el, v) => { const d = document.createElement('i'); d.style.color = `var(${v})`; el.append(d); const c = getComputedStyle(d).color; d.remove(); return c; };
   const out = {};
-  for (const id of ['plain', 'plainnight', 'calm', 'calmplain', 'paper', 'night']) {
+  for (const id of ['plain', 'plainnight', 'calm', 'paper', 'night']) {
     const el = document.createElement('div'); el.dataset.skin = id; document.body.append(el);
     const f = col(el, '--ink-faint');
     out[id] = Math.min(...['--bg', '--surface'].map((v) => cr(f, col(el, v)))).toFixed(2);

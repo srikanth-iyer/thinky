@@ -1,4 +1,4 @@
-// Looks and the Logseq feel (Build 29): Calm plain on white, done to-dos struck clearly, no
+// Looks and the Logseq feel (Build 29): Calm on white, done to-dos struck clearly, no
 // coloured "today" in any look, Plain = Logseq's look (colours, font, spacing, dots, hairline),
 // Plain night = Logseq's dark one, tighter spacing elsewhere (Paper keeps its own), dots that grow on
 // hover, the hand on everything clickable, properties in a pale box one per line, Settings → Look →
@@ -9,7 +9,7 @@ write('pages/Look test.md', '- [[Marta Pell]] wrote [the book]([[Notes on Wild Y
   + '- DONE ## a finished heading\n- DONE a done note with [[Rosa Penhallow]]\n  status:: closed\n'
   + '- a note with properties\n  type:: book\n  author:: [[Marta Pell]]\n\t- its child\n');
 
-const LOOKS = ['plain', 'plainnight', 'calm', 'calmplain', 'night', 'paper', 'sticker', 'stickernight'];
+const LOOKS = ['plain', 'plainnight', 'calm', 'night', 'paper', 'sticker', 'stickernight'];
 const { browser, page, errors } = await open();
 const look = async (id, hash = '#/journals') => {
   await page.evaluate((l) => localStorage.setItem('skin', JSON.stringify(l)), id);
@@ -45,12 +45,10 @@ for (const id of LOOKS) {
   check(contrast(seen, rgba(done.bg)) >= 2.2, `${id}: the line through it is clear (contrast ${contrast(seen, rgba(done.bg)).toFixed(1)})`, JSON.stringify(done));
 }
 
-// ---- Calm plain: a white page, the white of Calm's cards ----
+// ---- Calm: a white page, no cards ----
 await look('calm');
-const calmCard = await css('.sheet.day', 'backgroundColor');
-await look('calmplain');
-check(await css('body', 'backgroundColor') === calmCard && calmCard === 'rgb(255, 255, 255)', 'Calm plain: the page is white, like a Calm card', calmCard);
-check(await css('.sheet.day', 'backgroundColor') === 'rgb(255, 255, 255)', 'Calm plain: the days sit on it with no card of their own');
+check(await css('body', 'backgroundColor') === 'rgb(255, 255, 255)', 'Calm: the page is white', await css('body', 'backgroundColor'));
+check(await css('.sheet.day', 'backgroundColor') === 'rgb(255, 255, 255)' && await css('.sheet.day', 'boxShadow') === 'none' && await css('.sheet.day', 'borderTopWidth') === '0px', 'Calm: the days sit on it with no card of their own');
 
 // ---- Plain = Logseq's look ----
 await look('plain');

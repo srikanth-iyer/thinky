@@ -60,8 +60,8 @@
   function cycle() {
     var st = state();
     set('lookMode', NEXT[st.mode] || 'light');
-    // (the demo needs all three saved: thinky's own looks until the visitor picks others there)
-    set('skinDay', get('skinDay') || 'thinky'); set('skinNight', get('skinNight') || 'thinkynight');
+    // (the demo needs all three saved: its own first looks, Calm and Night, until the visitor picks others there)
+    set('skinDay', get('skinDay') || 'calm'); set('skinNight', get('skinNight') || 'night');
     apply();
   }
   window.thinkyLook = { cycle: cycle, mode: function () { return state().mode; }, icon: function (m) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + MODE_ICON[m] + '</svg>'; }, name: function (m) { return MODE_NAME[m]; }, simple: function () { return onlyModes(); } };

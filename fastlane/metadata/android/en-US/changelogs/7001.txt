@@ -1,5 +1,6 @@
 Build 68 (0.7.1)
 • Your own colours: a small text file in the notes folder is one more look; Automaton is gone
+• The look Calm plain is now called Calm, and the older Calm is gone
 • Waits when a page is clearly cut off by a sync
 • Words after a to-do's date no longer disappear
 • Cut, copy and paste keep notes as they were; Enter works inside code
