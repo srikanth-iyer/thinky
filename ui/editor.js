@@ -8,7 +8,7 @@ import { renderBlock, propsHtml, datesHtml, esc, PROP, MARKERS, hiddenKey, parse
 import { pickDate, caretRect, noteMenu, menu, formBox, confirmBox, slashChoices, pickPage } from './popups.js';
 import { keyOf, keyText } from './keys.js';
 import { hoverSpark, startPolish, startPicture, PICTURE_IN } from './polish.js';
-import { heightOf, keepPlace, motionOn, slide, slideRowList, rowsInMotion, springEase, OPEN_MS, EASE } from './dom.js';
+import { heightOf, keepPlace, motionOn, slide, slideRowList, rowsInMotion, springEase, OPEN_MS, EASE, SLIDE_CLOSE_MS, SLIDE_EASE } from './dom.js';
 // the clash screen loads when a clash first shows (Build 39: a faster start)
 const openClash = (...a) => import('./clash.js').then((m) => m.openClash(...a));
 
@@ -25,6 +25,8 @@ const COLLAPSED_RE = /\ncollapsed:: true(?=\n|$)/;
  *  (Build 39). */
 const FIELD_SIZING = typeof CSS !== 'undefined' && CSS.supports?.('field-sizing', 'content');
 
+/** Where a row's words start on screen (a heading's row has room above them). */
+const wordsTop = (div) => (div.querySelector(':scope > .bc, :scope > .ed') ?? div).getBoundingClientRect().top;
 export const foldedIn = (text) => COLLAPSED_RE.test('\n' + text.split('\n').slice(1).join('\n'));
 /** How a note's first line sits (r: renderBlock's result): a heading makes it taller (--hf: how much
  *  bigger), a box or quote first moves it down to the first words (--lead); app.css centres the dot
@@ -33,8 +35,21 @@ export function lineLook(r) {
   const hf = [0, 0.5, 0.3, 0.15, 0.05, 0.05, 0.05][r.heading] || 0;
   const lead = r.html.startsWith('<div class="callout') ? 'calc(var(--callout-gap) + var(--callout-pad))'
     : r.html.startsWith('<blockquote') ? 'var(--quote-gap)' : '';
-  return { hf, lead };
+  // (room above a heading, on its page: more the bigger its letters are, app.css --room)
+  return { hf, lead, room: hf ? `${+(0.35 + 1.4 * hf).toFixed(2)}em` : '' };
 }
+const setRoom = (/** @type {RowEl} */ div, /** @type {string} */ room) => {
+  if ((div.room ?? '') !== room) div.style.setProperty('--room', room); // (none: '' takes it away)
+  div.room = room;
+};
+/** A note made a heading (or no longer one) where it stands: the room above it (it was `had`) opens or closes gently. */
+const easeRoom = (/** @type {RowEl} */ div, /** @type {string | undefined} */ had) => {
+  if (had === undefined || had === div.room || !motionOn()) return;
+  div.easing?.cancel();
+  div.easing = div.animate({ '--room': [had || '0px', div.room || '0px'] }, { duration: SLIDE_CLOSE_MS, easing: SLIDE_EASE });
+};
+/** The room above a row right now: part way, while it still opens or closes. */
+const roomNow = (/** @type {RowEl} */ div) => (div.easing?.playState === 'running' ? getComputedStyle(div).getPropertyValue('--room') : div.room);
 const folded = (t) => t.replace(/\ncollapsed:: false(?=\n|$)/, '') + '\ncollapsed:: true';
 const unfolded = (t) => t.replace(COLLAPSED_RE, '');
 // Logseq's note colours, named as it writes them (background-color:: yellow; "gray", not "grey")
@@ -308,7 +323,7 @@ function listMark(n, deep) {
 
 /** A note's row on the page (div.blk) or its words (div.bc), with what it was drawn from kept on it,
  *  so keepRows can tell whether it can stay as it is: `sig` on a row, `from` and `noKeep` on its words.
- *  @typedef {HTMLDivElement & { sig?: string, from?: string, noKeep?: boolean }} RowEl */
+ *  @typedef {HTMLDivElement & { sig?: string, from?: string, noKeep?: boolean, room?: string, easing?: Animation, note?: any }} RowEl */
 
 export class Outline {
   /** host: element to render into. view: PageView from the backend. app: shared app services.
@@ -456,6 +471,7 @@ export class Outline {
     clearTimeout(this.chunkT);
     this.press?.end(false); // (a dot being pressed or a note dragged: its rows are about to go)
     const old = this.drawn === this.shownEnd && this.divs ? this.divs.slice(this.shownStart, this.shownEnd) : null; // (all drawn: its rows in order)
+    for (const d of old ?? []) d.room = roomNow(d); // (read while it's still on the page: easeRooms)
     this.hidden = this.hiddenSet();
     this.nums = this.listMarks();
     this.stamp = drawStamp();
@@ -465,6 +481,7 @@ export class Outline {
       this.el.replaceChildren();
       this.drawMore(CHUNK);
     }
+    this.easeRooms(old);
     this.shownStart = this.start;
     this.shownEnd = this.end;
     this.renderCrumbs();
@@ -472,6 +489,21 @@ export class Outline {
     this.pinned = null; // notes moved: the pinned ones are worked out again
     this.app.pinSoon?.();
     if (this.app.attach?.on) this.app.attach.paint(this); // (attachments shown: their rows lit again)
+  }
+  /** After a change, the room above a heading opens or closes gently instead of at once: "# " typed, one
+   *  undone, a note added above the page's first heading (the first row has none). `old`: the rows until now. */
+  easeRooms(old) {
+    // the room each had: by its row, its note and, if it was drawn again, its text (not a kept row's text:
+    // another heading can have the same words)
+    const had = new Map();
+    for (const d of old ?? []) for (const k of d.isConnected ? [d, d.note] : [d, d.note, d.note?.text]) had.set(k, d.room);
+    const same = old?.length === this.end - this.start; // (Undo puts copies of the notes back: found by their text, or their place)
+    for (let i = this.start; i < this.drawn; i++) {
+      const d = this.divs[i], b = this.blocks[i];
+      setRoom(d, i === this.start ? '' : /** @type {RowEl | null} */ (d.lastElementChild)?.room ?? '');
+      easeRoom(d, had.get(d) ?? had.get(b) ?? had.get(b.text) ?? (same ? old[i - this.start].room : undefined));
+      d.note = b;
+    }
   }
   /** Everything a drawn row is made from, as one text (blockEl, viewEl): while it's the same, the row
    *  can stay as it is. Selected and hidden aren't in it: `keepRows` sets those on a kept row. */
@@ -550,7 +582,7 @@ export class Outline {
     for (let i = this.drawn; i < stop; i++) frag.append(this.blockEl(i));
     this.el.append(frag);
     this.drawn = stop;
-    if (this.drawn < this.end) this.chunkT = setTimeout(() => this.drawMore(1500), 0);
+    if (this.drawn < this.end) this.chunkT = setTimeout(() => this.drawMore(400), 0); // (400 at a time: 1,500 held the page still for 0.2 s just after it opened, Dec 25)
     if (this.app.attach?.on) this.app.attach.paint(this);
   }
   /** Numbered notes (logseq.order-list-type:: number) → {n, mark}, worked out as Logseq does: n counts
@@ -605,7 +637,10 @@ export class Outline {
     if (TOUCH) bul.addEventListener('touchmove', this.dotTouchMove, { passive: false }); // (bindEvents)
     const num = this.nums?.get(i);
     if (num) { bul.classList.add('num'); bul.dataset.n = num.mark; } // a number list: 1. 2. 3. instead of the dot
-    div.append(bul, this.viewEl(i));
+    const bc = this.viewEl(i);
+    div.append(bul, bc);
+    div.note = b;
+    setRoom(div, i === this.start ? '' : bc.room ?? ''); // (now, not with the rest a moment later: the row is measured as it lands, glide)
     return div;
   }
   blockDiv(i) { return this.divs[i] ?? null; } // the rows drawn so far, by note (render, blockEl)
@@ -653,14 +688,18 @@ export class Outline {
     }
     if (!b.text.trim()) bc.dataset.ph = i === this.start && this.end - this.start === 1 && !this.readonly ? (matchMedia('(pointer: coarse)').matches ? 'Tap to write…' : 'Click to write…') : '';
     const doneCls = r.marker === 'DONE' || (r.marker || '').startsWith('CANCEL');
-    const { hf, lead } = lineLook(r); // a heading's taller line, a box or quote first (app.css)
+    const { hf, lead, room } = lineLook(r); // a heading's taller line and the room above it, a box or quote first (app.css)
+    bc.room = room; // (a new row has it from the start: blockEl)
     queueMicrotask(() => {
-      const div = bc.parentElement;
+      const div = /** @type {RowEl | null} */ (bc.parentElement);
       if (!div) return;
       div.classList.toggle('marker-done', doneCls);
       if (r.mark) div.dataset.mark = r.mark; else delete div.dataset.mark; // (Build 37: Property display's mark)
       if (hf) div.style.setProperty('--hf', String(hf)); else div.style.removeProperty('--hf');
       if (lead) div.style.setProperty('--lead', lead); else div.style.removeProperty('--lead');
+      const had = roomNow(div);
+      setRoom(div, i === this.start ? '' : room); // (none above the first note)
+      easeRoom(div, had);
     });
     return bc;
   }
@@ -1578,7 +1617,7 @@ export class Outline {
     ta.setAttribute('aria-label', 'Block text');
     div.querySelector('.bc').replaceWith(ta);
     div.classList.remove('marker-done');
-    div.style.removeProperty('--hf'); // the editing box shows "## …" at the normal size
+    div.style.removeProperty('--hf'); // the editing box shows "## …" at the normal size (the room above it, --room, stays: nothing jumps)
     div.style.removeProperty('--lead');
     this.ta = ta;
     this.cur = i;
@@ -3085,11 +3124,11 @@ export class Outline {
         const chain = [];
         for (let a = this.parentOf(i); a >= this.start; a = this.parentOf(a)) chain.unshift(a);
         // the note there too, if its first line is out of sight and its children are showing
-        if (this.hasKids(i) && !this.isCollapsed(i) && blk.getBoundingClientRect().top < y - rowH / 2) chain.push(i);
+        if (this.hasKids(i) && !this.isCollapsed(i) && wordsTop(blk) < y - rowH / 2) chain.push(i);
         const next = [];
         for (let k = 0; k < chain.length; k++) {
           const d = this.blockDiv(chain[k]);
-          if (!d || d.getBoundingClientRect().top >= top + k * rowH - 1) break; // still in sight
+          if (!d || wordsTop(d) >= top + k * rowH - 1) break; // still in sight
           next.push(chain[k]);
         }
         const same = next.length === pins.length;
@@ -3117,7 +3156,7 @@ export class Outline {
     let above = 0;
     for (let a = this.parentOf(i); a >= this.start; a = this.parentOf(a)) above++;
     const s = this.app.scroller();
-    s.by(d.getBoundingClientRect().top - s.top - above * PIN_H * zoomOf(this.el) - 4);
+    s.by(wordsTop(d) - s.top - above * PIN_H * zoomOf(this.el) - 4);
   }
 
   flash(i) {

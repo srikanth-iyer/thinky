@@ -17,7 +17,10 @@ search `docs/guide/`.
   arrow keeps its words 18px + that short of it). Nothing sits on a line: the fold
   arrow is left of the dot on a laptop (hover), at the right end of the first line on phones and narrow
   windows. `--bul-h` = height of the first line (headings: `editor.viewEl` sets `--hf`; `--h-grow` 0 in
-  looks with a fixed line height). No `:has()` in per-block rules (it slowed 3,000-block pages).
+  looks with a fixed line height). `--room` = the room above a heading (0.7.1, the maintainer asked): (0.35 + 1.4 × `--hf`) em,
+  inside the heading's row, none on the first row; `editor.js` `lineLook` works it out, `easeRooms` sets and eases it after
+  every `render()`. The website uses the same rule × 2.4 (`site/style.css` `--room`). Past the first 300 notes a long page is
+  drawn 400 at a time (`drawMore`; 1,500 froze it for 0.2 s). No `:has()` in per-block rules (it slowed 3,000-block pages).
   `--bc-pad-y` (3px; Plain 2px) = the room above and below each
   note's words; with `--lh`/`--line-box` (1.5; Paper 1.65) a one-line note is 29.3px
   (Plain = Logseq: 16px words, 24px lines, 28px; Paper 34px, its own rhythm; Build 29 tightened them all
