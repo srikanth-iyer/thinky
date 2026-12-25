@@ -456,6 +456,8 @@ export class Tabs {
     const el = p.el, seq = p.seq;
     let tries = 0, last = null;
     p.restoring = t;
+    // (a long page's notes down to that place drawn now: it lands there once, instead of stepping down as they come)
+    for (const o of p.outlines) while (o.drawn < o.end && el.scrollHeight < t.top + el.clientHeight) { clearTimeout(o.chunkT); o.drawMore(400); }
     const step = () => {
       const stop = seq !== p.seq || el !== p.el || (last !== null && el.scrollTop !== last);
       if (!stop) { el.scrollTop = t.top; last = el.scrollTop; }

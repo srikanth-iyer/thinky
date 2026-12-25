@@ -471,7 +471,9 @@ export function slideRowList(rows, closing, hiddenAfter = (_row) => true, from =
     // (closing: the same backwards, the bottom row going first). Keyframes where the edge crosses it.
     const at = (Y) => Math.max(0, Math.min(hgt, Y - top));
     const ps = [0, 1, (top - Y0) / span, (top + hgt - Y0) / span].filter((p) => p >= 0 && p <= 1).sort((p, q) => p - q);
-    const frames = [...new Set(ps)].map((p) => { const y = at(Y0 + span * p); return { height: `${y}px`, opacity: hgt ? y / hgt : (closing ? 1 - p : p), offset: p }; });
+    // (a heading's room above it, app.css --room, goes with its height: a row is never shorter than its padding)
+    const room = d.style.getPropertyValue('--room') ? parseFloat(getComputedStyle(d).getPropertyValue('--room')) || 0 : 0;
+    const frames = [...new Set(ps)].map((p) => { const y = at(Y0 + span * p); return { height: `${y}px`, opacity: hgt ? y / hgt : (closing ? 1 - p : p), offset: p, ...(room && { '--room': `${room * y / hgt}px` }) }; });
     if (closing) d.hidden = false; // (shown while it slides shut)
     const mark = /** @type {any} */ (d); // (its own marks: slidingShut, rowAnim)
     mark.slidingShut = closing; // (shown, but on its way out: a fold pressed again counts it as shut, Dec 21)
