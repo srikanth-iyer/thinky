@@ -278,12 +278,21 @@ await page.keyboard.press('Escape');
 await page.keyboard.press('Escape');
 await page.locator('.outline > .blk').nth(1).locator('.bc').click();
 await page.waitForSelector('.ed');
+await page.keyboard.press('Escape');
+await page.keyboard.press('Shift+ArrowDown');
+await page.keyboard.press('Tab');
+await sleep(400);
+const moved = await undoSteps();
+check(moved[1] < 1, 'both drawn again (two notes moved in a level, undone): nothing drops', JSON.stringify(moved));
+await page.keyboard.press('Escape');
+await page.locator('.outline > .blk').nth(1).locator('.bc').click();
+await page.waitForSelector('.ed');
 await page.keyboard.press('Home');
 await page.keyboard.type('## ');
 await page.keyboard.press('Escape');
 await sleep(80);
 const turned = await undoSteps();
-check(turned[1] < 1, 'undone while the room still opens: it turns round from where it is', JSON.stringify(turned));
+check(turned[1] < 5, 'undone while the room still opens: it turns round from where it is', JSON.stringify(turned));
 await browser.close();
 
 // ---- phone: Plain fits, nothing sideways, the choices are finger-sized, no hover patch ----

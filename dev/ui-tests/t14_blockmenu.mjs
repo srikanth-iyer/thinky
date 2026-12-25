@@ -28,7 +28,11 @@ const row = (t) => page.locator('.outline .blk', { has: page.locator(':scope > .
 const dot = (t) => row(t).locator(':scope > .bul');
 const menu = page.locator('.note-menu');
 const item = (label) => menu.locator('.nm-item', { has: page.locator('.nm-l', { hasText: new RegExp('^' + label + '$') }) });
-const settle = () => sleep(1300); // (saving waits 0.8 s)
+/** the change is saved (saving waits 0.8 s; a busy machine then needs longer than the rest of the 1.3 s) */
+const settle = async () => {
+  await sleep(1300);
+  await page.waitForFunction(() => !window.leanApp.outlines.some((o) => o.dirty || o.saving), null, { timeout: 10000 }).catch(() => {});
+};
 const clip = () => page.evaluate(() => navigator.clipboard.readText());
 async function rightClick(t) {
   await dot(t).click({ button: 'right' });

@@ -499,9 +499,9 @@ export class Outline {
     for (const d of old ?? []) for (const k of d.isConnected ? [d, d.note] : [d, d.note, d.note?.text]) had.set(k, d.room);
     const same = old?.length === this.end - this.start; // (Undo puts copies of the notes back: found by their text, or their place)
     for (let i = this.start; i < this.drawn; i++) {
-      const d = this.divs[i], b = this.blocks[i];
+      const d = this.divs[i], b = this.blocks[i], was = same ? old[i - this.start] : undefined;
       setRoom(d, i === this.start ? '' : /** @type {RowEl | null} */ (d.lastElementChild)?.room ?? '');
-      easeRoom(d, had.get(d) ?? had.get(b) ?? had.get(b.text) ?? (same ? old[i - this.start].room : undefined));
+      easeRoom(d, had.get(d) ?? had.get(b) ?? (was?.note?.text === b.text ? was.room : had.get(b.text) ?? was?.room));
       d.note = b;
     }
   }
