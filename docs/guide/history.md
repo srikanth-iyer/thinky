@@ -566,3 +566,11 @@ Also Build 68 (the look at a new user's first day, Dec 22; tested by t48_new_use
 `learnCard`: "Open the tour" (`App.openTour` → core `tour`, start.rs `add_tour`: missing tour pages are made, ones there are left
 alone) and "Guide" (`App.openGuide`, the website), both also in the command list. `list_dir`'s `other_notes` ("obsidian", "markdown"):
 the folder picker says that thinky can't read that layout, never "no notes". Ctrl+Y also redoes with no note open.
+Build 69 (0.8.0, he asked Dec 25 and 26): the looks Dew and Dew night (`ui/liquid.js`, t50_liquid) and Starling and Starling night (`room`, `light`,
+`wearMotion` in dom.js, t50_starling): docs/guide/looks.md has both. The sidebar's travelling highlight is one rule for both (`App.here`: `data-was`, `data-go`).
+Also: folding a whole day (`App.foldDay`; tested by t41_build62_motion section 8). `slide(el, shut, set, seen)`:
+`seen` moves only what the screen shows, for 340/280 ms × (1 + 0.7 × far / (far + 900)), far = the length beyond 200px; `--day-ms` gives the
+arrow and the fade that time. Scrolled meanwhile, the day takes its whole height at once (or the next day showed, then jumped away) and what the
+screen shows of it goes on opening (`openRest`: a clip on it, and the days after it moved along; no scroll anchoring meanwhile). A double press opens the day
+only: its second click, on what has just opened there, is dropped (`opened`). `.shut` from the press, `.folded` at the slide's end. `App.dayHolds`:
+the words after a folded day's weekday.

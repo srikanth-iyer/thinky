@@ -14,6 +14,29 @@ From Build 41 these versions are the app's own: they show in Settings → About 
 title on GitHub, and updates compare them, so a release is newer when its version is higher, whichever part
 went up. Builds 35 to 40 still update to it (each release keeps a signature file made their way).
 
+## Build 69 · version 0.8.0 (December 2026)
+
+- Two new looks, Dew and Dew night (he asked, Dec 25 and 26): menus, search, the phone's bars and the side menu are like glass over a soft
+  light, and what moves behaves like slow liquid. Parts that touch flow into one shape; a new note's dot, the "+"s, folds, checkboxes and
+  Settings' switches move like drops, with a small bounce. Notes themselves are never glass. Settings, Look. With less motion nothing slides or
+  bounces; with less transparency or more contrast asked for by the device they are solid.
+- Two new looks, Starling and Starling night (he asked, Dec 25 and 26): soft blue light, round shapes, large light titles, and a flock of small
+  dots that light up as a page opens and then rest, beside its name and never behind the notes. Everything moves a little slower. Settings, Look.
+  With less motion nothing travels; with more contrast the light is off. Their font, Google Sans Flex (OFL), comes with the app (51 KB).
+- Every other look moves and looks as before.
+- Folding a whole day in the Journals list (he asked, Dec 26: the toggle "need refining", and "longer days should take slightly longer"):
+  - A long day opens and folds calmly. It slid its whole length in the usual third of a second, so on the screen a day of 60 notes
+    flew past in about 0.1. Now only the part on the screen moves, and the longer the day, the slightly longer it takes: from
+    0.34 seconds to open for a few notes up to under 0.6. Scrolled while it opens, it goes on opening from where it is.
+  - The arrow turns and the notes fade while the day slides; the arrow used to turn once the day had shut.
+  - A folded day says what is in it, after its weekday ("5 notes · 2 references", or "no notes"), so it no longer looks like a day with
+    nothing written. The count follows the file while the day is folded.
+  - Folded days sit closer together, all the same height; ones without references kept extra blank room.
+  - A press anywhere on a folded day opens it, not only on its arrow. Its date still goes to its page, and its ⋯ opens the menu.
+  - On a laptop the arrow shows faintly while the pointer is anywhere on the day, not only on its date.
+- The side menu on a phone no longer gets stuck when its list changes under the finger.
+- The Look menu no longer covers its own button; when the list is longer than the window, it scrolls.
+
 ## Build 68 · version 0.7.1 (December 2026)
 
 - Colours of your own (he asked, Dec 22): a small text file in the notes folder with ten named colours is one more look, on every

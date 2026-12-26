@@ -1,0 +1,7 @@
+Build 69 (0.8.0)
+• Two new looks, Dew and Dew night: glass menus and bars that move like slow liquid
+• Two new looks, Starling and Starling night: soft blue light and round shapes
+• Folding a whole day in the journal is calmer: a longer day takes slightly longer
+• A folded day says what is in it, like "5 notes · 2 references"
+• Press anywhere on a folded day to open it
+• The side menu no longer gets stuck when its list changes under your finger
