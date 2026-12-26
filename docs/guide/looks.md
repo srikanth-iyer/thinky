@@ -67,6 +67,15 @@ search `docs/guide/`.
   anything glides: `Outline.glide` runs `change()`, then moves the rows, and in these looks `reflow` goes through it, with
   what follows the notes on the page (`after()`). `dom.js lively(timing, px)` is the slow spring for anything else that opens
   or arrives; it gives the timing back unchanged in every other look. `--switch: 1` draws Settings' boxes as switches.
+- Starling and Starling night (Dec 25, he asked for a look in the manner of Google's Gemini app): the page is a rounded
+  white (or near-black) sheet on a tinted window, everything pressed is a pill, light large titles, Google Sans Flex (OFL).
+  Its light is a band of colour with a sharp front and a soft tail (`--sky`), seen only through small dots (`--sky-dots`,
+  `--sky-fade`) at the top of a page (`.pane::before`), beside its name or above a long one, short of the page's buttons and never behind words: a dot grid there distracted him. A list screen has none. It runs once as a
+  page opens (dom.js `light`, `--arrive-ms`) and rests with its warm end at the right of the words' column (dom.js `room`); one already under way is not begun again. The movement tokens
+  (`--open-ms/-ease`, `--close-…`, `--slide-…`, `--shut-ms`) are read by app.css and, through `wearMotion()`, by what dom.js
+  moves; every other look has the times it always had, at the top of skins.css. `--ring-ms`, `--title-ms`, `--halo`, `--press` and
+  `--pill-on` are off (0s, none, 1) in every other look. No name, logo, spark or artwork of Google's, and none of its code.
+  Tested by t50_starling.
 - Looks of the user's own (0.7.1, he asked Dec 22, "make sure it doesn't clutter up the settings page"): small text
   files `<own folder>/looks/*.txt` in the notes folder (core `app/own_looks.rs`: `own_looks` reads at most 12 of 8 KB,
   never through a link; `new_own_look` makes "my-colours.txt", never over a file; the Windows shell's `reveal_look`).

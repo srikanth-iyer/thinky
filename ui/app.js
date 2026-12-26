@@ -8,7 +8,7 @@ import { renderBlock, propsHtml, visibleProps, esc, pagesIn, setPropRules } from
 import { Suggest, Preview, menu, confirmBox, promptBox, pickDate, place } from './popups.js';
 import { pagesView, tagsView, propsView, todosView, taskRow, taskClicks, taskDay, byDay, num, drawInParts } from './views.js';
 import { DrawerSheet, SOFT, liquidOn, fan, tick, spotFrom } from './liquid.js';
-import { h, pageLink, ICON, BRAND, fadeAway, motionOn, grow, spotIn, keepPlace, slide, resize, slideRowList, rowsInMotion, springTo, lively, heightOf, OPEN_MS, CLOSE_MS, EASE, SLIDE_OPEN_MS, SLIDE_CLOSE_MS, SLIDE_EASE as GENTLE } from './dom.js';
+import { h, pageLink, ICON, BRAND, fadeAway, motionOn, grow, spotIn, keepPlace, slide, resize, slideRowList, rowsInMotion, springTo, lively, heightOf, OPEN_MS, CLOSE_MS, EASE, SLIDE_OPEN_MS, SLIDE_CLOSE_MS, SLIDE_EASE as GENTLE, wearMotion, arrive, relight, ring } from './dom.js';
 import { keyOf } from './calendar.js';
 import { Find } from './find.js';
 import { Tabs, placeOf, parsePlace, sideNav } from './tabs.js';
@@ -37,6 +37,8 @@ export const SKINS = [
   { id: 'stickernight', name: 'Sticker night', dark: true, note: 'Sticker, dimmed for evenings', pair: 'sticker' },
   { id: 'dew', name: 'Dew', note: 'Soft light through glass: menus and bars float over your notes', pair: 'dewnight' },
   { id: 'dewnight', name: 'Dew night', dark: true, note: 'Dew after dark: smoked glass, a low ember', pair: 'dew' },
+  { id: 'starling', name: 'Starling', note: 'Soft blue light, round shapes, a flock of dots', pair: 'starlingnight' },
+  { id: 'starlingnight', name: 'Starling night', dark: true, note: 'Starling after dark: near-black, blue and violet', pair: 'starling' },
   { id: 'paper', name: 'Paper', note: 'Dot-grid paper, serif writing, highlighter' },
 ];
 /** the looks shown when none is saved (or the saved one isn't offered here) */
@@ -106,8 +108,7 @@ function lookColors(extra = []) {
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const SCROLL_KEYS = new Set(['PageDown', 'PageUp', 'Home', 'End', ' ', 'ArrowDown', 'ArrowUp']);
 const QUIET_BUTTONS = '#histbar button, #topbar button, .side-fold, .title-row .icon-btn, #toast button';
-// the sidebar's slide (App.slide; the same in app.css, html.sliding)
-const SLIDE_MS = SLIDE_OPEN_MS, SLIDE_EASE = GENTLE; // (Nov 27: the in-page slides' 300 ms and gentle curve, dom.js SLIDE_*; it was 200 ms)
+// (the sidebar's slide, App.slide, has the in-page slides' time and gentle curve, dom.js SLIDE_*, since Nov 27; the same in app.css, html.sliding)
 // the sidebar's width (dragging its edge; 252 px until then) and the least width of each of two sides
 const SIDE_MIN = 200, SIDE_MAX = 480, PANE_MIN = 340;
 const VIEW_NAMES = { journals: 'Journals', pages: 'All pages', tags: 'Tags', props: 'Properties', settings: 'Settings', todos: 'To-dos', welcome: 'Welcome' };
@@ -427,9 +428,14 @@ class App {
     const t = this.tabs.tab();
     if (!t) return;
     const { kind, arg } = parsePlace(placeOf(t));
-    const links = /** @type {HTMLElement[]} */ ([...document.querySelectorAll('.nav a')]), from = links.findIndex((a) => a.hasAttribute('aria-current')), to = links.findIndex((a) => a.dataset.view === kind);
-    if (to >= 0 && from !== to) links[to].parentElement.dataset.go = to > from ? 'down' : 'up'; // (a glass look's highlight stretches that way, app.css .nav::before)
-    links.forEach((a) => (a.dataset.view === kind ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
+    // (for a look with one highlight that travels, app.css .nav::before: the row it is on or was last on, data-was, and which
+    // way it goes, data-go: it stretches that way. None = it fades in or out where it is)
+    document.querySelectorAll('.nav').forEach((el) => {
+      const nav = /** @type {HTMLElement} */ (el), links = [...nav.querySelectorAll('a')], from = links.findIndex((a) => a.hasAttribute('aria-current')), to = links.findIndex((a) => a.dataset.view === kind);
+      if (to >= 0) links.forEach((a, k) => a.toggleAttribute('data-was', k === to));
+      if (from >= 0 && to >= 0 && from !== to) nav.dataset.go = to > from ? 'down' : 'up'; else if (from !== to) delete nav.dataset.go;
+      links.forEach((a, k) => (k === to ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
+    });
     const bar = $('#topbar .t');
     if (bar) bar.textContent = VIEW_NAMES[kind] ?? (arg || '');
     // the phone bar's Go to date shows on the Journals list only: on a page, its name keeps the room
@@ -1102,6 +1108,7 @@ class App {
       call('log', { msg: `view ${kind}: ${e?.stack || e}` }).catch(() => {});
     }
     if (restore && seq === p.seq) T.scrollBack(p, t);
+    if (seq === p.seq && p.arrived !== placeOf(t)) { p.arrived = placeOf(t); arrive(p.el); }
     if (seq === p.seq) this.unsplash();
   }
 
@@ -2694,6 +2701,8 @@ class App {
     if (cur) cur.innerHTML = lookName(skinOf(id));
     if (was === id && this.skinShown && !force) return; // (nothing else changed; force: its colours did, e.g. the link colour)
     this.skinShown = true;
+    wearMotion();
+    relight();
     // the Android home-screen widgets and the "Add a note" pop-up follow the look (at every start and
     // look change; as #rrggbb, the colours as seen, which Android always reads: a look may use any
     // CSS colour, e.g. rgb() or color-mix(), and Android would fall back to its defaults for those)
@@ -2891,10 +2900,10 @@ class App {
       const anims = els.map((el, k) => {
         const r = el.getBoundingClientRect(), dx = was[k] - r.left;
         const z = (el.offsetWidth ? r.width / el.offsetWidth : 1) || 1; // (the text size zooms the notes)
-        return Math.abs(dx) < 0.5 ? null : el.animate([{ transform: `translateX(${dx / z}px)` }, { transform: 'none' }], lively({ duration: SLIDE_MS, easing: SLIDE_EASE }, dx));
+        return Math.abs(dx) < 0.5 ? null : el.animate([{ transform: `translateX(${dx / z}px)` }, { transform: 'none' }], lively({ duration: SLIDE_OPEN_MS, easing: GENTLE }, dx));
       });
       clearTimeout(this.slideT);
-      this.slideT = setTimeout(() => root.classList.remove('sliding'), SLIDE_MS + 40);
+      this.slideT = setTimeout(() => root.classList.remove('sliding'), SLIDE_OPEN_MS + 40);
       this.slideAnims = anims;
     };
   }
@@ -2973,6 +2982,8 @@ class App {
     // pressing them again; Tab still reaches them. (The message's button, e.g. Undo, neither: the note
     // being typed in stays open, the keyboard up.)
     document.addEventListener('mousedown', (e) => { if (/** @type {HTMLElement} */ (e.target).closest?.(QUIET_BUTTONS)) e.preventDefault(); });
+    // (a to-do ticked, wherever it is: a look's soft ring, dom.js ring; before the note is drawn again)
+    document.addEventListener('click', (e) => { const b = /** @type {HTMLInputElement} */ (e.target); if (b.matches?.('input.todo') && b.checked) { const r = b.getBoundingClientRect(); ring(r.x + r.width / 2, r.y + r.height / 2); } }, true);
     // The window got narrow or wide (e.g. snapped to half the screen): a different part of the
     // screen scrolls now (see app.css). Keep what was at the top of the notes there, and let the
     // journals watch the right part for loading older days.

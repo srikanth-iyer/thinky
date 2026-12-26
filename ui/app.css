@@ -2,7 +2,7 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
 body {
-  background-color: var(--bg);
+  background-color: var(--frame-bg);
   background-image: var(--page-image);
   background-size: var(--page-image-size);
   color: var(--ink);
@@ -38,9 +38,18 @@ code, pre { font-family: var(--font-mono); }
   grid-column: 1; grid-row: 2; width: calc(var(--side-now) - var(--float)); margin: 0 0 var(--float) var(--float); min-height: 0; overflow-y: auto;
   padding: 0 14px 14px; border-right: var(--side-edge); border-radius: var(--side-r); box-shadow: var(--side-shadow); background: var(--side-image) var(--side-image-pos, 0 0) / var(--side-image-size) var(--side-image-repeat, repeat), var(--side-bg);
   display: flex; flex-direction: column; gap: 12px;
-  font-family: "IBM Plex Sans", system-ui, sans-serif; font-size: var(--fs-ui); line-height: 1.45;
+  font-family: var(--font-ui); font-size: var(--fs-ui); line-height: 1.45;
 }
 #col { display: flex; flex-direction: column; min-width: 0; min-height: 0; position: relative; }
+/* a look can lay the page as a rounded sheet on a tinted window (--frame-bg, --pane-r, --pane-gap), with a wash of
+   colour and a band of small lit dots at its top (--sky; dom.js arrive moves the light once as a page opens). Both
+   scroll away with the page. No such look: nothing is drawn */
+@media (min-width: 861px) { #col { border-radius: var(--pane-r); margin: 0 var(--pane-gap) var(--pane-gap) 0; background: var(--pane-bg); overflow: var(--pane-clip); } body.side-hidden #col { margin-left: var(--pane-gap); } }
+.pane { position: relative; isolation: var(--pane-iso); }
+.pane::after { content: var(--sky-on); position: absolute; z-index: -2; left: 0; right: 0; top: 0; height: 260px; background: var(--pane-wash); pointer-events: none; }
+.pane::before { content: var(--sky-on); position: absolute; z-index: -1; left: 0; right: 0; top: 0; height: var(--sky-h); pointer-events: none;
+  background: var(--sky) calc(var(--sky-x, 60) * 1%) 0 / 200% 100% repeat-x; --from: linear-gradient(90deg, transparent var(--sky-from, 0px), #000 calc(var(--sky-from, 0px) * .4 + var(--sky-to, 0px) * .6), #000 calc(var(--sky-to, 0px) - 28px), transparent var(--sky-to, 0px)); /* (where: dom.js room) */
+  -webkit-mask: var(--sky-dots), var(--sky-fade), var(--from); mask: var(--sky-dots), var(--sky-fade), var(--from); -webkit-mask-composite: source-in; mask-composite: intersect; }
 #main, #main2 { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 28px 140px; min-width: 0; zoom: var(--text-scale, 1); scroll-padding: 8px 0 60px; }
 #main:focus { outline: none; } /* it takes the focus after moving to another page, so the keyboard scrolls it */
 /* the top strip (laptop). Build 41 (he picked it, Nov 9): above the sidebar, each in a spot of its own
@@ -176,18 +185,18 @@ html.has-update #topbar [data-a="menu"]::after { position: absolute; top: 9px; r
 @media (pointer: coarse) { .searchbtn kbd { display: none; } } /* no keyboard keys on a phone (he asked) */
 
 .nav { display: flex; flex-direction: column; gap: 1px; }
-.nav a, .side-list a { display: flex; align-items: center; gap: 9px; padding: 4px 8px; border-radius: var(--r-l); color: var(--ink-soft); text-decoration: none; }
+.nav a, .side-list a { display: flex; align-items: center; gap: 9px; padding: var(--row-pad); border-radius: var(--r-l); color: var(--ink-soft); text-decoration: none; }
 .nav a:hover, .side-list a:hover { background: var(--surface-2); color: var(--ink); }
 .nav a[aria-current="page"] { background: var(--accent-tint); color: var(--ink); font-weight: 500; }
 .nav svg { width: 17px; height: 17px; flex: none; opacity: .8; }
 /* the sidebar's and the top strips' icons in the look's tint (--icon-ink; most looks: their words' colour) */
-.nav svg, .hb-app button svg, .hb-nav svg, #topbar > button svg { color: var(--icon-ink); }
+.nav svg, .hb-app button svg, .hb-nav svg, #topbar > button svg { color: var(--icon-ink); stroke-width: var(--icon-w); }
 .side-h { font-size: var(--fs-sub); color: var(--ink-faint); padding: 0 8px; margin: 0 0 4px; font-weight: 500; }
 /* Favourites / Recent headings fold their list away (it slides, App: side-fold; Nov 27). Every fold arrow in
    thinky turns over .3s on the slide's own curve (dom.js SLIDE_*), so arrow and slide move as one. */
 .side-h.side-fold { display: flex; align-items: center; gap: 6px; width: 100%; border: 0; background: none; font-family: inherit; text-align: left; cursor: pointer; border-radius: var(--r-m); }
 .side-h.side-fold:hover { color: var(--ink-soft); }
-.side-h.side-fold::after { content: ""; border-left: 4.5px solid currentColor; border-top: 4px solid transparent; border-bottom: 4px solid transparent; transform: rotate(90deg); transition: transform var(--turn-ms, .34s) var(--soft, cubic-bezier(.45, 0, .2, 1)); opacity: .8; }
+.side-h.side-fold::after { content: ""; border-left: 4.5px solid currentColor; border-top: 4px solid transparent; border-bottom: 4px solid transparent; transform: rotate(90deg); transition: transform var(--turn-ms, var(--slide-ms)) var(--soft, var(--slide-ease)); opacity: .8; }
 .side-h.side-fold[aria-expanded="false"]::after { transform: none; }
 .side-sec.folded .side-list { display: none; }
 .side-sec { display: flex; flex-direction: column; min-height: 0; }
@@ -215,12 +224,12 @@ html.has-update #topbar [data-a="menu"]::after { position: absolute; top: 9px; r
 
 /* the Look button (sidebar) and its list; each row's sample carries data-skin, so it is
    painted with that look's own tokens */
-.nav .nav-btn { display: flex; align-items: center; gap: 9px; padding: 4px 8px; border-radius: var(--r-l); color: var(--ink-soft); background: none; border: 0; font: inherit; text-align: left; cursor: pointer; width: 100%; }
+.nav .nav-btn { display: flex; align-items: center; gap: 9px; padding: var(--row-pad); border-radius: var(--r-l); color: var(--ink-soft); background: none; border: 0; font: inherit; text-align: left; cursor: pointer; width: 100%; }
 .nav .nav-btn:hover, .nav .nav-btn[aria-expanded="true"] { background: var(--surface-2); color: var(--ink); }
 .nav-btn svg { width: 17px; height: 17px; flex: none; opacity: .8; }
 .look-cur { margin-left: auto; font-size: var(--fs-sub); color: var(--ink-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .look-cur .wm-in { height: 1.6em; width: calc(1.6em * 207 / 91); vertical-align: -0.45em; } /* (the look named thinky: its wordmark) */
-.pop.looks { width: min(330px, calc(100vw - 16px)); max-height: calc(100vh - 16px); overflow-y: auto; padding: 5px; }
+.pop.looks { width: min(330px, calc(100vw - 16px)); max-height: calc(100vh - 90px); overflow-y: auto; padding: 5px; } /* (the room above its button, so the button stays in sight; 14 looks: it scrolls) */
 .looks ul { list-style: none; margin: 0; padding: 0; }
 .looks [data-look] { display: flex; align-items: center; gap: 11px; width: 100%; padding: 6px 8px 6px 6px; border: 0; border-radius: var(--r-l); background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
 .looks [data-look]:hover, .looks [data-look]:focus-visible { background: var(--surface-2); outline: none; }
@@ -251,6 +260,8 @@ html.has-update #topbar [data-a="menu"]::after { position: absolute; top: 9px; r
   text-transform: var(--title-transform); letter-spacing: var(--title-tracking);
   font-size: var(--title-size); line-height: 1.08; margin: 0; overflow-wrap: anywhere; text-wrap: balance;
 }
+/* (a look can write today's date in two colours running into each other: --today-ink) */
+.sheet.today .page-title { background: var(--today-ink); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: var(--today-fill); }
 /* a journal day's weekday, above its date: small and faint, so the date stands out */
 .weekday {
   font-family: var(--weekday-font); font-style: var(--weekday-style); text-transform: var(--weekday-transform);
@@ -262,7 +273,7 @@ html.has-update #topbar [data-a="menu"]::after { position: absolute; top: 9px; r
 /* What sits right under a page's title keeps clear of its letters, by one gap everywhere (--title-gap, skins.css;
    he asked, Nov 11: All pages' filter box nearly touched the title): a list's filter box, Settings' tabs, a
    property's Rename button, and below, a page's properties box. t27 measures it on every screen. */
-.view > .page-title { margin-bottom: var(--title-gap); }
+.view > .page-title { margin-bottom: var(--title-gap); padding-top: var(--list-top); }
 /* a page's icon:: emoji, before its name (title, lists, sidebar, search, references) */
 .pg-ic { margin-right: .35em; font-style: normal; }
 .page-title .pg-ic { font-size: .82em; vertical-align: .04em; }
@@ -342,13 +353,13 @@ html.has-update #topbar [data-a="menu"]::after { position: absolute; top: 9px; r
    original.) A long run (2 days or more since Dec 2; more than 3 before) shows a small arrow above or below the dates where more days
    are (.can-up, .can-down; app.js quietRun). */
 .q-edge { position: absolute; left: 0; right: 0; border-top: var(--sheet-divider); opacity: 0; pointer-events: none;
-  transition: opacity .34s cubic-bezier(.45, 0, .2, 1); } /* (dom.js SLIDE_OPEN_MS, SLIDE_EASE) */
+  transition: opacity var(--slide-ms) var(--slide-ease); } /* (dom.js SLIDE_OPEN_MS, SLIDE_EASE) */
 .q-edge.top { display: none; } /* (the day's own line is the top one: nothing drawn over it) */
 .q-edge.bot { bottom: 6.5px; }
 .quiet.open .q-edge { opacity: 1; }
 .quiet.open.closing .q-edge { opacity: 0; transition-duration: .28s; }
 .q-arrow { position: absolute; left: calc(var(--q-x) + 50px); width: 7px; height: 7px; border: solid var(--accent); border-width: 1.5px 1.5px 0 0;
-  opacity: 0; pointer-events: none; transition: opacity .34s cubic-bezier(.45, 0, .2, 1); }
+  opacity: 0; pointer-events: none; transition: opacity var(--slide-ms) var(--slide-ease); }
 .q-arrow.up { top: 13px; transform: rotate(-45deg); }
 .q-arrow.down { bottom: 11px; transform: rotate(135deg); }
 .quiet.open.can-up:not(.closing) .q-arrow.up, .quiet.open.can-down:not(.closing) .q-arrow.down { opacity: .8; }
@@ -365,11 +376,11 @@ html.has-update #topbar [data-a="menu"]::after { position: absolute; top: 9px; r
    anywhere on it opens it. .shut: folded, or sliding there; .folded: once it has */
 .sheet.day > .day-head { position: relative; }
 .day-fold { position: absolute; left: -28px; bottom: 0; width: 24px; height: 46px; display: grid; place-items: center; border: 0; border-radius: var(--r-m); background: none; padding: 0; cursor: pointer; color: var(--ink-faint); opacity: 0; transition: opacity .2s; }
-.day-fold::before { content: ""; border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 7px solid currentColor; transition: transform var(--day-ms, .34s) var(--soft, cubic-bezier(.45, 0, .2, 1)); }
-.sheet.day.shut .day-fold::before { transform: rotate(-90deg); transition-timing-function: cubic-bezier(.45, 0, .2, 1); } /* (as the slide: a glass look bounces only as it opens) */
+.day-fold::before { content: ""; border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 7px solid currentColor; transition: transform var(--day-ms, var(--slide-ms)) var(--soft, var(--slide-ease)); }
+.sheet.day.shut .day-fold::before { transform: rotate(-90deg); transition-timing-function: var(--slide-ease); } /* (as the slide: a glass look bounces only as it opens) */
 @media (hover: hover) { .sheet.day:hover > .day-head > .day-fold { opacity: .4; } }
 .sheet.day > .day-head:hover > .day-fold, .sheet.day .day-fold:focus-visible, .sheet.day.shut > .day-head > .day-fold { opacity: .75; }
-.sheet.day > :not(.day-head), .day-holds { transition: opacity var(--day-ms, .34s) cubic-bezier(.45, 0, .2, 1), visibility var(--day-ms, .34s); } /* (App.foldDay sets the slide's own time) */
+.sheet.day > :not(.day-head), .day-holds { transition: opacity var(--day-ms, var(--slide-ms)) var(--slide-ease), visibility var(--day-ms, var(--slide-ms)); } /* (App.foldDay sets the slide's own time) */
 .sheet.day.shut > :not(.day-head) { opacity: 0; }
 .sheet.day:not(.shut) .day-holds { opacity: 0; visibility: hidden; }
 .day-holds { font-size: .92em; }
@@ -389,7 +400,8 @@ html.has-update #topbar [data-a="menu"]::after { position: absolute; top: 9px; r
 /* a page's sheet holds its title too (and properties), the same room around them as a day's */
 .sheet.page > .page-head { margin-bottom: 24px; }
 .sheet .page-title::before { content: var(--title-ornament); color: var(--accent); font-style: normal; }
-.sheet .page-title a { color: inherit; text-decoration: none; }
+.sheet .page-title a { color: inherit; text-decoration: none; border-radius: var(--title-ring-r); }
+.sheet .page-title a:focus-visible { outline-offset: var(--title-ring-off); }
 
 /* ---------- outline ---------- */
 /* Each level steps in by --ind (narrower on phones). A pale line (--guide) runs straight down from a
@@ -444,6 +456,8 @@ html.has-update #topbar [data-a="menu"]::after { position: absolute; top: 9px; r
     .bul:not(.num):hover::before { animation: bul-patch var(--press-ms, .2s) var(--soft, ease-out); }
   }
 }
+/* the note being typed in: its dot in the look's colour (--bullet-live; the others: the same dot) */
+.blk:focus-within > .bul::after { background: var(--bullet-live); }
 @keyframes bul-patch { from { opacity: 0; transform: scale(.6); } }
 /* fold arrow: left of the dot, halfway between it and the line above (laptop: on hover); the same
    for the notes under a linked reference (.refhit, app.js refTree) */
@@ -451,7 +465,7 @@ html.has-update #topbar [data-a="menu"]::after { position: absolute; top: 9px; r
   position: absolute; left: calc(var(--d, 0) * var(--ind) - var(--fold-x, 11px)); top: calc(var(--bc-pad-y) + var(--room, 0px) + var(--lead, 0px)); width: 14px; height: var(--bul-h);
   border: 0; background: none; padding: 0; cursor: pointer; color: var(--ink-faint); opacity: 0; display: grid; place-items: center;
 }
-.fold::before { content: ""; width: 0; height: 0; border-left: 4.5px solid transparent; border-right: 4.5px solid transparent; border-top: 6px solid currentColor; transition: transform var(--turn-ms, .34s) var(--soft, cubic-bezier(.45, 0, .2, 1)); }
+.fold::before { content: ""; width: 0; height: 0; border-left: 4.5px solid transparent; border-right: 4.5px solid transparent; border-top: 6px solid currentColor; transition: transform var(--turn-ms, var(--slide-ms)) var(--soft, var(--slide-ease)); }
 .blk.collapsed > .fold::before, .refhit.collapsed > .fold::before { transform: rotate(-90deg); }
 .blk.collapsed > .fold, .refhit.collapsed > .fold { opacity: .75; }
 @media (hover: hover) {
@@ -483,7 +497,7 @@ html.has-update #topbar [data-a="menu"]::after { position: absolute; top: 9px; r
    pinParents): one line each, at their own level, across the sheet; a tap goes to the note */
 .pins { position: sticky; top: 0; height: 0; z-index: 6; }
 .pins-in { position: absolute; top: var(--pin-top); border-radius: var(--pin-r); left: calc(-1 * var(--sx, 0px)); right: calc(-1 * var(--sx, 0px)); padding: 2px var(--sx, 0px) 3px;
-  background: linear-gradient(var(--sheet-bg), var(--sheet-bg)), var(--pin-bg); border-bottom: 1px solid var(--line-soft); box-shadow: 0 8px 14px -12px rgba(0,0,0,.4); }
+  background: linear-gradient(var(--sheet-bg), var(--sheet-bg)), var(--pin-bg); border-bottom: var(--pins-line); box-shadow: var(--pins-shadow); }
 .pin { position: relative; height: 30px; line-height: 30px; margin-left: -4px; padding-left: calc(var(--d, 0) * var(--ind) + var(--txt)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink-soft); cursor: pointer; font-size: .94em; }
 .pin::before { content: ""; position: absolute; left: calc(var(--d, 0) * var(--ind) + 9.5px - var(--bullet-w) / 2); top: calc(50% - var(--bullet-h) / 2); width: var(--bullet-w); height: var(--bullet-h); border-radius: var(--bullet-radius); background: var(--bullet); transform: rotate(var(--bullet-rotate)); }
 .pin .h { font-size: 1em; font-family: inherit; font-weight: 600; }
@@ -493,7 +507,7 @@ html.has-update #topbar [data-a="menu"]::after { position: absolute; top: 9px; r
 /* Logseq-style thread lines: the one under the pointer lights up; clicking it folds or unfolds all under its block */
 .thread-hl { position: absolute; width: 2px; border-radius: var(--r-line); background: var(--ink-faint); pointer-events: none; }
 .outline.on-thread { cursor: pointer; }
-.blk.sel > .bc, .blk.sel > .ed { background: var(--accent-tint); box-shadow: inset 2px 0 0 var(--accent); }
+.blk.sel > .bc, .blk.sel > .ed { background: var(--accent-tint); box-shadow: inset var(--sel-bar) 0 0 var(--accent); border-radius: var(--sel-r); }
 .crumbs { font-size: var(--fs-sub); color: var(--ink-faint); margin: 0 0 8px; line-height: 1.5; overflow-wrap: anywhere; }
 .crumbs a { color: var(--ink-soft); text-decoration: none; }
 .crumbs a:hover { color: var(--link); }
@@ -553,8 +567,9 @@ a.tag .hash { display: var(--hash); }
 .more-tail { height: 700px; margin-top: -700px; pointer-events: none; visibility: hidden; }
 /* Tables in notes (Build 44; render.js `table`): a wide one scrolls sideways inside its note */
 .tbl-wrap { overflow-x: auto; max-width: 100%; margin: 4px 0; }
-.tbl { border-collapse: collapse; font-size: .95em; }
-.tbl th, .tbl td { border: 1px solid var(--line); padding: 4px 10px; text-align: left; vertical-align: top; }
+.tbl { border-collapse: var(--tbl-lines); border-spacing: 0; border: var(--tbl-edge); border-radius: var(--tbl-r); overflow: var(--tbl-clip); font-size: .95em; }
+.tbl th, .tbl td { border: 1px solid var(--line); border-width: var(--tbl-cell); padding: var(--tbl-pad); text-align: left; vertical-align: top; }
+.tbl tr:last-child td { border-bottom-width: var(--tbl-last); }
 .tbl th { background: var(--surface-2); font-weight: 600; }
 .tbl .ta-c { text-align: center; }
 .tbl .ta-r { text-align: right; }
@@ -564,6 +579,9 @@ a.tag .hash { display: var(--hash); }
 .bc .cloze { text-decoration: underline dashed color-mix(in srgb, var(--accent) 70%, transparent); text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
 .bc .h { font-family: var(--font-title); font-weight: var(--title-weight); line-height: var(--lh); display: inline-block; }
 .bc .h1 { font-size: 1.5em; } .bc .h2 { font-size: 1.3em; } .bc .h3 { font-size: 1.15em; } .bc .h4, .bc .h5, .bc .h6 { font-size: 1.05em; }
+/* a ring that opens round a box as it is ticked (dom.js ring; only in a look with --ring-ms) */
+.tick-ring { position: fixed; z-index: 40; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; pointer-events: none; opacity: 0;
+  background: radial-gradient(closest-side, transparent 52%, var(--accent) 94%, transparent); }
 .todo {
   appearance: none; width: 16px; height: 16px; border: var(--check-border); border-radius: var(--check-radius);
   vertical-align: -2px; margin: 0 6px 0 0; cursor: pointer; display: inline-grid; place-content: center; background: var(--surface);
@@ -578,12 +596,21 @@ a.tag .hash { display: var(--hash); }
 .date-chip.due { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
 .date-chip.overdue { color: var(--danger); background: var(--danger-tint); border-color: transparent; }
 .bc .img { display: block; max-width: 100%; height: auto; border-radius: var(--r-l); margin: 6px 0; cursor: zoom-in; }
+/* a look with its own tick boxes draws the arrow of a drop-down list too */
+@container style(--tick-look: none) {
+  html[data-skin] body select:not([multiple]) { appearance: none; padding-inline: 11px 30px; background-image: var(--pick-arrow); background-repeat: no-repeat; background-position: right 10px center; background-size: 12px; }
+}
+/* the plain tick boxes and round choices (settings, lists): the system's own, unless a look draws them (--tick-look).
+   "revert" = as the browser has it */
+:where(input:is([type="checkbox"], [type="radio"]):not(.todo)) { appearance: var(--tick-look, auto); width: var(--tick-size, revert); height: var(--tick-size, revert); flex: none; border: var(--tick-border, revert); border-radius: var(--tick-r, revert); background: var(--tick-bg, revert); vertical-align: var(--tick-drop, revert); }
+:where(input[type="radio"]) { border-radius: 50%; }
+:where(input:is([type="checkbox"], [type="radio"]):not(.todo):checked) { border-color: var(--tick-on-line, revert); background: var(--tick-on, revert); }
 /* quotes, and coloured note boxes: a pale tint, a coloured bar on the left, a coloured title.
    --callout-gap/--callout-pad: space around and inside a box (0 would keep words on ruled lines,
    in a look that has them); a note that starts with one gets --lead (editor.viewEl) = that space,
    which moves its dot, arrow and line down to the box's first line of words. */
 .bc blockquote { margin: var(--quote-gap) 0; padding: 0 0 0 12px; border-left: 3px solid var(--quote-bar); color: var(--ink-soft); }
-.callout { --c: var(--c-note); margin: var(--callout-gap) 0; padding: var(--callout-pad) 12px var(--callout-pad) 15px; border-radius: var(--r-l); background: color-mix(in srgb, var(--c) var(--callout-tint), transparent); box-shadow: inset 4px 0 0 var(--c); }
+.callout { --c: var(--c-note); margin: var(--callout-gap) 0; padding: var(--callout-pad) 12px var(--callout-pad) 15px; border-radius: var(--r-l); background: color-mix(in srgb, var(--c) var(--callout-tint), transparent); box-shadow: inset var(--callout-bar) 0 0 var(--c); }
 .callout-t { color: var(--c); font-weight: 600; }
 .callout.c-tip { --c: var(--c-tip); } .callout.c-important { --c: var(--c-important); }
 .callout.c-warning { --c: var(--c-warning); } .callout.c-caution { --c: var(--c-caution); } .callout.c-pinned { --c: var(--accent); }
@@ -718,9 +745,9 @@ a.tag .hash { display: var(--hash); }
 .todo-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
 .todo-bar .todo-kinds { flex: 1 1 auto; min-width: 0; }
 .todo-acts { display: flex; align-items: center; gap: 6px; margin-left: auto; }
-.seg { display: inline-flex; align-items: stretch; border: 1px solid var(--line); border-radius: var(--r-pill); overflow: hidden; background: var(--surface); }
-.seg .chip { border: 0; border-radius: 0; padding: 3px 10px; }
-.seg .chip + .chip { border-left: 1px solid var(--line); }
+.seg { padding: var(--seg-pad); display: inline-flex; align-items: stretch; border: 1px solid var(--line); border-radius: var(--r-pill); overflow: hidden; background: var(--surface); }
+.seg .chip { border: 0; border-radius: var(--seg-r); padding: 3px 10px; }
+.seg .chip + .chip { border-left: var(--seg-line); }
 .seg-ic { display: grid; place-items: center; padding: 0 4px 0 9px; color: var(--ink-faint); font-size: var(--fs-sub); cursor: default; }
 .todo-panel { display: flex; flex-direction: column; gap: 8px; }
 .todo-panel[hidden] { display: none; }
@@ -750,7 +777,7 @@ a.tag .hash { display: var(--hash); }
 /* a page's references fold away from its heading, and open again, as nested notes do (App.refGroup):
    the arrow in the box's left margin, so the name stays in line with its notes */
 .grp-fold { position: absolute; left: -17px; top: 0; bottom: 0; width: 16px; display: grid; place-items: center; border: 0; background: none; padding: 0; cursor: pointer; color: var(--ink-faint); opacity: 0; }
-.grp-fold::before { content: ""; border-left: 4.5px solid transparent; border-right: 4.5px solid transparent; border-top: 6px solid currentColor; transition: transform var(--turn-ms, .34s) var(--soft, cubic-bezier(.45, 0, .2, 1)); }
+.grp-fold::before { content: ""; border-left: 4.5px solid transparent; border-right: 4.5px solid transparent; border-top: 6px solid currentColor; transition: transform var(--turn-ms, var(--slide-ms)) var(--soft, var(--slide-ease)); }
 .refgrp.folded .grp-fold::before { transform: rotate(-90deg); }
 .refgrp h3:hover .grp-fold, .grp-fold:focus-visible, .refgrp.folded .grp-fold { opacity: .75; }
 .grp-fold:hover { opacity: 1 !important; color: var(--ink); }
@@ -805,11 +832,13 @@ a.tag .hash { display: var(--hash); }
 .rows li { border-bottom: 1px solid var(--line-soft); }
 .rows a { display: flex; gap: 10px; align-items: baseline; padding: 8px 4px; text-decoration: none; color: var(--ink); line-height: 1.4; }
 .rows a:hover { background: var(--surface-2); }
+.rows a { border-radius: var(--row-r); margin: 0 calc(-1 * var(--row-out)); padding-left: calc(4px + var(--row-out)); padding-right: calc(4px + var(--row-out)); }
+.btn[data-a="all"] + .btn { margin-left: var(--ghost-gap); }
 .rows .meta { margin-left: auto; color: var(--ink-faint); font-size: var(--fs-sub); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .rows .ghost { color: var(--ink-faint); }
 .rows li.chosen a { background: var(--accent-tint); }
-.rows input[type="checkbox"] { margin: 0 2px 0 0; }
-.tree-rows li a, .tree li { padding-left: calc(var(--d, 0) * 18px + 4px); }
+.rows input[type="checkbox"] { margin: 0 var(--tick-gap) 0 0; }
+.tree-rows li a, .tree li { margin: 0; padding-left: calc(var(--d, 0) * 18px + 4px); }
 /* Namespaces (Build 36): a fold arrow before each parent (a gap of its width before a subpage), the
    parent's name bold with its count of subpages, the subpages a shade softer */
 .tree-rows li { display: flex; align-items: stretch; padding-left: calc(var(--d, 0) * 18px); }
@@ -817,7 +846,7 @@ a.tag .hash { display: var(--hash); }
 .ns-fold, .ns-fold-gap { flex: none; width: 24px; }
 .ns-fold { border: 0; background: none; padding: 0; cursor: pointer; color: var(--ink-faint); display: grid; place-items: center; border-radius: var(--r-m); }
 .ns-fold:hover { background: var(--surface-2); color: var(--ink); }
-.ns-fold::before { content: ""; border-left: 4.5px solid transparent; border-right: 4.5px solid transparent; border-top: 6px solid currentColor; transform: rotate(-90deg); transition: transform var(--turn-ms, .34s) var(--soft, cubic-bezier(.45, 0, .2, 1)); }
+.ns-fold::before { content: ""; border-left: 4.5px solid transparent; border-right: 4.5px solid transparent; border-top: 6px solid currentColor; transform: rotate(-90deg); transition: transform var(--turn-ms, var(--slide-ms)) var(--soft, var(--slide-ease)); }
 .ns-fold[aria-expanded="true"]::before { transform: none; }
 .ns-parent .pg-name { font-weight: 600; }
 .ns-sub .pg-name:not(.ghost) { color: var(--ink-soft); }
@@ -881,6 +910,8 @@ a.tag .hash { display: var(--hash); }
   border-radius: var(--btn-radius); border: 1px solid var(--accent); background: var(--accent); color: var(--accent-ink);
   box-shadow: var(--btn-shadow);
 }
+.btn, .icon-btn, #histbar button { transition: scale var(--open-ms) var(--open-ease); }
+.btn:active:not(:disabled) { scale: var(--btn-give); transition-duration: .12s; }
 .btn.ghost { background: var(--btn-bg); color: var(--ink); border: var(--btn-border); }
 .btn:active, .searchbtn:active { transform: translate(var(--btn-press-move)); box-shadow: var(--btn-press); }
 .btn:disabled { opacity: .45; cursor: not-allowed; transform: none; }
@@ -904,7 +935,7 @@ a.tag .hash { display: var(--hash); }
 .ns-path { margin: 0 0 2px; font-size: var(--fs-ui); color: var(--ink-faint); }
 .ns-path a { color: var(--ink-soft); text-decoration: none; }
 .disclose { font: inherit; font-weight: 600; border: 0; background: none; color: inherit; padding: 0; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
-.disclose::before { content: ""; border-left: 5px solid currentColor; border-top: 4.5px solid transparent; border-bottom: 4.5px solid transparent; transition: transform var(--turn-ms, .34s) var(--soft, cubic-bezier(.45, 0, .2, 1)); }
+.disclose::before { content: ""; border-left: 5px solid currentColor; border-top: 4.5px solid transparent; border-bottom: 4.5px solid transparent; transition: transform var(--turn-ms, var(--slide-ms)) var(--soft, var(--slide-ease)); }
 .disclose[aria-expanded="true"]::before { transform: rotate(90deg); }
 /* "Linked references" folded from its heading (app.js foldableRefs): only the heading shows */
 .sec.shut > :not(.sec-h), .sec.shut .ref-acts { display: none !important; }
@@ -925,7 +956,7 @@ a.tag .hash { display: var(--hash); }
 .banner { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; background: var(--danger-tint); color: var(--ink); border-radius: var(--r-xl); padding: 10px 12px; margin: 0 0 12px; font-size: var(--fs-ui); line-height: 1.45; }
 .banner.wait { background: var(--accent-tint); } /* the page's file is still being written somewhere else (editor.js waitForFile) */
 .banner .btn { padding: 5px 10px; font-size: var(--fs-sub); }
-#toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 9px 14px; border-radius: var(--r-xl); font-size: var(--fs-ui); line-height: 1.4; z-index: 60; max-width: calc(100vw - 32px); font-family: "IBM Plex Sans", system-ui, sans-serif; }
+#toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 9px 14px; border-radius: var(--r-xl); font-size: var(--fs-ui); line-height: 1.4; z-index: 60; max-width: calc(100vw - 32px); font-family: var(--font-ui); }
 #toast.has-act { display: flex; align-items: center; gap: 14px; }
 #toast .toast-act { border: 0; background: none; padding: 2px 4px; margin: -2px -4px -2px 0; color: inherit; font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .note { color: var(--ink-soft); font-size: var(--fs-ui); line-height: 1.5; }
@@ -936,6 +967,7 @@ a.tag .hash { display: var(--hash); }
 .search-box { width: min(640px, 100%); max-height: 100%; display: flex; flex-direction: column; background: var(--pop-bg); border-radius: var(--pop-r); border: var(--dlg-border); box-shadow: var(--dlg-shadow); -webkit-backdrop-filter: var(--glass); backdrop-filter: var(--glass); overflow: hidden; line-height: 1.4; color: var(--ink); }
 .search-box input { flex: none; width: 100%; border: 0; outline: 0; font: inherit; font-size: var(--fs-head); padding: 16px 18px; background: transparent; color: var(--ink); border-bottom: 1px solid var(--line-soft); }
 .search-box input::placeholder { color: var(--hint-ink); }
+::placeholder { color: var(--field-hint); }
 .results { position: relative; /* (rows' offsetTop from the list: search.js paint) */ flex: 0 1 auto; min-height: 0; max-height: 60vh; overflow-y: auto; overscroll-behavior: contain; list-style: none; margin: 0; padding: 6px; }
 .results li { display: flex; align-items: center; gap: 9px; min-width: 0; padding: 7px 12px; border-radius: var(--r-l); cursor: pointer; }
 .results li[aria-selected="true"] { background: var(--accent-tint); }
@@ -975,7 +1007,7 @@ a.tag .hash { display: var(--hash); }
    the strip's; it grows to the right and down (dom.js grow) and folds back into it */
 .sb-ic { display: none; }
 #search.inplace, .search-ghost.inplace { display: block; background: transparent; padding: 0; pointer-events: none; animation: none !important; }
-.inplace .search-box { position: fixed; pointer-events: auto; animation: none !important; width: min(600px, calc(100vw - 24px - var(--ib-w, 31px)));
+.inplace .search-box { position: fixed; pointer-events: auto; animation: var(--halo) !important; width: min(600px, calc(100vw - 24px - var(--ib-w, 31px)));
   max-height: calc(100vh - 60px); border: var(--sb-border); border-radius: var(--pop-r); box-shadow: var(--sb-shadow); }
 .inplace .sb-ic { display: grid; place-items: center; position: absolute; left: 0; top: 0; width: var(--ib-w, 31px); height: var(--ib-h, 34px); color: var(--ink-soft); pointer-events: none; }
 .inplace .sb-ic svg { width: 22px; height: 22px; }
@@ -1017,7 +1049,7 @@ a.tag .hash { display: var(--hash); }
 /* ---------- find and replace on the page (find.js) ---------- */
 /* a small box at the top right, between the back/forward strip and the notes (phones: a strip under
    the top bar); what's found is highlighted without changing the page (::highlight) */
-#findbar { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; padding: 2px 28px 6px; font-family: "IBM Plex Sans", system-ui, sans-serif; font-size: var(--fs-ui); line-height: 1.3; }
+#findbar { background: var(--find-wash); flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; padding: 2px 28px 6px; font-family: var(--font-ui); font-size: var(--fs-ui); line-height: 1.3; }
 .fb-row { display: flex; align-items: center; gap: 1px; width: min(470px, 100%); padding: 3px 4px 3px 10px; background: var(--pop-bg); border: var(--pop-border); border-radius: var(--r-xl); box-shadow: var(--fb-shadow); -webkit-backdrop-filter: var(--glass); backdrop-filter: var(--glass); }
 .fb-row input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; font: inherit; color: var(--ink); padding: 6px 0; }
 .fb-n { flex: none; color: var(--ink-faint); font-size: var(--fs-sub); padding: 0 6px; white-space: nowrap; }
@@ -1029,10 +1061,10 @@ a.tag .hash { display: var(--hash); }
 .fb-row .fb-txt { font-weight: 500; padding: 0 9px; color: var(--accent); }
 ::highlight(find) { background-color: var(--find-bg); }
 ::highlight(find-cur) { background-color: var(--find-cur-bg); }
-.blk.find-cur > .bc { box-shadow: inset 2px 0 0 var(--find-cur-bg); background: var(--accent-tint); }
+.blk.find-cur > .bc { box-shadow: inset var(--sel-bar) 0 0 var(--find-cur-bg), var(--cur-ring); background: var(--accent-tint); }
 
 /* ---------- autocomplete ---------- */
-#ac { position: fixed; z-index: 55; background: var(--pop-bg); border: var(--pop-border); border-radius: var(--pop-r); box-shadow: var(--ac-shadow); -webkit-backdrop-filter: var(--glass); backdrop-filter: var(--glass); list-style: none; margin: 0; padding: 4px; min-width: 220px; max-width: min(420px, calc(100vw - 24px)); max-height: 260px; overflow-y: auto; line-height: 1.4; font-family: "IBM Plex Sans", system-ui, sans-serif; }
+#ac { position: fixed; z-index: 55; background: var(--pop-bg); border: var(--pop-border); border-radius: var(--pop-r); box-shadow: var(--ac-shadow); -webkit-backdrop-filter: var(--glass); backdrop-filter: var(--glass); list-style: none; margin: 0; padding: var(--ac-pad); min-width: 220px; max-width: min(420px, calc(100vw - 24px)); max-height: 260px; overflow-y: auto; line-height: 1.4; font-family: var(--font-ui); }
 #ac li { padding: 6px 10px; border-radius: var(--r-m); cursor: pointer; font-size: var(--fs-read); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #ac li[aria-selected="true"] { background: var(--accent-tint); }
 #ac li .new { color: var(--ink-faint); }
@@ -1045,7 +1077,7 @@ a.tag .hash { display: var(--hash); }
 #ac li .hint { float: right; margin-left: 14px; color: var(--ink-faint); font-size: var(--fs-sub); font-family: var(--font-mono); }
 
 /* ---------- popovers, date picker, menus, dialogs ---------- */
-.pop { position: fixed; z-index: 56; background: var(--pop-bg); border: var(--pop-border); border-radius: var(--pop-r); box-shadow: var(--pop-shadow); -webkit-backdrop-filter: var(--glass); backdrop-filter: var(--glass); font-family: "IBM Plex Sans", system-ui, sans-serif; line-height: 1.4; color: var(--ink); }
+.pop { position: fixed; z-index: 56; background: var(--pop-bg); border: var(--pop-border); border-radius: var(--pop-r); box-shadow: var(--pop-shadow); -webkit-backdrop-filter: var(--glass); backdrop-filter: var(--glass); font-family: var(--font-ui); line-height: 1.4; color: var(--ink); }
 .pop-title { font-size: var(--fs-sub); font-weight: 600; color: var(--ink-soft); padding: 10px 12px 2px; }
 .datepick { padding-bottom: 8px; width: 286px; }
 .datepick .quick { display: flex; gap: 4px; padding: 4px 12px 2px; } /* one line: the four share the width */
@@ -1081,13 +1113,13 @@ a.tag .hash { display: var(--hash); }
 .menu button.danger .m-ic { color: inherit; }
 .menu .mhint { float: right; margin-left: 22px; color: var(--ink-faint); font-size: var(--fs-sub); }
 .modal-back { position: fixed; inset: 0; z-index: 70; background: var(--scrim-modal); display: flex; align-items: flex-start; justify-content: center; padding: 14vh 16px 16px; }
-.modal { width: min(460px, 100%); background: var(--pop-bg); border-radius: var(--pop-r); border: var(--dlg-border); box-shadow: var(--dlg-shadow); -webkit-backdrop-filter: var(--glass); backdrop-filter: var(--glass); padding: 18px 20px; line-height: 1.5; font-family: "IBM Plex Sans", system-ui, sans-serif; color: var(--ink); }
+.modal { width: min(460px, 100%); background: var(--pop-bg); border-radius: var(--pop-r); border: var(--dlg-border); box-shadow: var(--dlg-shadow); -webkit-backdrop-filter: var(--glass); backdrop-filter: var(--glass); padding: 18px 20px; line-height: 1.5; font-family: var(--font-ui); color: var(--ink); }
 .modal h2 { margin: 0 0 8px; font-size: var(--fs-head); }
 /* a big dialog: a header, a part that scrolls, a footer; the whole screen on phones. The clash screen
    (clash.js) and a page's History (history.js) */
 .modal-back.panel-back { padding: 4vh 16px; }
 .panel { width: min(920px, 100%); max-height: 92vh; display: flex; flex-direction: column; background: var(--surface); color: var(--ink);
-  border-radius: var(--pop-r); border: var(--sheet-border); box-shadow: var(--dlg-shadow); font-family: "IBM Plex Sans", system-ui, sans-serif; line-height: 1.45; }
+  border-radius: var(--pop-r); border: var(--dlg-border); box-shadow: var(--dlg-shadow); font-family: var(--font-ui); line-height: 1.45; }
 .panel-head { padding: 16px 20px 10px; border-bottom: 1px solid var(--line-soft); }
 .panel-head h2 { margin: 0 0 4px; font-size: var(--fs-head); }
 .panel-head .note { margin: 0; }
@@ -1259,7 +1291,7 @@ html.welcome #histbar .hb-app, html.welcome #histbar .hb-nav, html.welcome #hist
 html.welcome #topbar > button { display: none !important; }
 html.welcome #topbar .t { visibility: hidden; }
 html.welcome #topbar:not(.has-winctl) { display: none; }
-.welcome { position: relative; max-width: 560px; margin: 0 auto; padding: clamp(28px, 9vh, 96px) 0 48px; font-family: "IBM Plex Sans", system-ui, sans-serif; line-height: 1.5; color: var(--ink); }
+.welcome { position: relative; max-width: 560px; margin: 0 auto; padding: clamp(28px, 9vh, 96px) 0 48px; font-family: var(--font-ui); line-height: 1.5; color: var(--ink); }
 .wl-close { position: absolute; top: 0; right: -6px; }
 .wl-logo { display: flex; justify-content: center; margin: 0 0 18px; }
 /* the first screen: icon and title centred, the line under them justified to the width of the two choices
@@ -1301,7 +1333,7 @@ html.welcome #topbar:not(.has-winctl) { display: none; }
 /* look picker: each card is a live miniature of its skin */
 .look-mode { display: inline-flex; gap: 3px; padding: 3px; border-radius: var(--r-xl); background: var(--surface-2); border: 1px solid var(--line); margin: 2px 0 6px; }
 .look-mode button { border: 0; background: none; font: inherit; font-size: var(--fs-ui); color: var(--ink); padding: 6px 14px; border-radius: var(--r-l); cursor: pointer; }
-.look-mode button[aria-checked="true"] { background: var(--surface); color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.15); }
+.look-mode button[aria-checked="true"] { background: var(--mode-on); color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.15); }
 .look-mode button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .look-h { font-size: var(--fs-sub); font-weight: 600; letter-spacing: .03em; text-transform: uppercase; color: var(--ink-faint); margin: 16px 0 8px; }
 .card h3.look-h { margin-bottom: 10px; } /* (".card h3" gave it 2px: the chosen card's ring, 5px outside the card, touched "Day look") */
@@ -1329,7 +1361,7 @@ html.welcome #topbar:not(.has-winctl) { display: none; }
   .skin-card .label b { font-size: var(--fs-ui); }
   .skin-card .label span { font-size: var(--fs-small); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 }
-.skin-card .label { padding: 8px 12px 10px; background: var(--surface); border-top: 1px solid var(--line-soft); font-family: "IBM Plex Sans", system-ui, sans-serif; line-height: 1.35; }
+.skin-card .label { padding: 8px 12px 10px; background: var(--surface); border-top: 1px solid var(--line-soft); font-family: var(--font-ui); line-height: 1.35; }
 .skin-card .label b { display: block; font-size: var(--fs-read); }
 .skin-card .label span { font-size: var(--fs-sub); color: var(--ink-soft); }
 .size-row { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin-top: 14px; font-size: var(--fs-ui); }
@@ -1420,15 +1452,15 @@ body.side-hidden #app { --sw: 0px; }
 @media (min-width: 861px) {
   #side { position: relative; z-index: 8; }
   body.side-hidden #side { transform: translateX(calc(-100% - var(--float))); visibility: hidden; }
-  html.sliding #side { transition: transform .34s cubic-bezier(.45, 0, .2, 1), box-shadow .28s ease, border-radius .28s ease; } /* (App.slide SLIDE_MS: the same time and curve) */
-  html.sliding body.side-hidden #side { transition: transform .34s cubic-bezier(.45, 0, .2, 1), box-shadow .28s ease, border-radius .28s ease, visibility 0s linear .34s; }
+  html.sliding #side { transition: transform var(--slide-ms) var(--slide-ease), box-shadow .28s ease, border-radius .28s ease; } /* (App.slide SLIDE_MS: the same time and curve) */
+  html.sliding body.side-hidden #side { transition: transform var(--slide-ms) var(--slide-ease), box-shadow .28s ease, border-radius .28s ease, visibility 0s linear var(--slide-ms); }
   html.sliding, html.sliding .pane { overflow-x: hidden; } /* (no scroll bar for what slides in from the side) */
   /* peeking out while the mouse rests on its button (App.peekSidebar): over the notes, nothing moves */
   body.side-hidden.side-peek #side { transform: none; visibility: visible; z-index: 30; box-shadow: var(--side-peek-shadow); border-radius: var(--side-peek-r); }
   /* (a glass look: glass over the notes, until it has slid away again) */
   body.side-hidden.side-peek #side, body.side-hidden.peeking #side { background: var(--side-image) var(--side-image-pos, 0 0) / var(--side-image-size) var(--side-image-repeat, repeat), var(--peek-bg); -webkit-backdrop-filter: var(--glass); backdrop-filter: var(--glass); }
-  body.side-hidden.peeking #side { transition: transform .28s cubic-bezier(.45, 0, .2, 1), visibility 0s linear .28s; }
-  body.side-hidden.peeking.side-peek #side { transition: transform var(--soft-ms, .28s) var(--soft, cubic-bezier(.45, 0, .2, 1)); }
+  body.side-hidden.peeking #side { transition: transform var(--shut-ms) var(--slide-ease), visibility 0s linear var(--shut-ms); }
+  body.side-hidden.peeking.side-peek #side { transition: transform var(--soft-ms, var(--shut-ms)) var(--soft, var(--slide-ease)); }
   /* the handles: the sidebar's right edge, and the line between two sides (App.grip) */
   .side-grip { display: block; grid-column: 1; grid-row: 2; justify-self: end; position: relative; z-index: 9; width: 8px; margin-right: -4px; cursor: col-resize; touch-action: none; }
   body.side-hidden .side-grip { display: none; }
@@ -1467,14 +1499,14 @@ body.fav-dragging, body.fav-dragging * { cursor: grabbing !important; }
      the left or Android's Back) */
   #side {
     position: fixed; z-index: 45; left: 0; top: var(--topbar-h); bottom: 0; height: auto; width: min(70vw, 280px);
-    background: var(--side-image) var(--side-image-pos, 0 0) / var(--side-image-size) var(--side-image-repeat, repeat), var(--drawer-bg); box-shadow: var(--drawer-shadow); border-right: var(--side-edge); -webkit-backdrop-filter: var(--glass); backdrop-filter: var(--glass);
+    background: var(--side-image) var(--side-image-pos, 0 0) / var(--side-image-size) var(--side-image-repeat, repeat), var(--drawer-bg); box-shadow: var(--drawer-shadow); border-right: var(--side-edge); border-radius: var(--drawer-r); -webkit-backdrop-filter: var(--glass); backdrop-filter: var(--glass);
     /* closed: fully off screen, shadow included, and out of reach of the Tab key */
-    transform: translateX(calc(-100% - 48px)); visibility: hidden; transition: transform .34s cubic-bezier(.45, 0, .2, 1), visibility 0s linear .34s;
+    transform: translateX(calc(-100% - 48px)); visibility: hidden; transition: transform var(--slide-ms) var(--slide-ease), visibility 0s linear var(--slide-ms);
   }
-  body.drawer #side { transform: none; visibility: visible; transition: transform .34s cubic-bezier(.45, 0, .2, 1); }
+  body.drawer #side { transform: none; visibility: visible; transition: transform var(--slide-ms) var(--slide-ease); }
   body.drawer::after { content: ""; position: fixed; inset: var(--topbar-h) 0 0 0; z-index: 44; background: var(--drawer-dim); }
   /* (the dimming fades in with the drawer instead of appearing at once, Nov 27) */
-  @media (prefers-reduced-motion: no-preference) { body.drawer::after { animation: pop-in .34s cubic-bezier(.45, 0, .2, 1); } }
+  @media (prefers-reduced-motion: no-preference) { body.drawer::after { animation: pop-in var(--slide-ms) var(--slide-ease); } }
   body.drawer #topbar { z-index: 46; }
   body.drawer #topbar [data-a="menu"] { background: var(--accent-tint); color: var(--ink); }
   /* Dec 21: while a finger has the menu, and while it settles after (app.js drawerEnd, a spring), it is drawn
@@ -1492,16 +1524,17 @@ body.fav-dragging, body.fav-dragging * { cursor: grabbing !important; }
   #topbar {
     display: flex; align-items: center; gap: 2px; position: sticky; top: 0; z-index: 30; height: var(--topbar-h);
     background: var(--bar-bg); padding: 0 calc(4px + var(--float)); line-height: 1.3;
-    transition: transform .26s cubic-bezier(.32, .72, 0, 1), margin-bottom .26s cubic-bezier(.32, .72, 0, 1), background-color .2s ease, box-shadow .2s ease;
+    transition: transform var(--bar-ms) var(--bar-ease), margin-bottom var(--bar-ms) var(--bar-ease), background-color .2s ease, box-shadow .2s ease;
   }
   /* back on the page mid-page: solid, its lower edge a soft fade into the page, no line (his pick "A",
      Nov 9). With pinned parents showing, the fade moves under them: the bar and the parents read as one
      header, faded once at its foot (html.has-pins, app.js pinSoon). */
+  #topbar.lifted { background: var(--bar-lift); }
   /* a glass look: the bar is a floating pill the notes pass under (its blur only while they do: .lifted) */
-  #topbar::before { content: var(--pill-on); position: absolute; z-index: -1; inset: 2px var(--float) -2px; border-radius: var(--r-pill); transition: opacity .2s ease; }
+  #topbar::before { content: var(--bar-pill); position: absolute; z-index: -1; inset: 2px var(--float) -2px; border-radius: var(--r-pill); transition: opacity .2s ease; }
   #topbar.lifted::before { background: var(--bar-glass); box-shadow: var(--pill-shadow); -webkit-backdrop-filter: var(--glass); backdrop-filter: var(--glass); }
   #topbar.lifted::after { z-index: var(--fade-z); content: ""; position: absolute; left: 0; right: 0; top: var(--fade-top); height: var(--fade-h); pointer-events: none;
-    background: linear-gradient(var(--bg), color-mix(in srgb, var(--bg) 0%, transparent)); }
+    background: linear-gradient(var(--bar-fade), color-mix(in srgb, var(--bar-fade) 0%, transparent)); }
   html.has-pins #topbar.lifted::after { display: var(--fade-pins); }
   .pins-in { border-bottom: 0; box-shadow: var(--pin-shadow); }
   .pins-in::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 18px; pointer-events: none;
@@ -1526,8 +1559,9 @@ body.fav-dragging, body.fav-dragging * { cursor: grabbing !important; }
   /* a very narrow Windows window also has the window buttons: Forward and Home make room for them
      (Journals is in the menu too) */
   @media (max-width: 460px) { #topbar.has-winctl [data-h="forward"], #topbar.has-winctl [data-a="home"] { display: none; } }
-  #topbar .t { flex: 1; min-width: 0; padding-left: 4px; font-size: var(--fs-ui); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: "IBM Plex Sans", system-ui, sans-serif; }
+  #topbar .t { flex: 1; min-width: 0; padding-left: 4px; font-size: var(--fs-ui); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-ui); }
   #main { padding: 16px 14px 120px; }
+  .pane::before, .pane::after { top: calc(-1 * var(--topbar-h)); } /* (the light starts at the very top, under the bar) */
   .sheet { padding-left: min(var(--sheet-pad-x), 18px); padding-right: min(var(--sheet-pad-x), 18px); margin-bottom: min(var(--sheet-gap), 20px); }
   .outline, .pins { --ind: 20px; --txt: 22px; }
   .refnote { --ind: 14px; --txt: 22px; } /* (references are indented already; the arrows sit at the right) */
@@ -1652,11 +1686,12 @@ body.fav-dragging, body.fav-dragging * { cursor: grabbing !important; }
 #histbar .tabs { display: flex; align-items: center; gap: 2px; flex: 0 1 auto; min-width: 0; margin: 0 2px 0 8px; overflow-x: auto; scrollbar-width: none; align-self: center; }
 #histbar .tabs::-webkit-scrollbar { display: none; }
 .tab { position: relative; flex: 0 1 auto; min-width: 96px; max-width: 210px; height: 32px; display: flex; align-items: center; gap: 6px; padding: 0 3px 0 10px;
-  border-radius: var(--r-l); color: var(--ink-soft); font: var(--fs-sub)/1.2 "IBM Plex Sans", system-ui, sans-serif; white-space: nowrap; cursor: default; user-select: none; }
+  border-radius: var(--r-l); color: var(--ink-soft); font: var(--fs-sub)/1.2 var(--font-ui); white-space: nowrap; cursor: default; user-select: none; }
 .tab:hover { background: var(--surface-2); color: var(--ink); }
 .tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .tab.cur { background: var(--surface); color: var(--ink); box-shadow: 0 0 0 1px var(--line); }
-.tabs.act .tab.cur::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: 0; height: 2px; border-radius: var(--r-line); background: var(--accent); }
+.tabs.act .tab.cur::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: 0; height: var(--tab-line); border-radius: var(--r-line); background: var(--accent); }
+.tabs.act .tab.cur { background: var(--tab-on); }
 .tab-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .tab .pg-ic { margin: 0; }
 .tab-ic { flex: none; display: grid; place-items: center; color: var(--ink-faint); }
@@ -1669,11 +1704,11 @@ body.fav-dragging, body.fav-dragging * { cursor: grabbing !important; }
 /* dragging a tab: a copy follows the pointer; a bar shows where it goes in a strip, a tinted half of
    the notes where it would show side by side */
 .tab.dragging { opacity: .35; }
-.tab.ghost { position: fixed; z-index: 70; pointer-events: none; padding-right: 12px; background: var(--surface); color: var(--ink); box-shadow: 0 0 0 1px var(--line), 0 10px 24px -10px rgba(0,0,0,.35); }
+.tab.ghost { position: fixed; z-index: 70; pointer-events: none; padding-right: 12px; background: var(--surface); color: var(--ink); box-shadow: var(--float-shadow, 0 0 0 1px var(--line), 0 10px 24px -10px rgba(0,0,0,.35)); }
 .tab.ghost .tab-x, .tab.ghost::after { display: none; }
 .tab-drop { position: fixed; z-index: 69; pointer-events: none; border-radius: var(--r-line); background: var(--accent); }
 .tab-drop.zone { display: grid; place-items: center; border-radius: var(--r-xl); background: color-mix(in srgb, var(--accent) 9%, transparent); box-shadow: inset 0 0 0 2px var(--accent);
-  color: var(--accent); font: 600 var(--fs-ui) "IBM Plex Sans", system-ui, sans-serif; }
+  color: var(--accent); font: 600 var(--fs-ui) var(--font-ui); }
 /* the hidden box that takes what he types while a note waits for the other side to save (App.editAfterSave) */
 .ed-wait { position: fixed; z-index: -1; width: 2px; height: 1.2em; padding: 0; border: 0; opacity: 0; pointer-events: none; resize: none; overflow: hidden; }
 #main2:focus { outline: none; }
@@ -1733,7 +1768,7 @@ body.fav-dragging, body.fav-dragging * { cursor: grabbing !important; }
 /* the dragged note follows the pointer (on a phone just above the finger) */
 .drag-ghost { position: fixed; left: 0; top: 0; z-index: 75; pointer-events: none; display: flex; align-items: center; gap: 8px; max-width: min(420px, 80vw);
   padding: 5px 12px 5px 9px; border-radius: var(--r-xl); background: var(--surface); color: var(--ink); white-space: nowrap;
-  box-shadow: 0 0 0 1px var(--line), 0 12px 28px -10px rgba(0,0,0,.45); font: var(--fs-ui)/1.4 var(--font-body); }
+  box-shadow: var(--float-shadow, 0 0 0 1px var(--line), 0 12px 28px -10px rgba(0,0,0,.45)); font: var(--fs-ui)/1.4 var(--font-body); }
 .dg-dot { flex: none; width: 7px; height: 7px; border-radius: var(--bullet-radius); background: var(--accent); transform: rotate(var(--bullet-rotate)); }
 .dg-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .dg-t .h { font-size: 1em; font-weight: 600; font-family: inherit; }
@@ -1755,6 +1790,7 @@ body.fav-dragging, body.fav-dragging * { cursor: grabbing !important; }
 .drop-line::before { content: ""; position: absolute; left: -4px; top: -3px; width: 8px; height: 8px; box-sizing: border-box; border-radius: 50%; border: 2px solid var(--accent); background: var(--sheet-bg); }
 /* the note menu (popups.js noteMenu): a row of colours, a row of headings, then actions */
 .note-menu { width: min(256px, calc(100vw - 16px)); max-height: calc(100vh - 16px); overflow-y: auto; padding: 4px; }
+.pop.note-menu { border-radius: var(--note-r); } /* (its filter box sits 4px inside: the two corners share a centre) */
 .nm-row { display: flex; justify-content: space-between; align-items: center; gap: 3px; padding: 3px 4px 4px; }
 .note-menu .nm-row button { display: grid; place-items: center; flex: none; padding: 0; border: 0; cursor: pointer; }
 .note-menu .nm-row button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -1767,14 +1803,14 @@ body.fav-dragging, body.fav-dragging * { cursor: grabbing !important; }
 .note-menu .nm-none, .note-menu .nm-none:hover, .note-menu .nm-none:focus-visible { position: relative; background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--line); }
 .note-menu .nm-none[aria-checked="true"] { box-shadow: inset 0 0 0 1.5px var(--line), 0 0 0 2px var(--surface), 0 0 0 4px var(--ink-soft); }
 .note-menu .nm-none::after { content: ""; position: absolute; left: calc(50% - .75px); top: 3px; bottom: 3px; width: 1.5px; background: var(--ink-faint); transform: rotate(45deg); }
-.note-menu .nm-h { width: 26px; height: 23px; border-radius: var(--r-m); font: 600 var(--fs-small)/1 "IBM Plex Sans", system-ui, sans-serif; color: var(--ink-soft); background: none; }
+.note-menu .nm-h { width: 26px; height: 23px; border-radius: var(--r-m); font: 600 var(--fs-small)/1 var(--font-ui); color: var(--ink-soft); background: none; }
 .note-menu .nm-h small { font-size: .78em; font-weight: 600; }
 .note-menu .nm-h s { text-decoration-thickness: 1.5px; }
 .note-menu .nm-h:hover { background: var(--surface-2); color: var(--ink); }
 .note-menu .nm-h[aria-checked="true"] { background: var(--accent-tint); color: var(--ink); }
 .nm-sep { height: 1px; margin: 3px 6px; background: var(--line-soft); }
 /* a laptop: compact rows (a phone: finger-sized, below) */
-.note-menu .nm-item { display: flex; align-items: baseline; gap: 12px; padding: 4px 8px; font-size: var(--fs-ui); line-height: 1.35; border-radius: var(--menu-in-r, var(--r-m)); }
+.note-menu .nm-item { display: flex; align-items: baseline; gap: 12px; padding: var(--note-pad); font-size: var(--fs-ui); line-height: 1.35; border-radius: var(--menu-in-r, var(--r-m)); }
 .nm-l { flex: 1; }
 .nm-item[aria-checked="true"] .nm-l::after { content: "  ✓"; white-space: pre; color: var(--accent); font-weight: 600; }
 .nm-hint { font-size: var(--fs-small); color: var(--ink-faint); text-align: right; }
@@ -1796,7 +1832,7 @@ body.fav-dragging, body.fav-dragging * { cursor: grabbing !important; }
 /* (Build 62, a phone) the small button beside the filter that opens the colours and headings: the note's
    colour as a dot (a ring when it has none) and an H; pressed, the panel slides open under the filter */
 .note-menu .nm-style-btn { display: flex; align-items: center; justify-content: center; gap: 3px; flex: none; order: -1; width: 44px; height: 36px; margin: 2px 0 2px 4px; padding: 0; border: 1px solid var(--line); border-radius: var(--r-m); background: var(--bg); color: var(--ink-soft); cursor: pointer; }
-.note-menu .nm-style-btn b { font: 600 var(--fs-sub)/1 "IBM Plex Sans", system-ui, sans-serif; }
+.note-menu .nm-style-btn b { font: 600 var(--fs-sub)/1 var(--font-ui); }
 .note-menu .nm-style-btn[aria-expanded="true"] { background: var(--accent-tint); border-color: var(--accent); color: var(--ink); }
 .nm-style-dot { width: 12px; height: 12px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--ink-faint); }
 .nm-style-dot.on { background: var(--sw); box-shadow: inset 0 0 0 1px rgba(0,0,0,.14); }
@@ -1892,7 +1928,7 @@ body.fav-dragging, body.fav-dragging * { cursor: grabbing !important; }
   border: var(--fab-border, 1px solid color-mix(in srgb, var(--ink) 9%, transparent));
   box-shadow: var(--fab-shadow, 0 4px 14px -5px rgba(0,0,0,.32), 0 1px 3px rgba(0,0,0,.1));
   -webkit-backdrop-filter: var(--glass); backdrop-filter: var(--glass);
-  transition: opacity .26s cubic-bezier(.32, .72, 0, 1), transform var(--press-ms, .26s) var(--soft, cubic-bezier(.32, .72, 0, 1));
+  transition: opacity var(--bar-ms) var(--bar-ease), transform var(--press-ms, var(--bar-ms)) var(--soft, var(--bar-ease));
 }
 #addnote svg { width: 26px; height: 26px; stroke-width: 2.3; } /* the logo's pen line in the ink (--fab-ink), its spark red */
 #addnote .fab-spark { fill: var(--spark, #FF4B2B); stroke: none; }
@@ -1903,19 +1939,21 @@ body.fav-dragging, body.fav-dragging * { cursor: grabbing !important; }
    a list take the tint (rows never shrink); it goes again as the finger lifts. */
 #topbar button:active:not(:disabled), #histbar button:active:not(:disabled), .icon-btn:active { background: var(--accent-tint); color: var(--ink); opacity: .7; }
 .nav a:active, .side-list a:active { background: var(--accent-tint); color: var(--ink); }
-#topbar button, #histbar button, .icon-btn, .nav a, .side-list a { transition: background-color .12s cubic-bezier(.23, 1, .32, 1), opacity .12s cubic-bezier(.23, 1, .32, 1), scale var(--press-ms, .34s) var(--soft, cubic-bezier(.45, 0, .2, 1)); }
-/* a glass look: a button gives a little under the finger (--press), then swells back slowly past its size and settles */
+#topbar button, #histbar button, .icon-btn, .nav a, .side-list a { transition: background-color .12s cubic-bezier(.23, 1, .32, 1), opacity .12s cubic-bezier(.23, 1, .32, 1), scale var(--press-ms, var(--slide-ms)) var(--soft, var(--slide-ease)); }
+/* a glass look and Starling: a button gives a little under the finger (--press), then swells back slowly past its size and settles */
 #topbar button:active:not(:disabled), #histbar button:active:not(:disabled), .icon-btn:active { scale: var(--press); background: var(--press-bg, var(--accent-tint)); transition-duration: .12s; }
-/* a glass look: one highlight that glides from the last place to this one (the page moves nothing else).
+/* a glass look and Starling: one highlight that glides from the last place to this one (the page moves nothing else).
    shortcut: needs CSS anchor-scope (Chrome 131); an older WebView keeps the highlight that jumps */
 @supports (anchor-scope: --here) {
   .nav { position: relative; isolation: isolate; anchor-scope: --here; }
-  .nav a[aria-current="page"] { anchor-name: --here; background: var(--here-bg); }
+  .nav a[data-was] { anchor-name: --here; } /* (App.here: the row it is on, or was last on: it fades in and out there) */
+  .nav a[aria-current="page"] { background: var(--here-bg); }
   .nav::before { content: var(--pill-on); position: absolute; z-index: -1; position-anchor: --here; left: 0; right: 0; top: anchor(top, 0px); bottom: anchor(bottom, 0px);
     border-radius: var(--r-xl); background: var(--accent-tint); box-shadow: var(--pill-shadow); }
   /* (the edge it moves towards goes first and the other follows: it stretches on the way, like a drop) */
-  @media (prefers-reduced-motion: no-preference) { .nav::before { transition: top var(--lag-top, .5s) var(--soft, ease), bottom var(--lag-foot, .5s) var(--soft, ease), opacity .2s ease; }
-    .nav[data-go="down"] { --lag-top: .72s; } .nav[data-go="up"] { --lag-foot: .72s; } }
+  @media (prefers-reduced-motion: no-preference) { .nav::before { transition: opacity .2s ease; }
+    .nav[data-go]::before { transition: top var(--lag-top, var(--go-ms, .5s)) var(--soft, var(--slide-ease)), bottom var(--lag-foot, var(--go-ms, .5s)) var(--soft, var(--slide-ease)), opacity .2s ease; }
+    .nav[data-go="down"] { --lag-top: var(--lag-ms, .72s); } .nav[data-go="up"] { --lag-foot: var(--lag-ms, .72s); } }
   .nav:not(:has([aria-current="page"]))::before { opacity: 0; }
 }
 #addnote.away { opacity: 0; transform: translateY(10px) scale(.9); pointer-events: none; }
@@ -1947,7 +1985,7 @@ body.fav-dragging, body.fav-dragging * { cursor: grabbing !important; }
    text ... too many bezels"): one thin soft edge, a lighter shadow, small corners, rows close to their words
    (28px on a laptop, 34px on a phone), smaller icons; and no empty first row when the menu opens leftward
    out of a ⋯ at the right: the copy of the ⋯ sits in the first row's free right end instead. */
-.pop.menu:not(.note-menu) { padding: 3px; border-radius: var(--menu-r); border-color: var(--menu-line); box-shadow: var(--menu-shadow); min-width: 176px; }
+.pop.menu:not(.note-menu) { padding: var(--menu-pad); border-radius: var(--menu-r); border-color: var(--menu-line); box-shadow: var(--menu-shadow); min-width: 176px; }
 .pop.menu:not(.note-menu) button { padding: 5px 8px; border-radius: var(--menu-in-r, var(--r-m)); line-height: 1.3; font-size: var(--fs-ui); }
 .pop.menu:not(.note-menu) button.m-icon { gap: 8px; }
 .pop.menu:not(.note-menu) .m-ic { opacity: .65; }
@@ -1992,24 +2030,33 @@ body.fav-dragging, body.fav-dragging * { cursor: grabbing !important; }
 @media (prefers-reduced-motion: no-preference) {
   @keyframes pop-in { from { opacity: 0; } }
   @keyframes rise-in { from { opacity: 0; transform: var(--rise-from, translateY(7px)); } }
-  .pop { animation: pop-in .26s cubic-bezier(.22, 1, .36, 1); }
+  .pop { animation: pop-in var(--open-ms) var(--open-ease); }
   /* Dec 12 (his note of Dec 2: opening and closing the references "is jittery"): the small buttons at the
      right end of a references heading fade in as its box slides open (Linked: while it slides open, app.js
      foldableRefs .acts-in; Unlinked: when the mentions are there), instead of being there at once */
   :root:not([data-motion="off"]) .sec.acts-in.slide-real > .sec-h .ref-acts,
-  :root:not([data-motion="off"]) .sec.unlinked > .sec-h > .ref-acts { animation: pop-in .34s cubic-bezier(.45, 0, .2, 1); }
+  :root:not([data-motion="off"]) .sec.unlinked > .sec-h > .ref-acts { animation: pop-in var(--slide-ms) var(--slide-ease); }
   @keyframes dim-in { from { background-color: transparent; } }
   @keyframes dim-out { to { background-color: transparent; } }
-  #search:not([hidden]), .modal-back { animation: var(--dim-in) .26s cubic-bezier(.22, 1, .36, 1); }
+  #search:not([hidden]), .modal-back { animation: var(--dim-in) var(--open-ms) var(--open-ease); }
   /* (Build 41: one feel for all, dom.js OPEN_MS/CLOSE_MS/EASE/CLOSE_EASE: opening 0.26 s, closing 0.21 s) */
-  #search:not([hidden]) .search-box, .modal-back > .modal { animation: rise-in var(--soft-ms, .26s) var(--soft, cubic-bezier(.22, 1, .36, 1)); }
+  #search:not([hidden]) .search-box { animation: rise-in var(--soft-ms, var(--open-ms)) var(--soft, var(--open-ease)), var(--halo); }
+  .modal-back > .modal { animation: rise-in var(--soft-ms, var(--open-ms)) var(--soft, var(--open-ease)); }
+  /* a light that goes once round the search box as it opens, then fades (--halo; a soft shadow in three places) */
+  @keyframes halo {
+    0% { box-shadow: var(--halo-rest), 0 0 0 0 transparent, 0 0 0 0 transparent, 0 0 0 0 transparent; }
+    25% { box-shadow: var(--halo-rest), -16px -4px 30px -6px var(--halo-a), -4px 14px 30px -8px var(--halo-b), -18px 8px 34px -10px var(--halo-c); }
+    50% { box-shadow: var(--halo-rest), 6px -14px 30px -6px var(--halo-a), -16px 2px 30px -8px var(--halo-b), 4px -18px 34px -10px var(--halo-c); }
+    75% { box-shadow: var(--halo-rest), 16px 6px 30px -6px var(--halo-a), 4px -14px 30px -8px var(--halo-b), 18px 2px 34px -10px var(--halo-c); }
+    100% { box-shadow: var(--halo-rest), 0 10px 34px -10px transparent, 14px 0 30px -8px transparent, 6px 14px 34px -10px transparent; }
+  }
   /* Closing (Build 38, he asked: leave the way it came, a little quicker than it came): a copy of what
      closed (dom.js fadeAway: .fading, in a shadow root of its own) fades out over the page and goes. */
   @keyframes pop-out { to { opacity: 0; } }
   @keyframes sink-out { to { opacity: 0; transform: translateY(5px); } }
-  .fading { pointer-events: none !important; animation: pop-out .21s cubic-bezier(.32, .72, 0, 1) forwards; }
-  .modal-back.fading, .search-ghost { animation: var(--dim-out) .21s cubic-bezier(.32, .72, 0, 1) forwards; }
-  .search-ghost .search-box, .modal-back.fading > .modal { animation: sink-out .21s cubic-bezier(.32, .72, 0, 1) forwards; }
+  .fading { pointer-events: none !important; animation: pop-out var(--close-ms) var(--close-ease) forwards; }
+  .modal-back.fading, .search-ghost { animation: var(--dim-out) var(--close-ms) var(--close-ease) forwards; }
+  .search-ghost .search-box, .modal-back.fading > .modal { animation: sink-out var(--close-ms) var(--close-ease) forwards; }
 }
 /* Build 41: pop-ups that open out of their button (popups.js openFrom): no fade of their own (they grow,
    dom.js grow); from a small button the first line is that button's icon, a copy exactly over it (and a
@@ -2111,6 +2158,9 @@ html[data-motion="off"] .fading { display: none !important; }
     [data-go="right"] { --lag-l: .8s; } [data-go="left"] { --lag-r: .8s; }
   }
 } }
+html[data-motion="off"] .inplace .search-box { animation: none !important; } /* (over its --halo) */
+html[data-motion="off"] { --press: 1; --btn-give: 1; }
+@media (prefers-reduced-motion: reduce) { html[data-skin] { --press: 1; --btn-give: 1; } }
 .fade-host { position: fixed; inset: 0 auto auto 0; width: 0; height: 0; z-index: 80; pointer-events: none; }
 
 /* the faint "+" after a page's (or day's) last note: a click adds a note there (Outline.addEnd; he
@@ -2268,9 +2318,9 @@ html[data-motion="off"] .fading { display: none !important; }
 .missing-box .kind[data-kind="pdf"] { background: var(--accent-tint, var(--line-soft)); }
 /* Show attachments on this page (Build 48, attach.js): the notes linking to files in assets lit, the
    current one more strongly; a small bar floating at the bottom with the count and ↑ / ↓ */
-#attbar { position: fixed; z-index: 40; left: 50%; bottom: 18px; transform: translateX(-50%); width: min(470px, calc(100vw - 24px)); font-family: "IBM Plex Sans", system-ui, sans-serif; font-size: var(--fs-ui); line-height: 1.3; }
+#attbar { position: fixed; z-index: 40; left: 50%; bottom: 18px; transform: translateX(-50%); width: min(470px, calc(100vw - 24px)); font-family: var(--font-ui); font-size: var(--fs-ui); line-height: 1.3; }
 #attbar[hidden] { display: none; }
-#attbar .fb-row { width: 100%; box-shadow: 0 12px 30px -12px rgba(0,0,0,.4); }
+#attbar .fb-row { width: 100%; box-shadow: var(--float-shadow, 0 12px 30px -12px rgba(0,0,0,.4)); }
 #attbar .ab-what { flex: 1; min-width: 0; color: var(--ink-soft); padding: 6px 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #attbar button:disabled { opacity: .4; cursor: default; }
 /* (Build 49: on a phone it sits above the round "+", and above the editing toolbar while typing) */
@@ -2278,8 +2328,8 @@ html[data-motion="off"] .fading { display: none !important; }
   #attbar { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
   html.tb-on #attbar { bottom: calc(53px + env(safe-area-inset-bottom, 0px)); }
 }
-.blk.att-hit > .bc { background: var(--accent-tint); box-shadow: inset 2px 0 0 color-mix(in srgb, var(--accent) 45%, transparent); }
-.blk.att-cur > .bc { box-shadow: inset 3px 0 0 var(--accent); }
+.blk.att-hit > .bc { background: var(--accent-tint); box-shadow: inset var(--sel-bar) 0 0 color-mix(in srgb, var(--accent) 45%, transparent); }
+.blk.att-cur > .bc { box-shadow: inset calc(var(--sel-bar) * 1.5) 0 0 var(--accent), var(--cur-ring); }
 
 /* ---------- the optional AI (Build 51): Settings → AI and Polish note (ui/ai.js, ui/polish.js) ----------
    Sleek, as he asked (Nov 18): hairlines, no frames of its own, one filled button (Keep, the look's
@@ -2322,7 +2372,7 @@ html:not(.ai-on) #toolbar [data-t="polish"], html:not(.ai-on) .pz-spark { displa
 /* (the Suggest links bar sits above its list, Dec 9: the room goes under it, toward the list) */
 .pz-bar.pz-top { margin: 4px 0 8px; }
 /* Changes: opens under the buttons and moves the notes below down (smoothly), old words struck */
-.pz-diff { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .34s cubic-bezier(.45, 0, .2, 1); }
+.pz-diff { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--slide-ms) var(--slide-ease); }
 .pz-diff.open { grid-template-rows: 1fr; }
 .pz-diff > div { overflow: hidden; }
 .pz-diff.open > div { margin-top: 6px; padding: 2px 0 2px 10px; border-left: 1px solid var(--line); font-size: var(--fs-sub); white-space: pre-wrap; }

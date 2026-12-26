@@ -383,10 +383,11 @@ write('pages/Phone menu.md', '- a note with kids\n\t- kid one\n\t- kid two\n- ne
     const all = [];
     const walk = (list) => { for (const r of list) { if (r.cssRules) walk(r.cssRules); if (r.selectorText) all.push([r.selectorText, r.style.transition]); } };
     for (const sh of document.styleSheets) { try { walk(sh.cssRules); } catch { /* another site's sheet */ } }
-    const of = (sel) => all.filter(([t]) => t === sel).map(([, v]) => v).filter(Boolean);
+    const cs = getComputedStyle(document.documentElement);
+    const of = (sel) => all.filter(([t]) => t === sel).map(([, v]) => v.replace(/var\((--[\w-]+)\)/g, (_, k) => cs.getPropertyValue(k).trim())).filter(Boolean);
     return { side: of('html.sliding #side'), drawer: of('body.drawer #side') };
   });
-  const gentle = (v) => /0\.34s/.test(v) && /cubic-bezier\(0\.45, 0, 0\.2, 1\)/.test(v);
+  const gentle = (v) => /\.34s/.test(v) && /cubic-bezier\(0?\.45, 0, 0?\.2, 1\)/.test(v);
   check(rules.side.length > 0 && rules.side.every(gentle), 'the laptop sidebar slides in .34s on the gentle curve', JSON.stringify(rules.side));
   check(rules.drawer.length > 0 && rules.drawer.every(gentle), 'the phone drawer slides in .34s on the gentle curve', JSON.stringify(rules.drawer));
   check(errors.length === 0, 'no errors', errors.join(' | '));

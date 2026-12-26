@@ -142,13 +142,88 @@ export const SLASH_ICON = {
  * (html[data-motion="off"], boot.js before the first paint). */
 /** Build 41 (he asked: one feel for everything that opens and closes): opening settles gently without
  *  feeling abrupt; closing moves softly back into its button. app.css has the same numbers. */
-export const OPEN_MS = 260, CLOSE_MS = 210, EASE = 'cubic-bezier(.22, 1, .36, 1)', CLOSE_EASE = 'cubic-bezier(.32, .72, 0, 1)';
+export let OPEN_MS = 260, CLOSE_MS = 210, EASE = 'cubic-bezier(.22, 1, .36, 1)', CLOSE_EASE = 'cubic-bezier(.32, .72, 0, 1)';
 /** Build 62 (he asked, Nov 27: "Anything that is drastic, sudden, or jittery is unrelaxing. I want the
  *  experience to be relaxing and pleasurable."): things that slide open or shut in the page (notes,
  *  references, days, the filter bar, the quiet days) take a little longer, and start and end gently
  *  (ease in and out), instead of the quick start of EASE. 0.34 s open, 0.28 s shut (Dec 21; the curve
  *  stays the gentle one, his word Dec 21: "ok" to keeping it). */
-export const SLIDE_OPEN_MS = 340, SLIDE_CLOSE_MS = 280, SLIDE_EASE = 'cubic-bezier(.45, 0, .2, 1)';
+export let SLIDE_OPEN_MS = 340, SLIDE_CLOSE_MS = 280, SLIDE_EASE = 'cubic-bezier(.45, 0, .2, 1)';
+/** A look can move in its own time (skins.css --open-ms, --slide-ease…): read when the look shows
+ *  (App.showSkin), so what the script moves and what app.css moves keep the same times. */
+export function wearMotion() {
+  const cs = getComputedStyle(document.documentElement), ms = (k) => Math.round(parseFloat(cs.getPropertyValue(k)) * 1000), ease = (k) => cs.getPropertyValue(k).trim();
+  if (!ms('--open-ms')) return; // (the styles aren't there: as they were)
+  [OPEN_MS, CLOSE_MS, SLIDE_OPEN_MS, SLIDE_CLOSE_MS] = ['--open-ms', '--close-ms', '--slide-ms', '--shut-ms'].map(ms);
+  [EASE, CLOSE_EASE, SLIDE_EASE] = ['--open-ease', '--close-ease', '--slide-ease'].map(ease);
+}
+/** The panes that have a light, and whether it is on its way. */
+const lights = new Map();
+/** Where a page's light sits (--sky-from, --sky-to, --sky-h): from after its name, or above a long one, to the right end
+ *  of the words' column, short of the page's buttons (on a phone, of the top bar's). None on a screen that is a list (a
+ *  title of its own, no note under it). Measured again when the pane changes size. Returns where the light rests (--sky-x). */
+function room(el) {
+  const box = el.getBoundingClientRect(), zoom = box.width / el.offsetWidth || 1, name = el.querySelector('.page-title'), row = name?.closest('.title-row, .day-head'), words = document.createRange();
+  if (name) words.selectNodeContents(name);
+  const b = words.getBoundingClientRect(), left = (/** @type {Element} */ e) => e.getBoundingClientRect().left;
+  if (!row || !b.width) { el.style.setProperty('--sky-h', '0px'); return 55; }
+  const icons = [...row.querySelectorAll('button')].map(left).filter((x) => x > b.left), bar = [...document.querySelectorAll('#topbar button')].filter((e) => /** @type {HTMLElement} */ (e).offsetWidth);
+  const top = box.top + ((parseFloat(getComputedStyle(el, '::before').top) || 0) - el.scrollTop) * zoom, wide = 460 * zoom;
+  let to = Math.min(row.getBoundingClientRect().right, ...icons.map((x) => x - 24)), from = b.right + 16;
+  const beside = to - from >= 180 * zoom;
+  if (!beside) {
+    // (above the name: on a phone that is the top bar, between its buttons)
+    const mid = box.left + box.width / 2;
+    to = Math.min(row.getBoundingClientRect().right, ...bar.map(left).filter((x) => x > mid).map((x) => x - 12));
+    from = Math.max(b.left, ...bar.map((e) => e.getBoundingClientRect().right).filter((x) => x < mid).map((x) => x + 12));
+  }
+  from = Math.max(from, to - wide);
+  const foot = beside ? b.bottom + 14 : row.getBoundingClientRect().top - 2, tall = foot - top; // (whole or not at all: too thin a strip looks torn)
+  for (const [k, v] of Object.entries({ from: from - box.left, to: to - box.left, h: tall < 40 * zoom ? 0 : Math.min(200 * zoom, tall) })) el.style.setProperty(`--sky-${k}`, `${Math.round(v / zoom)}px`);
+  return Math.round((1.5 - (to - 16 * zoom - box.left) / box.width) * 1000) / 10; // (its front is three quarters along a tile two panes wide)
+}
+const watch = new ResizeObserver((all) => all.forEach((e) => { const el = /** @type {HTMLElement} */ (e.target); el.style.setProperty('--sky-x', String(room(el))); }));
+/** The light at the top of a page, in a look that has one (skins.css --sky, --arrive-ms): it runs once across the dots
+ *  and rests with its warm end at the right of the words' column. */
+function light(el) {
+  const cs = getComputedStyle(document.documentElement), ms = parseFloat(cs.getPropertyValue('--arrive-ms')) * 1000, running = lights.get(el);
+  for (const e of lights.keys()) if (!e.isConnected) { lights.delete(e); watch.unobserve(e); }
+  lights.set(el, !!ms && running);
+  if (!ms) { watch.unobserve(el); el.style.removeProperty('--sky-x'); return; } // (no light in this look)
+  const seen = el.style.getPropertyValue('--sky-x'), rest = room(el);
+  watch.observe(el);
+  el.style.setProperty('--sky-x', String(rest));
+  if (running || !motionOn()) return; // (one is on its way: it lands, then drifts to this page's place, below)
+  const run = (from, to, at, time) => {
+    lights.set(el, true);
+    el.animate({ backgroundPosition: [`${from}% 0`, `${to}% 0`] }, { duration: time, easing: cs.getPropertyValue('--arrive-ease').trim(), pseudoElement: '::before' }).finished.catch(() => {}).then(() => {
+      if (!lights.has(el)) return;
+      lights.set(el, false);
+      const now = +el.style.getPropertyValue('--sky-x');
+      if (now && now !== at && motionOn()) run(at, now, now, ms / 2);
+    });
+  };
+  // (the band repeats every two pane widths, 200%: from where it rests it runs on, off the right edge, and in again
+  // from the left; on a pane's first page there is none yet, 155 = just off the left edge)
+  run(seen || 155, seen ? rest - 200 : rest, rest, ms);
+}
+/** Another look is on: its light, if it has one, in every pane. */
+export const relight = () => { for (const el of [...lights.keys()]) if (el.isConnected) light(el); };
+/** A page has opened: its light runs, and its name comes into focus (--title-ms). */
+export function arrive(el) {
+  light(el);
+  const ms = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--title-ms')) * 1000;
+  if (ms && motionOn()) el.querySelector('.page-title')?.animate([{ opacity: 0, filter: 'blur(7px)', transform: 'translateY(8px)' }, { opacity: 1, filter: 'blur(0)', transform: 'none' }], { duration: ms, easing: EASE });
+}
+/** A box was ticked at (x, y): in a look with --ring-ms, a soft ring opens round it once. */
+export function ring(x, y) {
+  const ms = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ring-ms')) * 1000;
+  if (!ms || !motionOn()) return;
+  const r = h('i', 'tick-ring');
+  r.style.left = `${x}px`; r.style.top = `${y}px`;
+  document.body.append(r);
+  r.animate([{ opacity: 0, transform: 'scale(.35)' }, { opacity: .55, offset: .3 }, { opacity: 0, transform: 'scale(1)' }], { duration: ms, easing: SLIDE_EASE }).finished.finally(() => r.remove());
+}
 /** el (fixed on screen) opens out of a spot of it (from: {x, y, w, h} in el's own box, a corner) and grows
  *  to its whole size, its shadow too; back = it folds back into that spot. One movement, no fading
  *  until the very end of folding back (so a pop-up's copy of its button's icon sits exactly on the

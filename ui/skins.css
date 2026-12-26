@@ -136,7 +136,7 @@
   /* glass (the Dew looks): what floats over the notes (menus, search, dialogs, the phone's bars) can be
      see-through with a blur (--glass), float clear of the edges (--float) and lie over a still picture
      (--backdrop). These are the plain looks' values: solid, no blur, nothing floating */
-  --glass: none; --float: 0px; --switch: 0; --backdrop: none; --backdrop-on: none; --backdrop-show: 1; --pill-on: none; --press: 1;
+  --glass: none; --float: 0px; --switch: 0; --backdrop: none; --backdrop-on: none; --backdrop-show: 1; --pill-on: none; --bar-pill: none; --press: 1;
   --pop-bg: var(--surface); --pop-head-bg: var(--surface); --pop-border: 1px solid var(--line); --pop-r: var(--r-xl); --pop-shadow: 0 16px 40px -14px rgba(0,0,0,.4);
   --menu-r: var(--r-l); --menu-line: var(--line-soft); --menu-shadow: 0 6px 22px -10px rgba(0,0,0,.32), 0 0 0 .5px rgba(0,0,0,.04);
   --ac-shadow: 0 12px 30px -12px rgba(0,0,0,.35); --fb-shadow: 0 8px 22px -14px rgba(0,0,0,.4);
@@ -145,6 +145,21 @@
   --drawer-bg: var(--bg); --peek-bg: var(--side-bg); --drawer-shadow: 6px 0 24px -10px rgba(0,0,0,.3);
   --bar-bg: var(--bg); --fade-top: 100%; --fade-h: 18px; --fade-z: auto; --fade-pins: none; --pin-shadow: none; --hint-ink: #757575; --pin-bg: var(--bg); --pin-r: 0px; --pin-top: 0px; --drawer-dim: rgba(0,0,0,.28); --here-bg: var(--accent-tint); --pill-shadow: none; --bar-glass: var(--bg); --liquid: 0;
   --tool-edge: 1px solid var(--line); --tool-r: 0px; --tool-shadow: none;
+  /* times and curves (dom.js wearMotion reads them too; Builds 33, 41 and 62: his "relaxing" ones): what opens and
+     closes, what slides open and shut. A look may take its own (Starling) */
+  --open-ms: .26s; --open-ease: cubic-bezier(.22, 1, .36, 1); --close-ms: .21s; --close-ease: cubic-bezier(.32, .72, 0, 1);
+  --slide-ms: .34s; --shut-ms: .28s; --slide-ease: cubic-bezier(.45, 0, .2, 1);
+  --arrive-ms: 0s; --arrive-ease: ease; --title-ms: 0s; --ring-ms: 0s; --halo: none;
+  /* the window behind the page, the page's own sheet, and a light at its top (Starling); none in the others */
+  --font-ui: "IBM Plex Sans", system-ui, sans-serif; --frame-bg: var(--bg); --pane-bg: transparent; --pane-r: 0px; --pane-gap: 0px; --pane-iso: auto; --pane-clip: visible; --pane-wash: none;
+  --sky-on: none; --sky-h: 0px; --sky: none; --sky-dots: none; --sky-fade: none; --today-ink: none; --today-fill: currentcolor; --bullet-live: var(--bullet);
+  --row-pad: 4px 8px; --icon-w: 1.8; --bar-lift: var(--bar-bg); --bar-fade: var(--bg); --find-wash: transparent; --drawer-r: var(--side-r);
+  --field-hint: #757575; --btn-give: 1; --pins-line: 1px solid var(--line-soft); --pins-shadow: 0 8px 14px -12px rgba(0,0,0,.4); --sel-bar: 2px; --sel-r: var(--r-m); --cur-ring: 0 0 transparent; --callout-bar: 4px;
+  --tbl-lines: collapse; --tbl-edge: 0; --tbl-r: 0; --tbl-clip: visible; --tbl-cell: 1px; --tbl-last: 1px; --tbl-pad: 4px 10px; --row-r: 0px; --row-out: 0px; --tick-gap: 2px;
+  --seg-pad: 0px; --seg-r: 0px; --seg-line: 1px solid var(--line); --tab-line: 2px; --tab-on: var(--surface); --list-top: 0px; --title-ring-r: 0px; --title-ring-off: 2px; --ghost-gap: 0px; --note-pad: 4px 8px;
+  --bar-ms: .26s; --bar-ease: cubic-bezier(.32, .72, 0, 1);
+  --ac-pad: 4px;
+  --note-r: var(--pop-r); --mode-on: var(--surface); --menu-pad: 3px;
   color-scheme: light;
 }
 
@@ -460,7 +475,7 @@
   --body-size: 16px;
   --sheet-bg: transparent; --sheet-border: 0; --sheet-radius: 0; --sheet-shadow: none; --sheet-pad-x: 2px;
   --sheet-page-end: 0; --sheet-divider: 1px solid var(--line); --sheet-gap: 20px; --sheet-pad-top: 0px; --sheet-pad-bottom: 16px; --day-gap: 32px;
-  --float: 8px; --backdrop-on: ""; --pill-on: ""; --bar-bg: transparent; --fade-top: 0; --fade-h: 14px; --fade-z: -2; --fade-pins: block; --pin-shadow: 0 -28px 0 var(--pin-bg), 0 0 0 1px var(--line-soft); --hint-ink: var(--ink-faint); --peek-bg: var(--drawer-bg); --press: .94;
+  --float: 8px; --backdrop-on: ""; --pill-on: ""; --bar-pill: ""; --bar-bg: transparent; --fade-top: 0; --fade-h: 14px; --fade-z: -2; --fade-pins: block; --pin-shadow: 0 -28px 0 var(--pin-bg), 0 0 0 1px var(--line-soft); --hint-ink: var(--ink-faint); --peek-bg: var(--drawer-bg); --press: .94;
   --pop-border: 0; --menu-line: transparent; --dlg-border: 0; --sb-border: 0; --sb-shadow: var(--glass-edge), var(--glass-lift-far); --side-edge: 0; --tool-edge: 0;
   --pop-r: 18px; --menu-r: 14px; --side-r: 18px; --side-peek-r: 18px; --pin-r: 12px; --pin-top: 4px; --tool-r: 24px; --btn-radius: 11px;
   --pop-shadow: var(--glass-edge), var(--glass-lift); --menu-shadow: var(--glass-edge), var(--glass-lift); --ac-shadow: var(--glass-edge), var(--glass-lift);
@@ -545,6 +560,100 @@ html[data-clear="off"][data-skin="dewnight"] { --glass: none; --backdrop: #0F161
 /* a system's own high-contrast colours drop shadows: edges are lines there */
 @media (forced-colors: active) {
   [data-skin="dew"], [data-skin="dewnight"] { --liquid: 0; --soft: ease-out; --pop-border: 1px solid; --dlg-border: 1px solid; --sb-border: 1px solid; --side-edge: 1px solid; --tool-edge: 1px solid; --menu-line: CanvasText; }
+}
+
+/* Starling — a look in the manner of Google's Gemini app (he asked, Dec 25), thinky's own drawing of it: soft blue
+   light, full round shapes, light large titles, and a flock of small dots that light up as a page arrives, then rest.
+   Named after the bird: dark, speckled, blue and violet as it turns. The dots stay above the notes, never behind them
+   (he found a dot grid under the words distracting, Oct 29). Where each value comes from: docs/guide/looks.md */
+[data-skin="starling"], [data-skin="starlingnight"] {
+  --font-body: "Google Sans Flex", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+  --font-ui: var(--font-body); --font-title: var(--font-body); --sec-font: var(--font-body); --weekday-font: var(--font-body); --weekday-style: normal;
+  --title-weight: 400; --title-tracking: -.03em; --title-size: clamp(32px, 5.4vw, 46px);
+  --body-size: 16px; --lh: 1.55; --line-box: 1.55em;
+  /* round: rows and buttons are pills, what floats is 24, the page itself 28 */
+  --r-s: 6px; --r-m: 12px; --r-l: 18px; --r-xl: 24px; --btn-radius: 999px; --props-radius: 14px; --props-pad: 8px 14px;
+  --sheet-bg: transparent; --sheet-border: 0; --sheet-radius: 0; --sheet-shadow: none; --sheet-pad-x: 2px;
+  --sheet-page-end: 0; --sheet-divider: 1px solid var(--line-soft); --sheet-gap: 20px; --sheet-pad-top: 0px; --sheet-pad-bottom: 16px; --day-gap: 36px;
+  /* the page is a rounded sheet on a tinted window; no lines between them */
+  --side-bg: var(--frame-bg); --side-edge: 0; --pane-r: 28px; --pane-gap: 8px; --pane-iso: isolate; --pane-bg: var(--bg); --pane-clip: clip; --bar-bg: transparent;
+  /* rows with more room, thin round icons */
+  --row-pad: 7px 12px; --icon-w: 1.5; --hint-ink: var(--ink-faint);
+  --pop-border: 0; --ac-pad: 6px; --note-r: 16px; --mode-on: var(--accent-tint); --menu-pad: 6px; --menu-r: 20px; --menu-line: transparent; --dlg-border: 0; --sb-border: 0;
+  --menu-shadow: var(--pop-shadow); --ac-shadow: var(--pop-shadow); --dlg-shadow: var(--halo-rest); --sb-shadow: var(--halo-rest); --halo: halo 1.5s linear both;
+  /* what a first pass left native, square or lined: tick boxes, tables, lists, choices, headings held at the top */
+  --tick-look: none; --tick-size: 18px; --tick-r: 6px; --tick-border: var(--check-border); --tick-bg: var(--surface); --tick-drop: -4px; --tick-gap: 8px; --tick-on-line: var(--accent);
+  --tick-on: var(--accent) var(--tick-img) center / 12px no-repeat;
+  --sel-bar: 0px; --sel-r: 4px; --cur-ring: inset 0 0 0 1.5px var(--accent); --callout-bar: 0px; --pins-line: 0; --pins-shadow: 0 10px 12px var(--bg); --tab-line: 0px; --tab-on: var(--accent-tint);
+  --tbl-lines: separate; --tbl-edge: 1px solid var(--line); --tbl-r: 16px; --tbl-clip: hidden; --tbl-cell: 0 0 1px; --tbl-last: 0px; --tbl-pad: 6px 14px;
+  --row-r: 12px; --row-out: 8px; --seg-pad: 3px; --seg-r: 999px; --seg-line: 0; --list-top: 20px; --title-ring-r: 12px; --title-ring-off: 0px; --ghost-gap: 6px; --note-pad: 6px 8px;
+  --tool-edge: 0; --tool-r: 24px 24px 0 0; --tool-shadow: var(--pop-shadow); --float-shadow: var(--pop-shadow); --fb-shadow: var(--pop-shadow); --side-peek-shadow: var(--pop-shadow); --drawer-shadow: var(--pop-shadow); --drawer-dim: var(--scrim); --bar-ms: .4s; --bar-ease: var(--slide-ease);
+  --check-radius: 50%; --bullet-w: 6px; --bullet-h: 6px; --bullet-strength: 60%; --guide-strength: 80%; /* (2.2:1 and 1.2:1, as in every look) */
+  --refgrp-border: 0; --refgrp-radius: 24px; --refgrp-shadow: none; --box-border: 0; --box-radius: 20px;
+  --btn-press: var(--btn-shadow); --btn-press-move: 0px, 0px; --press: .96; --btn-give: .96; --fab-border: 0;
+  /* movement: slower than the other looks, and always "gather, let go, settle" (dom.js wearMotion reads these) */
+  --open-ms: .4s; --open-ease: cubic-bezier(.27, 1.06, .18, 1); --close-ms: .25s; --close-ease: cubic-bezier(.34, .8, .34, 1);
+  --slide-ms: .5s; --shut-ms: .4s; --slide-ease: cubic-bezier(.5, .05, .15, .95);
+  --arrive-ms: 3s; --arrive-ease: cubic-bezier(.4, .1, .3, .95); --title-ms: .7s; --ring-ms: .9s; --here-bg: transparent; --pill-on: ""; --go-ms: .375s; --lag-ms: .575s; --bar-fade: var(--bar-lift);
+  /* the dots: a 2px dot every 8px, lit by a band of colour with a sharp front and a long soft tail */
+  --sky-on: ""; --sky-h: 0px; --sky-dots: radial-gradient(circle, #000 .9px, transparent 1.3px) 0 0 / 8px 8px;
+  --sky-fade: linear-gradient(#000 0, rgba(0,0,0,.8) 45%, transparent 88%);
+  --today-fill: transparent;
+}
+[data-skin="starling"] {
+  --bg: #FFFFFF; --frame-bg: #EEF3FB; --drawer-bg: #F3F7FD; --bar-lift: #E9F0FC; --find-wash: #DFE9FB; --surface: #FFFFFF; --surface-2: rgba(25, 103, 210, .07);
+  --pane-wash: linear-gradient(#DFE9FB, rgba(223, 233, 251, 0));
+  --sky: linear-gradient(100deg, transparent 30%, rgba(172, 135, 235, .5) 46.5%, rgba(49, 134, 255, .8) 61.5%, rgba(8, 137, 160, .8) 69.8%, rgba(255, 110, 72, .85) 73.5%, transparent 75.6%);
+  --ink: #1F1F1F; --ink-soft: #45474D; --ink-faint: #5B6067;
+  --line: #DDE4EE; --line-soft: #E8EDF5;
+  --accent: #1967D2; --accent-ink: #FFFFFF; --accent-tint: #D7E6FF;
+  --link: #1A5DBE; --link-line: rgba(26, 93, 190, .35); --link-deco: 0;
+  --tag-bg: #E9E5FF; --tag-ink: #41288F;
+  --c-note: #1F5FC4; --c-tip: #0F7A4C; --c-important: #6D3FCB; --c-warning: #9C5200; --c-caution: #B3261E;
+  --mark-bg: #FBF3A6; --danger: #B3261E; --danger-tint: #FCE8E6;
+  --edit-bg: #F0F4FA; --guide-ink: #E1E6EC; --bullet-ink: #6E7A8A; --bullet-live: var(--accent); --bullet-ring: #D7E6FF;
+  --quote-bar: #A9C7FA; --icon-ink: #45474D;
+  --btn-bg: #E4EDFB; --btn-border: 1px solid transparent; --btn-shadow: none;
+  --check-border: 1.5px solid #7A8496; --pick-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%2345474D' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); --tick-img: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.4 5 8.8 9.6 3.6' fill='none' stroke='%23FFFFFF' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --box-bg: #F3F6FB; --refgrp-bg: #F3F6FB; --refgrp-line: 1px solid #E1E8F2; --props-bg: rgba(25, 103, 210, .055);
+  --pop-shadow: 0 2px 6px rgba(20, 45, 90, .08), 0 14px 40px -10px rgba(20, 45, 90, .22);
+  --halo-a: rgba(49, 134, 255, .36); --halo-b: rgba(172, 135, 235, .33); --halo-c: rgba(255, 110, 72, .28); --halo-rest: 0 0 0 1px rgba(25, 103, 210, .10), 0 18px 50px -14px rgba(20, 45, 90, .30);
+  --fab-bg: #D7E6FF; --fab-ink: #14315F; --fab-shadow: 0 6px 18px -6px rgba(20, 45, 90, .35);
+  --today-ink: linear-gradient(95deg, #1967D2 10%, #7A45D6 90%);
+  --scrim: rgba(36, 66, 128, .2); --scrim-modal: rgba(36, 66, 128, .26);
+  --logo-tile: #14213D; --logo-ink: #F0F6FF; --logo-spark: #FF6E48;
+}
+[data-skin="starlingnight"] {
+  color-scheme: dark;
+  --c-note: #8AB4F8; --c-tip: #6CC79A; --c-important: #C3A6F5; --c-warning: #E8A65C; --c-caution: #F08A80; --callout-tint: 14%;
+  --hl-yellow: #FACC15; --hl-red: #F87171; --hl-pink: #F472B6; --hl-green: #4ADE80; --hl-blue: #60A5FA; --hl-purple: #C084FC; --hl-gray: #9CA3AF; --hl-tint: 24%;
+  --bg: #0D0E12; --frame-bg: #17181D; --drawer-bg: #17181D; --bar-lift: #14192A; --find-wash: #101C3A; --surface: #1F2025; --surface-2: rgba(174, 203, 250, .09);
+  --pane-wash: linear-gradient(#101C3A, rgba(16, 28, 58, 0));
+  --sky: linear-gradient(100deg, transparent 30%, rgba(172, 135, 235, .4) 46.5%, rgba(78, 140, 255, .65) 61.5%, rgba(24, 178, 178, .65) 69.8%, rgba(255, 126, 92, .7) 73.5%, transparent 75.6%);
+  --ink: #E7E6EA; --ink-soft: #B9BFC9; --ink-faint: #9BA2AD;
+  --line: #2F3138; --line-soft: #23252B;
+  --accent: #AECBFA; --accent-ink: #0B1B38; --accent-tint: #1D2C5E;
+  --link: #A8C7FA; --link-line: rgba(168, 199, 250, .4); --link-deco: 0;
+  --tag-bg: #2A2450; --tag-ink: #D5C8FF;
+  --mark-bg: #4A4015; --find-bg: rgba(255, 196, 0, .2); --danger: #F2B8B5; --danger-tint: #3E2625; --danger-ink: #3A1210;
+  --bullet-strength: 48%; --guide-strength: 65%; --edit-bg: #1B1C21; --guide-ink: #2A2C33; --bullet-ink: #858D9B; --bullet-live: #8AB4F8; --bullet-ring: #2B3658;
+  --quote-bar: #41578A; --icon-ink: #C4C9D2;
+  --btn-bg: #24262D; --btn-border: 1px solid transparent; --btn-shadow: none;
+  --check-border: 1.5px solid #858D9B; --pick-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%23C4C9D2' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); --check-tick: #0B1B38; --tick-img: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.4 5 8.8 9.6 3.6' fill='none' stroke='%230B1B38' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --box-bg: #17181D; --refgrp-bg: #17181D; --refgrp-line: 1px solid #26282F; --props-bg: rgba(174, 203, 250, .07);
+  --pop-shadow: 0 0 0 1px rgba(174, 203, 250, .07), 0 18px 50px -10px rgba(0, 0, 0, .75);
+  --halo-a: rgba(78, 140, 255, .4); --halo-b: rgba(172, 135, 235, .33); --halo-c: rgba(255, 126, 92, .3); --halo-rest: 0 0 0 1px rgba(174, 203, 250, .10), 0 20px 60px -14px rgba(0, 0, 0, .85);
+  --fab-bg: #1D2C5E; --fab-ink: #DCE7FF; --fab-shadow: 0 8px 22px -6px rgba(0, 0, 0, .7);
+  --today-ink: linear-gradient(95deg, #8AB8FF 10%, #C9ACFA 90%);
+  --scrim: rgba(3, 5, 12, .6); --scrim-modal: rgba(3, 5, 12, .66);
+  --logo-tile: #E7EEFB; --logo-ink: #14213D; --logo-spark: #FF6E48;
+}
+/* a phone: the page is the whole screen, so no sheet */
+@media (max-width: 860px) { [data-skin="starling"], [data-skin="starlingnight"] { --pane-r: 0px; --pane-gap: 0px; --frame-bg: var(--bg); --drawer-r: 0 28px 28px 0; --list-top: 6px;
+  --sky-fade: linear-gradient(transparent 0, #000 22px, rgba(0,0,0,.8) 55%, transparent 92%); } }
+/* more contrast, or the system's own colours: no light, plain words, firm edges */
+@media (prefers-contrast: more), (forced-colors: active) {
+  [data-skin="starling"], [data-skin="starlingnight"] { --sky-on: none; --pane-wash: none; --today-fill: currentcolor; --today-ink: none; --ink-soft: var(--ink); --ink-faint: var(--ink); --line: var(--ink-soft); --pop-border: 1px solid var(--ink-soft); --dlg-border: 1px solid var(--ink-soft); --btn-border: 1px solid var(--ink-soft); }
 }
 
 /* Settings → Look → Page links (this device only; App.applyTextStyle and boot.js set html[data-links]):

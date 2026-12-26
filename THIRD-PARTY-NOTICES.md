@@ -7,6 +7,7 @@ which keep their own licences.
 
 Bundled in `ui/fonts/`:
 - **Inter**, Copyright (c) 2016 The Inter Project Authors.
+- **Google Sans Flex**, Copyright 2025 The Google Sans Flex Project Authors.
 - **IBM Plex Sans** and **IBM Plex Mono**, Copyright (c) 2017 IBM Corp., with Reserved Font Name "Plex".
 - **Newsreader**, Copyright 2020 The Newsreader Project Authors.
 - **Bricolage Grotesque**, Copyright 2022 The Bricolage Grotesque Project Authors.
