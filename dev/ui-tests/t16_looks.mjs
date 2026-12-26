@@ -37,7 +37,7 @@ function decode(buf) {
   return { w, h, px: (x, y) => [...out.subarray(y * stride + x * ch, y * stride + x * ch + 3)] };
 }
 
-const LOOKS = ['plain', 'plainnight', 'plainteal', 'calm', 'night', 'paper', 'sticker', 'stickernight'];
+const LOOKS = ['plain', 'plainnight', 'plainteal', 'calm', 'night', 'paper', 'sticker', 'stickernight', 'dew', 'dewnight'];
 
 // ---------- Grimoire taken out: a saved Grimoire opens as Calm, from the first paint ----------
 let { browser, page, errors } = await open();
@@ -59,7 +59,7 @@ await page.evaluate(() => { for (const k of ['lookMode', 'skinDay', 'skinNight']
 await page.locator('#side [data-a="looks"]').click();
 await sleep(200);
 const listed = await page.evaluate(() => [...document.querySelectorAll('.pop.looks [data-look]')].map((b) => b.dataset.look));
-check(listed.length === 10 && !listed.includes('grimoire') && !listed.includes('calmplain') && !listed.includes('azulejo') && !listed.includes('automaton') && LOOKS.every((l) => listed.includes(l)), 'the Look list has 10 looks (thinky and thinky night added), no Grimoire, Azulejo, Automaton or Calm plain', listed.join(','));
+check(listed.length === 12 && !listed.includes('grimoire') && !listed.includes('calmplain') && !listed.includes('azulejo') && !listed.includes('automaton') && LOOKS.every((l) => listed.includes(l)), 'the Look list has 12 looks (thinky and thinky night added), no Grimoire, Azulejo, Automaton or Calm plain', listed.join(','));
 await page.keyboard.press('Escape');
 
 const look = async (id, hash = '#/page/Thread%20test') => {

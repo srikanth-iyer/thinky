@@ -3,7 +3,8 @@
 
 import { call, today, store } from './api.js';
 import { renderBlock, datesHtml, esc, whenText, pagesIn, PROP_SHOWS, MARK_COLORS, builtinHidden } from './render.js';
-import { h, pageLink, ICON, BRAND, plural, slide, heightOf, motionOn, SLIDE_OPEN_MS, SLIDE_CLOSE_MS, SLIDE_EASE } from './dom.js';
+import { h, pageLink, ICON, BRAND, plural, slide, lively, heightOf, motionOn, SLIDE_OPEN_MS, SLIDE_CLOSE_MS, SLIDE_EASE } from './dom.js';
+import { tick } from './liquid.js';
 import { promptBox, menu } from './popups.js';
 import { makeChips } from './chips.js';
 
@@ -210,7 +211,7 @@ export async function pagesView(app, view) {
       const line = { offset: shut ? 0.85 : 0.15, borderBottomWidth: '0px' };
       li.style.overflow = 'clip'; // (its words are cut off while it is short, not spilled over the next row)
       const kf = shut ? [full, line, none] : [{ ...none, offset: 0 }, line, { ...full, offset: 1 }];
-      const a = li.animate(kf, { duration: shut ? SLIDE_CLOSE_MS : SLIDE_OPEN_MS, easing: SLIDE_EASE, fill: shut ? 'forwards' : 'none' });
+      const a = li.animate(kf, shut ? { duration: SLIDE_CLOSE_MS, easing: SLIDE_EASE, fill: 'forwards' } : lively({ duration: SLIDE_OPEN_MS, easing: SLIDE_EASE }, 90 * lis.length));
       return a.finished.catch(() => {}).then(() => { if (!shut) li.style.overflow = ''; });
     });
     return Promise.all(all);
@@ -237,7 +238,7 @@ export async function pagesView(app, view) {
         // opening: the new rows slide in from nothing, and the new arrow turns down from where the old one was
         const b = again();
         if (b && motionOn() && b.animate) {
-          try { b.animate([{ transform: 'rotate(-90deg)' }, { transform: 'none' }], { duration: SLIDE_OPEN_MS, easing: SLIDE_EASE, pseudoElement: '::before' }); } catch { /* (an older browser: it just points down) */ }
+          try { b.animate([{ transform: 'rotate(-90deg)' }, { transform: 'none' }], { ...lively({ duration: SLIDE_OPEN_MS, easing: SLIDE_EASE }), pseudoElement: '::before' }); } catch { /* (an older browser: it just points down) */ }
         }
         if (b) slideLis(rowsUnder(b.closest('li')), false);
       }
@@ -493,12 +494,13 @@ const HOLD_MS = 450; // a press this long on a phone = right-click (as a dot's)
 export function taskClicks(app, list, tasks, reload) {
   const find = (it) => tasks().find((t) => t.page === it.dataset.page && String(t.line) === it.dataset.line);
   // write a to-do's new words into its file, then show the change
-  const put = async (x, text, open) => {
+  const put = async (x, text, open, box = null) => {
     try {
       const res = await call('save_block', { name: x.page, line: x.line, base: x.text, text });
       if (!res.ok) { app.toast('That to-do changed somewhere else; refreshed the list.'); await reload(); return; }
       if (/^(TODO|LATER) /.test(text) && open) app.toast('Repeating to-do: moved to its next date', 2200);
       app.widgetTasksSoon?.();
+      if (box && /^DONE\b/.test(text) === open) { box.checked = open; if (tick(box)) await new Promise((r) => { setTimeout(r, 600); }); } // (a glass look: the drop fills it before the row goes)
       await app.reloadPage?.(x.page); // the same page open below (Journals) shows the tick too
       await reload();
     } catch (err) { app.toast(String(err)); }
@@ -556,7 +558,7 @@ export function taskClicks(app, list, tasks, reload) {
       e.preventDefault();
       const open = !closed(x);
       const text = open ? await call('task_done', { text: x.text, today: today() }) : x.text.replace(/^(DONE|CANCELED|CANCELLED)/, app.workflow() === 'now' ? 'LATER' : 'TODO');
-      await put(x, text, open);
+      await put(x, text, open, e.target);
       return;
     }
     app.go('page', x.page, { line: x.line });

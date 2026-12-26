@@ -69,7 +69,7 @@ try {
     check(await page.evaluate(() => document.documentElement.dataset.skin) === 'calm', 'opens in the look Calm');
     if (touch) { await page.locator('#topbar button').first().click(); await page.waitForTimeout(600); }
     await page.locator('#side button:has(.look-cur)').click();
-    check(await page.locator('.pop.looks [data-look]').count() === 10, 'the Look menu offers every look');
+    check(await page.locator('.pop.looks [data-look]').count() === 12, 'the Look menu offers every look');
     await page.keyboard.press('Escape');
     const tour = await page.evaluate(async () => JSON.stringify(await (await import('./api.js')).call('page', { name: 'Start here' })));
     check(tour.includes('Welcome!') && !/Where the two work differently|\*\*(Computer|Phone):/.test(tour), 'the tour has no lines for the other kind of device');

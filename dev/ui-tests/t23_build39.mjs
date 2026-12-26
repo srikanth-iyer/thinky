@@ -369,11 +369,12 @@ for (const phone of [false, true]) {
     const L = ([r, g, b]) => { const f = (c) => c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
     const cr = (x, y) => { const [a, b] = [L(x), L(y)].sort((p, q) => p - q); return (b + 0.05) / (a + 0.05); };
     const out = {};
-    for (const id of ['calm', 'thinky', 'thinkynight', 'night', 'paper', 'sticker', 'stickernight', 'plainnight', 'plainteal']) {
+    for (const id of ['calm', 'thinky', 'thinkynight', 'night', 'paper', 'sticker', 'stickernight', 'plainnight', 'plainteal', 'dew', 'dewnight']) {
       const el = document.createElement('div'); el.dataset.skin = id;
-      el.innerHTML = '<i style="background:var(--bullet)"></i><i style="background:var(--sheet-bg)"></i><i style="background:var(--guide)"></i>';
+      el.innerHTML = '<i style="background:var(--bullet)"></i><i style="background:var(--sheet-bg)"></i><i style="background:var(--guide)"></i><i style="background:var(--bg)"></i>';
       document.body.append(el);
-      const [b, s, g] = [...el.children].map((i) => lum(getComputedStyle(i).backgroundColor));
+      const [b, sheet, g, page] = [...el.children].map((i) => lum(getComputedStyle(i).backgroundColor));
+      const s = sheet.a ? sheet : page; // (a glass look's sheet is see-through: the page is under it)
       const over = (c) => c.rgb.map((v, k) => v * c.a + s.rgb[k] * (1 - c.a));
       out[id] = [cr(over(b), s.rgb).toFixed(2), g.a === 0 ? '-' : cr(over(g), s.rgb).toFixed(2)];
       el.remove();

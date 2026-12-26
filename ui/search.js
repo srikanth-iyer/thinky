@@ -6,7 +6,8 @@
 
 import { call, store } from './api.js';
 import { renderBlock, esc } from './render.js';
-import { h, ICON, BRAND, fadeAway, grow, eatThisClick } from './dom.js';
+import { h, ICON, BRAND, fadeAway, grow, eatThisClick, motionOn, spotIn } from './dom.js';
+import { liquidOn, still } from './liquid.js';
 import { keyHtml, keyOf, editingNow, editAgain } from './keys.js';
 // (the command list loads the first time it's opened: Build 39)
 let commands = null;
@@ -223,20 +224,30 @@ export class SearchBox {
       for (const b of document.querySelectorAll('[data-a="search"]')) b.setAttribute('aria-expanded', 'true');
       this.setInPlace(mode === 'search' && !!this.mag);
       this.el.hidden = false;
+      const at = (this.opener?.matches('[data-a="search"]') && this.opener.offsetParent ? this.opener : this.button())?.getBoundingClientRect(); // (before the menu it may be in goes)
       document.body.classList.remove('drawer'); // (opened from the phone's menu: the menu's done)
       this.setMode(mode);
+      this.from = null;
+      still(this.box);
+      this.box.classList.remove('lq-still');
       if (this.inplace) grow(this.box, this.spot());
+      else if (mode === 'search' && motionOn() && liquidOn()) {
+        this.box.classList.toggle('lq-still', !!at);
+        if (at) grow(this.box, this.from = spotIn(this.box, at));
+      } // (a glass look, a phone: a drop leaves the button)
       return;
     }
     this.setMode(mode);
   }
+  /** The bar's search button (a glass look's search leaves it and goes back into it as a drop). */
+  button() { return /** @type {HTMLElement[]} */ ([...document.querySelectorAll('[data-a="search"]')]).find((x) => x.offsetParent && x.offsetWidth < 60); }
   /** Where the magnifier is in the box (it grows out of it and folds back into it). */
   spot(box = this.box) { return { x: 0, y: 0, w: (parseFloat(box.style.getPropertyValue('--ib-w')) || 31) + 2, h: (parseFloat(box.style.getPropertyValue('--ib-h')) || 34) + 2 }; }
   /** cancel: closed without picking (Esc, a click outside): the note that was being edited is again. */
   close(cancel = false) {
     if (!this.isOpen) return;
-    const inplace = this.inplace;
-    fadeAway(this.el, 'search-ghost', inplace ? (g) => { const b = g.querySelector('.search-box'); return b && grow(b, this.spot(b), true); } : null);
+    const inplace = this.inplace, b = this.from && this.button(), from = b && spotIn(this.box, b.getBoundingClientRect());
+    fadeAway(this.el, 'search-ghost', inplace || from ? (g) => { const b = g.querySelector('.search-box'); return b && grow(b, from ?? this.spot(b), true); } : null);
     this.el.hidden = true;
     this.setInPlace(false);
     this.input.blur(); // so the next keys (e.g. "t l") reach the app straight away

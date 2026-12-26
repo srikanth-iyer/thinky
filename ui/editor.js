@@ -8,7 +8,8 @@ import { renderBlock, propsHtml, datesHtml, esc, PROP, MARKERS, hiddenKey, parse
 import { pickDate, caretRect, noteMenu, menu, formBox, confirmBox, slashChoices, pickPage } from './popups.js';
 import { keyOf, keyText } from './keys.js';
 import { hoverSpark, startPolish, startPicture, PICTURE_IN } from './polish.js';
-import { heightOf, keepPlace, motionOn, slide, slideRowList, rowsInMotion, springEase, OPEN_MS, EASE, SLIDE_CLOSE_MS, SLIDE_EASE } from './dom.js';
+import { heightOf, keepPlace, motionOn, slide, slideRowList, rowsInMotion, springEase, lively, OPEN_MS, EASE, SLIDE_OPEN_MS, SLIDE_CLOSE_MS, SLIDE_EASE } from './dom.js';
+import { liquidOn, bud, sink, melt, fan, tick, spotFrom, float, drift, settle } from './liquid.js';
 // the clash screen loads when a clash first shows (Build 39: a faster start)
 const openClash = (...a) => import('./clash.js').then((m) => m.openClash(...a));
 
@@ -709,7 +710,11 @@ export class Outline {
     const div = this.blockDiv(i);
     if (!div) return;
     const old = div.querySelector('.bc, .ed');
-    if (old && old !== this.ta) old.replaceWith(this.viewEl(i));
+    if (old && old !== this.ta) {
+      const now = this.viewEl(i), had = /** @type {HTMLInputElement | null} */ (old.querySelector('.todo')), box = /** @type {HTMLInputElement | null} */ (now.querySelector('.todo'));
+      old.replaceWith(now);
+      if (had && box && had.hasAttribute('checked') !== box.hasAttribute('checked')) tick(box); // (a glass look: a drop fills it, or drains)
+    }
     if (this.pinned?.split(',').includes(String(i))) { this.pinned = null; this.app.pinSoon?.(); }
   }
 
@@ -1552,7 +1557,7 @@ export class Outline {
     this.blocks.splice(lo, hi - lo);
     if (!this.blocks.length) this.blocks.push({ depth: 0, text: '', raw: null });
     if (this.sel) { this.sel = null; this.app.selecting(this, false); }
-    this.render();
+    if (liquidOn()) this.glide(() => this.render()); else this.render();
     this.markDirty();
     if (this.app.active?.cur == null) this.app.active = this;
     return true;
@@ -1624,6 +1629,7 @@ export class Outline {
     this.cur = i;
     this.holdPlus = true; // (the "+" at the top stays as it is while writing: endPlus)
     this.autosize();
+    if (liquidOn()) this.tall = { ta, h: ta.offsetHeight }; // (typed: whether it grew a line)
     ta.focus({ preventScroll: true });
     const pos = caret === 'end' ? contentEnd(shown) : Math.min(caret, shown.length);
     ta.setSelectionRange(pos, pos);
@@ -1679,7 +1685,27 @@ export class Outline {
     if (!this.ta || this.cur === null) return;
     this.blocks[this.cur].text = joinHidden(this.ta.value, this.hiddenLines);
     this.autosize();
+    if (liquidOn()) { // (a glass look: a new line in this note, or one less, and what's below follows slowly)
+      const h = this.ta.offsetHeight, was = this.tall?.ta === this.ta ? this.tall.h : h;
+      this.tall = { ta: this.ta, h };
+      if (h !== was && motionOn()) {
+        const below = this.after();
+        for (let j = this.cur + 1; j < this.end; j++) { const d = this.divs[j]; if (!d || d.hidden) continue; if (d.getBoundingClientRect().top > innerHeight + 60) break; below.push(d); }
+        for (const el of below) float(el, 0, was - h);
+      }
+    }
     this.markDirty();
+  }
+  /** What follows these notes on the page, near the screen: the "+", the references, the next days. */
+  after() {
+    const out = [];
+    for (let e = /** @type {Element} */ (this.el); e.parentElement && !e.matches('main, #main, .pane, body'); e = e.parentElement) {
+      for (let n = e.nextElementSibling; n; n = n.nextElementSibling) {
+        if (!n.getClientRects().length || n.getBoundingClientRect().top > innerHeight + 60) continue;
+        if (!/absolute|fixed|sticky/.test(getComputedStyle(n).position)) out.push(/** @type {HTMLElement} */ (n));
+      }
+    }
+    return out;
   }
 
   /** Typing, before it lands. As in Logseq (editor.cljs autopair; letters from an input method or
@@ -2230,6 +2256,8 @@ export class Outline {
       this.blocks.splice(i, 0, { depth: b.depth, text: '', raw: null });
       this.joinList(i, i + 1); // (in a number list, the new note is numbered too, as in Logseq)
       this.reflow(i + 1, 0);
+      const el = this.dotOf(i + 1);
+      if (el && this.dotOf(i)) fan(this.dotOf(i), [{ x: 0, y: heightOf(this.divs[i]), el }]); // (a glass look: this note's dot drops out of the new one's)
       return;
     }
     // properties and dates after the caret stay with this block; text moves to the new one
@@ -2245,7 +2273,15 @@ export class Outline {
     else { at = this.subtreeEnd(i); depth = b.depth; }
     this.blocks.splice(at, 0, { depth, text: moving, raw: null });
     this.joinList(at, at + 1);
+    const mark = liquidOn() && moving.trim() && this.ta ? caretRect(this.ta, cEnd) : null; // (where the words that go to the new note are now)
     this.reflow(at, 0);
+    if (mark && this.ta && motionOn()) { // (a glass look: they float there from where they were)
+      const r = caretRect(this.ta, 0), z = zoomOf(this.el);
+      if (Math.abs(caretRect(this.ta, this.ta.value.length).top - r.top) < 4 && Math.abs(mark.left - r.left) < 240) float(this.ta, (mark.left - r.left) / z, (mark.top - r.top) / z);
+      else this.ta.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, easing: 'ease-in' }); // (from far off, or set anew in several lines: at their place, as the rest makes room)
+    }
+    const dot = this.dotOf(at), src = this.dotOf(i);
+    if (dot && src) bud(dot, spotFrom(dot, src), src); // (a glass look: the new dot drops out of this one's)
   }
 
   /** Dec 21 (he asked for movement with an organic, natural feel; his own rule: the rest of the page
@@ -2258,7 +2294,8 @@ export class Outline {
    *  still on screen, when this.blocks was reordered before glide (Move up or down, a drop): without it
    *  each row would be measured as the note now in its place, and nothing would glide. Only rows near the screen. */
   glide(change, { spring = false, dropped = null, was = null } = {}) {
-    if (!motionOn() || !this.el.animate) { this.glidePrep?.(); this.glidePrep = null; return change(); }
+    if (this.gliding || !motionOn() || !this.el.animate) { this.glidePrep?.(); this.glidePrep = null; return change(); }
+    if (liquidOn()) return this.flow(change, { dropped, was });
     const vh = innerHeight;
     // (measured from the notes' own top left, so a page that scrolls as the move ends doesn't slide every row)
     // (by the row's words, or the box typing in it: not its last child, which can be the AI ✦ at its right end)
@@ -2294,6 +2331,55 @@ export class Outline {
       d.animate([{ transform: `translate(${dx / z}px, ${dy / z}px)` }, { transform: 'none' }], timing);
     }
     return out;
+  }
+  /** glide() in a glass look, and what every added or removed note goes through there (reflow): each row, and what
+   *  follows the notes on the page, is drawn where it was and drifts to its new place (liquid.js float), carrying on
+   *  at its own speed if it was still drifting. First everything is measured, then everything is moved: long pages
+   *  stay quick. What would travel more than FAR goes at once. */
+  flow(change, { dropped = null, was = null } = {}) {
+    const FAR = 240, vh = innerHeight, z = zoomOf(this.el);
+    const words = (d) => d.querySelector(':scope > .bc, :scope > textarea.ed') ?? d;
+    // (from the notes' own top left, so a page that scrolls meanwhile isn't a movement; without the drift itself)
+    const place = (el, o, w = el) => { const r = w.getBoundingClientRect(), f = drift(el), g = w === el ? { x: 0, y: 0 } : drift(w); return { x: r.left - o.left - (f.x + g.x) * z, y: r.top - o.top - (f.y + g.y) * z }; };
+    const rows = (up, down, take) => {
+      for (const d of this.divs ?? []) {
+        if (!d || d.hidden || !d.isConnected) continue;
+        const r = d.getBoundingClientRect();
+        if (r.top > vh + down) break;
+        if (r.bottom > -up) take(d);
+      }
+    };
+    let o = this.el.getBoundingClientRect();
+    const had = new Set((this.divs ?? []).map((d) => d?.note)), before = new Map(), rest = this.after().map((el) => ({ el, y: place(el, o).y }));
+    rows(FAR + 60, FAR + 60, (d) => before.set(d.note, { ...place(d, o, words(d)), d, w: words(d) }));
+    this.glidePrep?.(); // (a swiped row: its finger offset goes now, so it drifts from where the finger left it)
+    this.glidePrep = null;
+    this.gliding = true;
+    let out;
+    try { out = change(); } finally { this.gliding = false; }
+    o = this.el.getBoundingClientRect();
+    const fresh = [], moves = /** @type {any[][]} */ ([]);
+    let first = null; // (the first dragged note where it landed: the copy's words go there)
+    rows(60, 60, (d) => {
+      const p = place(d, o, words(d));
+      let from = before.get(d.note);
+      if (dropped?.blocks.has(d.note)) { first ??= p; from = { x: dropped.x - o.left + p.x - first.x, y: dropped.y - o.top + p.y - first.y }; }
+      if (from) moves.push([d, from.x - p.x, from.y - p.y, from.d, from.w]);
+      else if (!had.has(d.note) && d.note !== this.blocks[this.cur]) fresh.push(d);
+    });
+    for (const { el, y } of rest) if (el.isConnected) moves.push([el, 0, y - place(el, o).y]);
+    for (const [el, dx, dy, old = el, w] of moves) {
+      if (Math.abs(dy) > (dropped || was ? vh : FAR)) settle(el);
+      else if (old !== el || Math.abs(dx) >= 0.5 || Math.abs(dy) >= 0.5) float(el, dx / z, dy / z, old);
+      if (w && w !== words(el)) float(words(el), 0, 0, w); // (its words were drawn again on their way)
+    }
+    if (moves.length) for (const d of fresh) d.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, easing: 'ease-in' }); // (notes put back or pasted: they come as the rest makes room)
+    return out;
+  }
+  /** Note i's dot, if it has one on the page now (a numbered note has none). */
+  dotOf(i) {
+    const d = this.divs?.[i];
+    return d?.isConnected && !d.hidden ? /** @type {HTMLElement | null} */ (d.querySelector(':scope > .bul:not(.num)')) : null;
   }
 
   indent(i) {
@@ -2384,18 +2470,20 @@ export class Outline {
     }
     if (this.hasKids(i) && b.text.trim()) return; // don't swallow a parent into the line above
     this.snap();
-    const caret = this.joinInto(p, i);
+    const caret = this.joinInto(p, i), from = this.dotOf(i) && this.dotOf(p) && spotFrom(this.dotOf(p), this.dotOf(i));
     this.blocks.splice(i, 1);
     this.reflow(p, caret);
+    if (from) sink(this.dotOf(p), from); // (a glass look: its drop runs back up into the dot above)
   }
 
   mergeDown(i) {
     const n = this.nextVisible(i);
     if (n < 0 || this.hasKids(n)) return;
     this.snap();
-    const caret = this.joinInto(i, n);
+    const caret = this.joinInto(i, n), from = this.dotOf(n) && this.dotOf(i) && spotFrom(this.dotOf(i), this.dotOf(n));
     this.blocks.splice(n, 1);
     this.reflow(i, caret);
+    if (from) sink(this.dotOf(i), from);
   }
 
   /** Append block `j`'s text to block `i` (before i's properties and dates; on a line of its own after a
@@ -2815,7 +2903,17 @@ export class Outline {
     const at = this.end;
     this.blocks.splice(at, 0, { depth, text: '', raw: null });
     this.joinList(at, at + 1); // (after a numbered note, numbered too, as Enter does)
-    this.reflow(at, 0);
+    const svg = this.addEnd?.querySelector('svg');
+    if (!svg || !liquidOn()) { this.reflow(at, 0); return; }
+    // a glass look: the "+" melts into the new note's dot, and a drop of it goes on down to be the "+" again
+    const mid = (r) => ({ x: r.x + r.width / 2, y: r.y + r.height / 2 }), was = mid(svg.getBoundingClientRect());
+    this.glide(() => {
+      this.reflow(at, 0);
+      const dot = this.dotOf(at);
+      if (!dot) return;
+      const c = mid(dot.getBoundingClientRect()), z = zoomOf(this.el);
+      melt(dot, { x: (was.x - c.x) / z, y: (was.y - c.y) / z }, svg.clientWidth * .78, this.addEnd.hidden ? null : { ...spotFrom(dot, svg), el: this.addEnd });
+    });
   }
 
   /** A new note at the very top of the page, before its first note, and typing in it (the "+" above
@@ -2839,7 +2937,8 @@ export class Outline {
     this.fromPlus = true; // (the "+" hides now, and the new note takes its row: endPlus)
     this.blocks.splice(at, 0, { depth: 0, text: '', raw: null });
     this.joinList(at, at + 1); // (before a numbered note, numbered too)
-    this.reflow(at, 0);
+    this.gliding = true; // (nothing moves here: the note takes the "+"'s own row)
+    try { this.reflow(at, 0); } finally { this.gliding = false; }
     this.plusToDot(plus, strength, this.divs?.[at]?.querySelector('.bul'));
   }
 
@@ -2847,6 +2946,7 @@ export class Outline {
    *  shrinks while the dot fades and grows in, both in the same spot, a quarter of a second. */
   plusToDot(/** @type {DOMRect | undefined} */ plus, /** @type {string} */ strength, /** @type {Element | null | undefined} */ bul) {
     if (!plus || !bul || !motionOn() || !bul.animate) return;
+    if (liquidOn()) { const b = bul.getBoundingClientRect(), z = zoomOf(this.el); melt(bul, { x: (plus.x + plus.width / 2 - b.x - b.width / 2) / z, y: (plus.y + plus.height / 2 - b.y - b.height / 2) / z }, plus.width / z * .78); return; }
     const ghost = /** @type {SVGElement} */ (this.addStart.querySelector('svg').cloneNode(true));
     ghost.setAttribute('class', 'plus-ghost');
     ghost.style.position = 'fixed';
@@ -2871,8 +2971,10 @@ export class Outline {
     this.stopEdit();
     // folding near the end of a page: the page stays where it is on the screen (dom.js keepPlace);
     // either way the notes under it slide open or shut (slideFold)
-    if (this.isCollapsed(i)) keepPlace(this.el, () => this.slideFold(i, () => this.render()));
-    else this.slideFold(i, () => this.render());
+    const shut = this.isCollapsed(i), kids = shut ? this.kidDots(i) : null;
+    if (shut) keepPlace(this.el, () => this.slideFold(i, () => this.render()));
+    else this.slideFold(i, () => { this.render(); if (liquidOn()) this.pourFold(i, this.kidDots(i)); });
+    if (shut && liquidOn()) this.pourFold(i, kids, true);
     this.markDirty();
     this.keepSelShown();
     if (editing !== null && !this.hiddenSet().has(editing)) this.edit(editing);
@@ -2886,6 +2988,27 @@ export class Outline {
    *  block's moving edge passes over it. Returns the last row's Animation (null: nothing moved). */
   slideFold(i, change) {
     return this.slideRows(i + 1, this.subtreeEnd(i), change); // the notes under i: i+1 … end-1
+  }
+
+  /** The dots of the notes right under i that are on the screen, and where they are from its own (a glass look). */
+  kidDots(i) {
+    const dot = liquidOn() ? this.dotOf(i) : null, out = [];
+    for (let j = i + 1, z = this.subtreeEnd(i); dot && j < z && out.length < 8; j++) {
+      const el = this.blocks[j].depth === this.blocks[i].depth + 1 ? this.dotOf(j) : null;
+      if (el && el.getBoundingClientRect().top < innerHeight) out.push({ ...spotFrom(dot, el), el });
+    }
+    return out;
+  }
+  /** A glass look: the dots under a note fall out of its own as it opens, and run back into it as it shuts; its arrow
+   *  swings a little past and settles, and the ring that says "more in here" swells out of the dot or sinks in. */
+  pourFold(i, kids, back = false) {
+    const dot = this.dotOf(i), arrow = this.divs[i]?.querySelector(':scope > .fold');
+    if (!dot || !motionOn()) return;
+    fan(dot, kids, back);
+    const turn = lively({ duration: SLIDE_OPEN_MS, easing: SLIDE_EASE }, 90);
+    arrow?.animate([{ transform: `rotate(${back ? 0 : -90}deg)` }, { transform: `rotate(${back ? -90 : 0}deg)` }], { ...turn, pseudoElement: '::before' });
+    const none = '0 0 0 0 var(--bullet-ring)', ring = '0 0 0 4px var(--bullet-ring)';
+    dot.animate([{ boxShadow: back ? none : ring }, { boxShadow: back ? ring : none }], { ...turn, delay: back ? 140 : 0, fill: 'backwards', pseudoElement: '::after' });
   }
 
   /** The rows of notes lo … hi-1 that change() hides or shows slide shut or open, together, as one
@@ -3098,6 +3221,7 @@ export class Outline {
 
   /** Re-render after a structural change and keep editing block `i` at `caret`. */
   reflow(i, caret) {
+    if (!this.gliding && liquidOn() && motionOn()) { this.glide(() => this.reflow(i, caret)); return; } // (a glass look: nothing below jumps)
     this.cur = null;
     this.ta = null;
     this.render();

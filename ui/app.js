@@ -7,7 +7,8 @@ import { Outline, EDGE, PIN_H, findAgain, caretAgain, foldedIn, lineLook } from 
 import { renderBlock, propsHtml, visibleProps, esc, pagesIn, setPropRules } from './render.js';
 import { Suggest, Preview, menu, confirmBox, promptBox, pickDate, place } from './popups.js';
 import { pagesView, tagsView, propsView, todosView, taskRow, taskClicks, taskDay, byDay, num, drawInParts } from './views.js';
-import { h, pageLink, ICON, BRAND, fadeAway, motionOn, grow, spotIn, keepPlace, slide, resize, slideRowList, rowsInMotion, springTo, heightOf, OPEN_MS, CLOSE_MS, EASE, SLIDE_OPEN_MS, SLIDE_CLOSE_MS, SLIDE_EASE as GENTLE } from './dom.js';
+import { DrawerSheet, SOFT, liquidOn, fan, tick, spotFrom } from './liquid.js';
+import { h, pageLink, ICON, BRAND, fadeAway, motionOn, grow, spotIn, keepPlace, slide, resize, slideRowList, rowsInMotion, springTo, lively, heightOf, OPEN_MS, CLOSE_MS, EASE, SLIDE_OPEN_MS, SLIDE_CLOSE_MS, SLIDE_EASE as GENTLE } from './dom.js';
 import { keyOf } from './calendar.js';
 import { Find } from './find.js';
 import { Tabs, placeOf, parsePlace, sideNav } from './tabs.js';
@@ -34,6 +35,8 @@ export const SKINS = [
   { id: 'night', name: 'Night', dark: true, note: 'The Board’s dark look, labels set into the page', pair: 'calm' },
   { id: 'sticker', name: 'Sticker', note: 'The Board’s sticker look: bold outlines', pair: 'stickernight' },
   { id: 'stickernight', name: 'Sticker night', dark: true, note: 'Sticker, dimmed for evenings', pair: 'sticker' },
+  { id: 'dew', name: 'Dew', note: 'Soft light through glass: menus and bars float over your notes', pair: 'dewnight' },
+  { id: 'dewnight', name: 'Dew night', dark: true, note: 'Dew after dark: smoked glass, a low ember', pair: 'dew' },
   { id: 'paper', name: 'Paper', note: 'Dot-grid paper, serif writing, highlighter' },
 ];
 /** the looks shown when none is saved (or the saved one isn't offered here) */
@@ -424,7 +427,9 @@ class App {
     const t = this.tabs.tab();
     if (!t) return;
     const { kind, arg } = parsePlace(placeOf(t));
-    (/** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('.nav a'))).forEach((a) => (a.dataset.view === kind ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
+    const links = /** @type {HTMLElement[]} */ ([...document.querySelectorAll('.nav a')]), from = links.findIndex((a) => a.hasAttribute('aria-current')), to = links.findIndex((a) => a.dataset.view === kind);
+    if (to >= 0 && from !== to) links[to].parentElement.dataset.go = to > from ? 'down' : 'up'; // (a glass look's highlight stretches that way, app.css .nav::before)
+    links.forEach((a) => (a.dataset.view === kind ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
     const bar = $('#topbar .t');
     if (bar) bar.textContent = VIEW_NAMES[kind] ?? (arg || '');
     // the phone bar's Go to date shows on the Journals list only: on a page, its name keeps the room
@@ -460,8 +465,8 @@ class App {
     t.hidden = false;
     // (he asked, Nov 27: nothing appears or goes in an instant; the message fades in, rising a little)
     if (was && motionOn() && t.animate) {
-      t.animate([{ opacity: 0, transform: 'translateX(-50%) translateY(6px)' }, { opacity: 1, transform: 'translateX(-50%)' }],
-        { duration: OPEN_MS, easing: EASE });
+      t.animate([{ opacity: 0, transform: `translateX(-50%) ${liquidOn() ? 'translateY(22px) scale(.86)' : 'translateY(6px)'}` }, { opacity: 1, transform: 'translateX(-50%)' }],
+        lively({ duration: OPEN_MS, easing: EASE }));
     }
     clearTimeout(this.toastT);
     this.toastT = setTimeout(() => this.hideToast(), ms);
@@ -1218,6 +1223,8 @@ class App {
       q.classList.toggle('can-up', wheel.scrollTop > 2);
       q.classList.toggle('can-down', wheel.scrollTop + wheel.clientHeight < wheel.scrollHeight - 2);
     };
+    // the short lines before the dates in view, and where they are from the +
+    const marks = () => { const w = wheel.getBoundingClientRect(); return [...wheel.querySelectorAll('i')].flatMap((el) => { const r = el.getBoundingClientRect(); return r.top > w.top && r.bottom < w.bottom ? [{ ...spotFrom(mark, el), el, w: 12 }] : []; }); };
     let moving = []; // the opening or closing movement under way (a tap meanwhile turns it round)
     mark.onclick = () => {
       const on = mark.getAttribute('aria-expanded') !== 'true';
@@ -1234,6 +1241,7 @@ class App {
         const to = now(); // (the room once closed)
         q.classList.add('open', 'moving', 'closing'); // (closing: the two lines come back together)
         const room = q.animate([from, to], { duration: SLIDE_CLOSE_MS, easing: GENTLE }); // (gently: Build 62)
+        fan(mark, marks(), true, 14); // (a glass look: the dates' marks run back into the +)
         const fold = grow(wheel, this.quietSpot(wheel, mark), true, true);
         moving = fold ? [room, fold] : [room];
         room.finished.then(() => {
@@ -1278,7 +1286,8 @@ class App {
       if (!motionOn()) return;
       const to = now();
       q.classList.add('moving');
-      const room = q.animate([from, to], { duration: SLIDE_OPEN_MS, easing: GENTLE }); // (gently: Build 62)
+      fan(mark, marks(), false, 14); // (a glass look: a drop falls out of the + to each date)
+      const room = q.animate([from, to], lively({ duration: SLIDE_OPEN_MS, easing: GENTLE }, 60)); // (gently: Build 62)
       const out = grow(wheel, this.quietSpot(wheel, mark), false, true);
       moving = out ? [room, out] : [room];
       room.finished.then(() => { q.classList.remove('moving'); moving = []; }, () => {});
@@ -2356,7 +2365,7 @@ class App {
         row.refText = to;
         row.classList.toggle('marker-done', ticked);
         const box = row.querySelector('input.todo');
-        if (box) box.checked = ticked;
+        if (box) { box.checked = ticked; if (ticked === open) tick(box); } // (a glass look: a drop fills it)
       }
       this.widgetTasksSoon?.();
       await this.reloadPage(page); // (its own page, if it's open too)
@@ -2882,7 +2891,7 @@ class App {
       const anims = els.map((el, k) => {
         const r = el.getBoundingClientRect(), dx = was[k] - r.left;
         const z = (el.offsetWidth ? r.width / el.offsetWidth : 1) || 1; // (the text size zooms the notes)
-        return Math.abs(dx) < 0.5 ? null : el.animate([{ transform: `translateX(${dx / z}px)` }, { transform: 'none' }], { duration: SLIDE_MS, easing: SLIDE_EASE });
+        return Math.abs(dx) < 0.5 ? null : el.animate([{ transform: `translateX(${dx / z}px)` }, { transform: 'none' }], lively({ duration: SLIDE_MS, easing: SLIDE_EASE }, dx));
       });
       clearTimeout(this.slideT);
       this.slideT = setTimeout(() => root.classList.remove('sliding'), SLIDE_MS + 40);
@@ -3108,16 +3117,19 @@ class App {
     let sw = null, settle = null, settleOpen = false;
     const body = document.body, menuSide = $('#side');
     const sideW = () => menuSide.offsetWidth || 280;
-    const drawAt = (x) => { // x: how far left of open it is (0 open, -(width + 48) shut, shadow included)
-      menuSide.style.setProperty('--drawer-x', `${x}px`); // (on the menu itself: set on body, every note would inherit it and be restyled at each finger move)
+    const sheet = new DrawerSheet(menuSide, top); // (a glass look: the menu and the bar are one drop, liquid.js)
+    const drawAt = (x, v = 0) => { // x: how far left of open it is (0 open, -(width + 48) shut, shadow included)
+      if (liquidOn()) sheet.draw(x, v);
+      menuSide.style.setProperty('--drawer-x', `${sheet.sheet && x > 0 ? x * 0.35 : x}px`); // (on the menu itself: set on body, every note would inherit it and be restyled at each finger move)
       body.style.setProperty('--drawer-p', String(Math.max(0, Math.min(1, 1 + x / sideW()))));
     };
-    const letGo = () => { body.classList.remove('drawer-drag'); menuSide.style.removeProperty('--drawer-x'); body.style.removeProperty('--drawer-p'); };
+    const letGo = () => { if (!body.classList.contains('drawer')) sheet.remove(); body.classList.remove('drawer-drag'); menuSide.style.removeProperty('--drawer-x'); body.style.removeProperty('--drawer-p'); };
     document.addEventListener('touchstart', (e) => {
       if (sw?.on) return; // (a second finger while one drags the menu: the first keeps it, and lifting either settles it)
       const t = e.touches[0];
       const open = body.classList.contains('drawer');
       sw = e.touches.length === 1 && matchMedia('(max-width: 860px)').matches && (open || t.clientX < EDGE || settle) ? { x: t.clientX, y: t.clientY, open, on: false, from: open ? 0 : -(sideW() + 20), cur: 0, pts: [] } : null; // (shut: from just out of sight, its shadow too)
+      if (sw) for (const k of ['touchend', 'touchcancel']) e.target.addEventListener(k, drawerEnd, { once: true, passive: true }); // (its list may be redrawn under the finger: then only what was touched hears the finger lift)
       if (sw && settle && !/** @type {HTMLElement} */ (e.target).closest?.('#side')) sw = null; // (settling: only a finger on the menu itself catches it, not the menu button)
       if (sw && settle) { // (still settling: the finger catches it where it is)
         sw.from = sw.cur = Math.min(0, settle.x);
@@ -3172,23 +3184,47 @@ class App {
       settleOpen = open;
       body.classList.toggle('drawer', open); // (open or shut from now on: the button, Back, Escape all know)
       const most = Math.max(0, g.cur); // (never further out than it is: a fast flick's spring could carry it a little past open)
-      settle = springTo(g.cur, open ? 0 : -(sideW() + 48), v, (x) => drawAt(Math.min(most, x)), () => {
+      settleTo(open, g.cur, v, most);
+    };
+    const settleTo = (open, x0, v, most) => {
+      const soft = open && sheet.sheet;
+      settle = springTo(x0, open ? 0 : -(sideW() + 48), v, (x, v2) => drawAt(soft ? x : Math.min(most, x), v2), () => {
         settle = null;
         if (open) body.classList.add('drawer-still'); // (the dimming is there already: it doesn't fade in again)
         letGo();
-      });
+      }, soft ? SOFT : undefined);
     };
     document.addEventListener('touchend', drawerEnd, { passive: true });
     document.addEventListener('touchcancel', drawerEnd, { passive: true });
     // opened or shut some other way while it settles (the menu button, Back, Escape, a link): the spring
     // stops and the stylesheet's slide takes it from where it is to where it now belongs
     new MutationObserver(() => {
-      if (!settle || body.classList.contains('drawer') === settleOpen) return;
+      const open = body.classList.contains('drawer');
+      if (liquidOn() && matchMedia('(max-width: 860px)').matches ? !sw?.on && open !== (settle ? settleOpen : !!sheet.sheet) : false) { // (a glass look: the same spring whatever opened it)
+        const x = settle?.x ?? (open ? -sideW() - 8 : 0), v = settle?.v ?? 0;
+        settle?.stop();
+        settleOpen = open;
+        body.classList.add('drawer-drag');
+        drawAt(x, v);
+        settleTo(open, x, v, 0);
+        return;
+      }
+      if (!open && sheet.sheet && !settle && !sw?.on) sheet.remove(); // (another look, or a wide window, since it opened)
+      if (!settle || open === settleOpen) return;
       settle.stop();
       settle = null;
       if (body.classList.contains('drawer') && (parseFloat(body.style.getPropertyValue('--drawer-p')) || 0) >= 0.5) body.classList.add('drawer-still'); // (mostly dimmed already: no fade in from nothing; barely out, the dimming fades in)
       letGo();
     }).observe(body, { attributes: true, attributeFilter: ['class'] });
+
+    // another size of window or another look while the menu is open: its shape follows
+    const refit = () => {
+      if (sw?.on) return;
+      if (!liquidOn() || !matchMedia('(max-width: 860px)').matches) { if (sheet.sheet) { settle?.stop(); settle = null; letGo(); sheet.remove(); } return; }
+      if (!settle && body.classList.contains('drawer')) sheet.draw(0);
+    };
+    addEventListener('resize', refit);
+    new MutationObserver(refit).observe(document.documentElement, { attributes: true, attributeFilter: ['data-skin', 'data-clear'] });
 
     // phone editing toolbar: scrolls sideways, except "close keyboard", which stays at the end
     const tb = $('#toolbar');

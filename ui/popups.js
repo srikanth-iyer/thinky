@@ -4,7 +4,7 @@
 import { call, today, nowTime } from './api.js';
 import { esc, renderBlock, propsHtml, tagBody } from './render.js';
 import { createCalendar } from './calendar.js';
-import { h, fadeAway, grow, eatThisClick, SLASH_ICON, slide, SLIDE_OPEN_MS, SLIDE_EASE, motionOn } from './dom.js';
+import { h, fadeAway, grow, eatThisClick, SLASH_ICON, slide, lively, SLIDE_OPEN_MS, SLIDE_EASE, motionOn } from './dom.js';
 
 /** A note folded in its page (collapsed:: true on a line after its first; editor.js foldedIn). */
 const COLLAPSED = /\ncollapsed:: true(?=\n|$)/;
@@ -902,7 +902,7 @@ export function noteMenu(r, o) {
     if (over <= 0) return;
     const top1 = Math.max(8, top0 - over);
     box.style.top = `${top1}px`;
-    if (motionOn() && box.animate) box.animate([{ top: `${top0}px` }, { top: `${top1}px` }], { duration: SLIDE_OPEN_MS, easing: SLIDE_EASE });
+    if (motionOn() && box.animate) box.animate([{ top: `${top0}px` }, { top: `${top1}px` }], lively({ duration: SLIDE_OPEN_MS, easing: SLIDE_EASE }, over));
   };
   box.addEventListener('click', (e) => {
     const b = e.target.closest('button');

@@ -50,7 +50,7 @@ import fs from 'node:fs';
 {
   const { browser, page, errors } = await open({ look: 'thinky' });
   const looks = await lookIds(page);
-  check(looks.length === 10 && !looks.includes('azulejo') && !looks.includes('automaton'), '10 looks, Azulejo and Automaton taken out', looks.join(','));
+  check(looks.length === 12 && !looks.includes('azulejo') && !looks.includes('automaton'), '12 looks, Azulejo and Automaton taken out', looks.join(','));
   const low = async () => page.evaluate(() => {
     const lum = (c) => { const [r, g, b] = c.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
     const cv = document.createElement('canvas').getContext('2d', { willReadFrequently: true });

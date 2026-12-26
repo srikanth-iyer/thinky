@@ -8,7 +8,7 @@
 // Phones and narrow windows (≤ 860px) stay as they were: no strip, no split (only the active pane
 // shows), and Ctrl+click opens the page in place.
 import { store, isAndroid } from './api.js';
-import { ICON, motionOn, OPEN_MS, CLOSE_MS, EASE } from './dom.js';
+import { ICON, motionOn, lively, OPEN_MS, CLOSE_MS, EASE } from './dom.js';
 import { esc } from './render.js';
 import { menu } from './popups.js';
 
@@ -400,9 +400,9 @@ export class Tabs {
       const from = was.get(el.tab), now = el.getBoundingClientRect().left;
       if (from === undefined) {
         // (a strip of many tabs that scrolls: once it has its width, the shown tab is brought into sight again)
-        el.animate([{ maxWidth: '0px', minWidth: '0px', opacity: 0 }, { maxWidth: `${el.offsetWidth}px`, minWidth: '0px', opacity: 1 }], { duration: OPEN_MS, easing: EASE })
+        el.animate([{ maxWidth: '0px', minWidth: '0px', opacity: 0 }, { maxWidth: `${el.offsetWidth}px`, minWidth: '0px', opacity: 1 }], lively({ duration: OPEN_MS, easing: EASE }, 90))
           .finished.then(() => this.curInSight(), () => {});
-      } else if (Math.abs(from - now) > 0.5) el.animate([{ transform: `translateX(${from - now}px)` }, { transform: 'none' }], { duration: CLOSE_MS, easing: EASE });
+      } else if (Math.abs(from - now) > 0.5) el.animate([{ transform: `translateX(${from - now}px)` }, { transform: 'none' }], lively({ duration: CLOSE_MS, easing: EASE }, from - now));
     }
     // (the strip may have moved right with the sidebar's edge: the shown tab is kept in sight again)
     this.curInSight();

@@ -133,6 +133,18 @@
   --btn-shadow: 0 1px 0 rgba(26,33,48,.07), 0 1px 3px rgba(26,33,48,.12), inset 0 1px 0 rgba(255,255,255,.7);
   --btn-press: inset 0 2px 3px rgba(0,0,0,.2); --btn-press-move: 0px, 1px;
   --check-radius: 4px; --check-border: 1.6px solid var(--ink-faint); --check-on-bg: var(--accent); --check-tick: #fff;
+  /* glass (the Dew looks): what floats over the notes (menus, search, dialogs, the phone's bars) can be
+     see-through with a blur (--glass), float clear of the edges (--float) and lie over a still picture
+     (--backdrop). These are the plain looks' values: solid, no blur, nothing floating */
+  --glass: none; --float: 0px; --switch: 0; --backdrop: none; --backdrop-on: none; --backdrop-show: 1; --pill-on: none; --press: 1;
+  --pop-bg: var(--surface); --pop-head-bg: var(--surface); --pop-border: 1px solid var(--line); --pop-r: var(--r-xl); --pop-shadow: 0 16px 40px -14px rgba(0,0,0,.4);
+  --menu-r: var(--r-l); --menu-line: var(--line-soft); --menu-shadow: 0 6px 22px -10px rgba(0,0,0,.32), 0 0 0 .5px rgba(0,0,0,.04);
+  --ac-shadow: 0 12px 30px -12px rgba(0,0,0,.35); --fb-shadow: 0 8px 22px -14px rgba(0,0,0,.4);
+  --dlg-border: var(--sheet-border); --dlg-shadow: 0 24px 60px -20px rgba(0,0,0,.45); --dim-in: pop-in; --dim-out: pop-out; --sb-border: 1px solid var(--line); --sb-shadow: 0 18px 44px -16px rgba(0,0,0,.38); --danger-ink: #fff;
+  --side-edge: 1px solid var(--line-soft); --side-r: 0px; --side-shadow: none; --side-peek-r: 0 var(--r-xl) var(--r-xl) 0; --side-peek-shadow: 6px 0 28px rgb(0 0 0 / .16);
+  --drawer-bg: var(--bg); --peek-bg: var(--side-bg); --drawer-shadow: 6px 0 24px -10px rgba(0,0,0,.3);
+  --bar-bg: var(--bg); --fade-top: 100%; --fade-h: 18px; --fade-z: auto; --fade-pins: none; --pin-shadow: none; --hint-ink: #757575; --pin-bg: var(--bg); --pin-r: 0px; --pin-top: 0px; --drawer-dim: rgba(0,0,0,.28); --here-bg: var(--accent-tint); --pill-shadow: none; --bar-glass: var(--bg); --liquid: 0;
+  --tool-edge: 1px solid var(--line); --tool-r: 0px; --tool-shadow: none;
   color-scheme: light;
 }
 
@@ -436,6 +448,103 @@
   --refgrp-bg: #1C1A20; --refgrp-border: 1px solid #2B2830; --refgrp-shadow: none; --refgrp-radius: 8px; --refgrp-line: 1px solid #28252D;
   --props-bg: #1F1D24;
   --logo-tile: #F4EEE3; --logo-ink: #1D1A2E; --logo-spark: #FF4B2B;
+}
+
+/* Dew — glass over soft light. Only what floats over the notes is glass (menus, search, dialogs, the phone's
+   bars); the notes themselves sit straight on the light, so reading stays as plain as in thinky. The sidebar
+   has only the still backdrop behind it, so it needs no blur. No bending of what's behind: it makes words hard
+   to read. Words on the glass are measured over the worst thing that can be under it (dev notes: looks.md) */
+[data-skin="dew"], [data-skin="dewnight"] {
+  --font-body: "Inter", "Inter Variable", "Inter var", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-title: var(--font-body); --title-weight: 600; --title-tracking: -0.022em; --weekday-font: var(--font-body); --weekday-style: normal; --sec-font: var(--font-body);
+  --body-size: 16px;
+  --sheet-bg: transparent; --sheet-border: 0; --sheet-radius: 0; --sheet-shadow: none; --sheet-pad-x: 2px;
+  --sheet-page-end: 0; --sheet-divider: 1px solid var(--line); --sheet-gap: 20px; --sheet-pad-top: 0px; --sheet-pad-bottom: 16px; --day-gap: 32px;
+  --float: 8px; --backdrop-on: ""; --pill-on: ""; --bar-bg: transparent; --fade-top: 0; --fade-h: 14px; --fade-z: -2; --fade-pins: block; --pin-shadow: 0 -28px 0 var(--pin-bg), 0 0 0 1px var(--line-soft); --hint-ink: var(--ink-faint); --peek-bg: var(--drawer-bg); --press: .94;
+  --pop-border: 0; --menu-line: transparent; --dlg-border: 0; --sb-border: 0; --sb-shadow: var(--glass-edge), var(--glass-lift-far); --side-edge: 0; --tool-edge: 0;
+  --pop-r: 18px; --menu-r: 14px; --side-r: 18px; --side-peek-r: 18px; --pin-r: 12px; --pin-top: 4px; --tool-r: 24px; --btn-radius: 11px;
+  --pop-shadow: var(--glass-edge), var(--glass-lift); --menu-shadow: var(--glass-edge), var(--glass-lift); --ac-shadow: var(--glass-edge), var(--glass-lift);
+  --fb-shadow: var(--glass-edge), var(--glass-lift); --dlg-shadow: var(--glass-edge), var(--glass-lift-far); --tool-shadow: var(--glass-edge), var(--glass-lift);
+  --side-shadow: var(--glass-edge); --side-peek-shadow: var(--glass-edge), var(--glass-lift-far); --drawer-shadow: var(--glass-edge), var(--glass-lift-far);
+  --fab-border: 0; --fab-shadow: var(--glass-edge), var(--glass-lift); --fab-bg: var(--bar-glass);
+  --dim-in: dim-in; --dim-out: dim-out; --here-bg: transparent;
+  /* liquid (liquid.js): drops that touch join, and what moves goes 5% too far and settles. --soft is the same
+     spring as liquid.js SOFT (0.55 s, bounce 0.3), for what the stylesheet moves */
+  --liquid: 1; --soft: linear(0, 0.063, 0.204, 0.375, 0.545, 0.696, 0.817, 0.909, 0.972, 1.013, 1.035, 1.044, 1.044, 1.039, 1.032, 1.025, 1.017, 1.011, 1.006, 1.003, 1);
+  --soft-ms: 0.7s; --press-ms: .6s; --turn-ms: .75s; --switch: 1; --menu-in-r: 11px; --press-bg: radial-gradient(circle, var(--lq-press), transparent 72%); --fab-press: .92; --rise-from: translateY(16px) scale(.95);
+}
+[data-skin="dew"] {
+  --bullet-strength: 74%; --guide-strength: 56%;
+  --bg: #F4F8F7; --surface: #FCFEFE; --surface-2: rgba(29, 78, 88, .06);
+  --backdrop: radial-gradient(58vmax 46vmax at -6% 4%, #C4E2DE, transparent 72%), radial-gradient(52vmax 44vmax at -4% 104%, #F7DDC9, transparent 72%),
+    radial-gradient(46vmax 40vmax at 106% -8%, #D2E0F1, transparent 72%), radial-gradient(40vmax 30vmax at 104% 108%, #DDEFE6, transparent 74%), #F7FAF9;
+  /* (what's behind is blurred, then its darks and lights drawn together, so even a black picture under a menu
+     leaves its words readable) */
+  --glass: blur(16px) contrast(.4) brightness(1.56) saturate(2.2);
+  --glass-edge: inset 0 0 0 1px rgba(255,255,255,.66), inset 0 1.5px 1px #fff, inset 0 0 16px rgba(255,255,255,.5), 0 0 0 1px rgba(20,58,66,.16);
+  --glass-lift: 0 14px 38px -14px rgba(16,56,66,.38), 0 2px 6px -2px rgba(16,56,66,.14); --glass-lift-far: 0 30px 70px -22px rgba(16,56,66,.46), 0 4px 14px -6px rgba(16,56,66,.18);
+  --pop-bg: linear-gradient(165deg, rgba(255,255,255,.5), rgba(255,255,255,0) 46%), rgba(247,252,251,.68); --pop-head-bg: rgba(249,253,252,.95);
+  --bar-glass: linear-gradient(165deg, rgba(255,255,255,.5), rgba(255,255,255,0) 46%), rgba(247,252,251,.56); --lq-press: rgba(255,255,255,.95); --lq-rim: rgba(20,58,66,.16); --lq-ring: rgba(255,255,255,.66); --lq-light: #fff; --lq-glow: rgba(255,255,255,.10);
+  --side-bg: linear-gradient(170deg, rgba(255,255,255,.62), rgba(255,255,255,.34)); --drawer-dim: rgba(16,48,56,.20); --scrim: rgba(16,48,56,.16); --scrim-modal: rgba(16,48,56,.24); --drawer-bg: rgba(245,251,250,.72); --pin-bg: #F8FBFA;
+  --done-fade: 68%; --ink: #16232B; --ink-soft: #36454E; --ink-faint: #42515A;
+  --line: rgba(22,60,70,.15); --line-soft: rgba(22,60,70,.10);
+  --accent: #0D6670; --accent-ink: #FFFFFF; --accent-tint: rgba(13,102,112,.12);
+  --link: #125A7A; --link-line: rgba(18,90,122,.38);
+  --tag-bg: rgba(13,102,112,.11); --tag-ink: #0B535C;
+  --mark-bg: #FBE9A9; --danger: #A8261B; --danger-tint: #F9DCD6;
+  --edit-bg: rgba(255,255,255,.62); --guide-ink: rgba(22,60,70,.18); --bullet-ink: #7E929A;
+  --quote-bar: color-mix(in srgb, var(--accent) 38%, transparent);
+  --btn-bg: linear-gradient(rgba(255,255,255,.9), rgba(255,255,255,.55)); --btn-border: 1px solid rgba(22,60,70,.14);
+  --btn-shadow: inset 0 1px 0 #fff, 0 1px 3px rgba(16,56,66,.10);
+  --check-border: 1.6px solid #7E929A; --switch-off: rgba(22,60,70,.14); --switch-edge: #6F838B; --switch-knob: #fff;
+  --box-bg: rgba(255,255,255,.5); --refgrp-bg: rgba(255,255,255,.55); --refgrp-border: 0; --refgrp-radius: 16px; --refgrp-shadow: var(--glass-edge);
+  --props-bg: rgba(22,60,70,.055); --pill-shadow: inset 0 0 0 1px rgba(255,255,255,.7), inset 0 1px 0 #fff, 0 0 0 1px rgba(20,58,66,.07);
+  --logo-tile: #16232B; --logo-ink: #F1F7F6; --logo-spark: #FF4B2B;
+}
+[data-skin="dewnight"] {
+  --bullet-strength: 52%; --guide-strength: 48%;
+  color-scheme: dark;
+  --c-note: #8FB4F5; --c-tip: #6CC79A; --c-important: #B79BF2; --c-warning: #E8A65C; --c-caution: #F08A80; --callout-tint: 14%;
+  --hl-yellow: #FACC15; --hl-red: #F87171; --hl-pink: #F472B6; --hl-green: #4ADE80; --hl-blue: #60A5FA; --hl-purple: #C084FC; --hl-gray: #9CA3AF; --hl-tint: 24%;
+  --bg: #0F1619; --surface: #182125; --surface-2: rgba(200,232,236,.07);
+  --backdrop: radial-gradient(60vmax 48vmax at -6% 2%, #17383D, transparent 72%), radial-gradient(50vmax 42vmax at -4% 106%, #3A2620, transparent 70%),
+    radial-gradient(46vmax 40vmax at 106% -8%, #1A2A40, transparent 72%), #0F1619;
+  --glass: blur(18px) contrast(.4) brightness(.45) saturate(2.6);
+  --glass-edge: inset 0 0 0 1px rgba(214,240,243,.09), inset 0 1.5px 1px rgba(224,246,248,.22), inset 0 0 18px rgba(200,236,240,.05), 0 0 0 1px rgba(0,0,0,.45);
+  --glass-lift: 0 16px 40px -12px rgba(0,0,0,.7), 0 2px 6px -2px rgba(0,0,0,.4); --glass-lift-far: 0 30px 70px -20px rgba(0,0,0,.8), 0 4px 14px -6px rgba(0,0,0,.5);
+  --pop-bg: linear-gradient(165deg, rgba(196,232,238,.06), rgba(196,232,238,0) 46%), rgba(20,30,34,.70); --pop-head-bg: rgba(25,36,40,.95);
+  --bar-glass: linear-gradient(165deg, rgba(196,232,238,.06), rgba(196,232,238,0) 46%), rgba(20,30,34,.60); --lq-press: rgba(214,240,243,.20); --lq-rim: rgba(0,0,0,.45); --lq-ring: rgba(214,240,243,.09); --lq-light: rgba(224,246,248,.22); --lq-glow: rgba(200,236,240,.012);
+  --side-bg: linear-gradient(170deg, rgba(190,226,232,.10), rgba(190,226,232,.045)); --drawer-bg: rgba(18,28,32,.74); --pin-bg: #131C1F;
+  --ink: #E5ECED; --ink-soft: #BBC7CA; --ink-faint: #B3BFC3;
+  --line: rgba(200,232,236,.14); --line-soft: rgba(200,232,236,.09);
+  --accent: #86D3CE; --accent-ink: #0F1619; --accent-tint: rgba(134,211,206,.13);
+  --link: #A2CFEB; --link-line: rgba(162,207,235,.42);
+  --tag-bg: rgba(134,211,206,.13); --tag-ink: #B4E0DC;
+  --mark-bg: #56481C; --hit-bg: rgba(255,190,0,.22); --danger: #F2B8B5; --danger-tint: #3E2625; --danger-ink: #3A1210; --scrim: rgba(4,10,12,.42); --scrim-modal: rgba(4,10,12,.5);
+  --edit-bg: rgba(200,232,236,.06); --guide-ink: rgba(200,232,236,.16); --bullet-ink: #75868A; --bullet-ring: rgba(200,232,236,.18);
+  --quote-bar: color-mix(in srgb, var(--accent) 42%, transparent);
+  --btn-bg: linear-gradient(rgba(200,232,236,.12), rgba(200,232,236,.06)); --btn-border: 1px solid rgba(200,232,236,.13); --btn-shadow: inset 0 1px 0 rgba(224,246,248,.10);
+  --check-border: 1.6px solid #75868A; --check-tick: #0F1619; --switch-off: rgba(200,232,236,.12); --switch-edge: #75868A; --switch-knob: #F1F7F6;
+  --box-bg: rgba(200,232,236,.05); --refgrp-bg: rgba(200,232,236,.05); --refgrp-border: 0; --refgrp-radius: 16px; --refgrp-shadow: inset 0 0 0 1px rgba(214,240,243,.07), inset 0 1px 0 rgba(224,246,248,.12); --refgrp-line: 1px solid var(--line-soft);
+  --props-bg: rgba(200,232,236,.06); --pill-shadow: inset 0 0 0 1px rgba(214,240,243,.10), inset 0 1px 0 rgba(224,246,248,.18);
+  --logo-tile: #E5ECED; --logo-ink: #16232B; --logo-spark: #FF4B2B;
+}
+/* a phone's page is all reading: the light is fainter there */
+@media (max-width: 860px) { [data-skin="dew"] { --backdrop-show: .55; } [data-skin="dewnight"] { --backdrop-show: .7; } }
+/* Less see-through: the same shapes and light, solid, with no blur and a plain page: when the system asks for
+   less transparency, and for a slow phone (html[data-clear="off"]). More contrast: solid too, firm edges */
+html[data-clear="off"][data-skin="dew"] { --glass: none; --backdrop: #F4F8F7; --bar-glass: #FCFEFE; --pop-bg: #FCFEFE; --pop-head-bg: #FCFEFE; --side-bg: #E9F1F0; --drawer-bg: #F1F7F6; --pin-bg: #F4F8F7; }
+html[data-clear="off"][data-skin="dewnight"] { --glass: none; --backdrop: #0F1619; --bar-glass: #1A2529; --pop-bg: #1A2529; --pop-head-bg: #1A2529; --side-bg: #172024; --drawer-bg: #172024; --pin-bg: #0F1619; }
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  [data-skin="dew"] { --glass: none; --backdrop: #F4F8F7; --bar-glass: #FCFEFE; --pop-bg: #FCFEFE; --pop-head-bg: #FCFEFE; --side-bg: #E9F1F0; --drawer-bg: #F1F7F6; --pin-bg: #F4F8F7; }
+  [data-skin="dewnight"] { --glass: none; --backdrop: #0F1619; --bar-glass: #1A2529; --pop-bg: #1A2529; --pop-head-bg: #1A2529; --side-bg: #172024; --drawer-bg: #172024; --pin-bg: #0F1619; }
+}
+@media (prefers-contrast: more) {
+  [data-skin="dew"], [data-skin="dewnight"] { --liquid: 0; --soft: ease-out; --ink-soft: var(--ink); --ink-faint: var(--ink); --glass-edge: inset 0 0 0 1.5px var(--ink-soft); --line: var(--ink-soft); --pill-shadow: inset 0 0 0 1.5px var(--ink-soft); }
+}
+/* a system's own high-contrast colours drop shadows: edges are lines there */
+@media (forced-colors: active) {
+  [data-skin="dew"], [data-skin="dewnight"] { --liquid: 0; --soft: ease-out; --pop-border: 1px solid; --dlg-border: 1px solid; --sb-border: 1px solid; --side-edge: 1px solid; --tool-edge: 1px solid; --menu-line: CanvasText; }
 }
 
 /* Settings → Look → Page links (this device only; App.applyTextStyle and boot.js set html[data-links]):

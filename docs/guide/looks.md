@@ -46,6 +46,27 @@ search `docs/guide/`.
   Grimoire, the phone's even sides in every look) and t16_looks2 (round 2: soft raised
   shadows, round 1's reference wells, Paper's grid on the sidebar, the room between days, lines under wrapped
   notes).
+- Glass looks (Dew, Dew night): only what floats over the notes is glass (menus, search, small dialogs, the phone's
+  bars, +, the drawer, a peeking sidebar), never what is read. `--glass` is the whole `backdrop-filter`: a blur, then
+  `contrast()` and `brightness()` that draw what's behind together, so words stay readable over a black, white, red or
+  striped picture (worst spot measured 4.53:1; measure again after any change to `--glass`, `--pop-bg` or the inks).
+  The light behind the page is one fixed layer (`--backdrop` on `body::before`); the sidebar has only that behind it, so it
+  needs no blur. A fading parent drops the blur of what's inside it, so these looks fade the dimming by its colour
+  (`--dim-in/-out`). `html[data-clear="off"]`, `prefers-reduced-transparency` and `prefers-contrast: more` make them solid;
+  `forced-colors` gives edges back as lines. Every other look has the plain values at the top of skins.css, and must look
+  exactly as before.
+- The glass looks are liquid (`--liquid: 1`, ui/liquid.js): drops within 15 px of each other join into one outline, and what
+  opens uses one spring (0.55 s, bounce 0.3: `SOFT` there, `--soft` for what the stylesheet moves; change both together).
+  One sheet of glass is cut to the joined outline each frame, because two blurred sheets show a seam and an SVG "goo" filter
+  on their parent switches the blur off. While a sheet is there the pop-up (`.lq-own`), the drawer and the bar
+  (`body.lq-drawer`, `.lq-joined`) have no glass of their own. Less motion: the joined shape only, at once. More contrast and
+  forced colours: `--liquid: 0`, plain boxes. The other looks never make a sheet (t50_liquid.mjs).
+- Small drops in the page (same looks, end of ui/liquid.js): `drops()` draws them over a mark's middle while the real
+  marks wait (`.lq-held`): `bud` (Enter), `sink` (Backspace), `melt` (the "+"s), `fan` (a fold, the quiet days), `tick` (a
+  to-do's box, app.css `.lq-tick`). They measure where marks land, so call them once the change is on the page and before
+  anything glides: `Outline.glide` runs `change()`, then moves the rows, and in these looks `reflow` goes through it, with
+  what follows the notes on the page (`after()`). `dom.js lively(timing, px)` is the slow spring for anything else that opens
+  or arrives; it gives the timing back unchanged in every other look. `--switch: 1` draws Settings' boxes as switches.
 - Looks of the user's own (0.7.1, he asked Dec 22, "make sure it doesn't clutter up the settings page"): small text
   files `<own folder>/looks/*.txt` in the notes folder (core `app/own_looks.rs`: `own_looks` reads at most 12 of 8 KB,
   never through a link; `new_own_look` makes "my-colours.txt", never over a file; the Windows shell's `reveal_look`).

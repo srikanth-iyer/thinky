@@ -1,5 +1,6 @@
 // Small shared helpers for building the page, and the icons.
 import { esc } from './render.js';
+import { liquidOn, pour, softFor } from './liquid.js';
 
 export const h = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
 /** "1 note", "3 notes" (`many` for other plurals). */
@@ -153,6 +154,7 @@ export const SLIDE_OPEN_MS = 340, SLIDE_CLOSE_MS = 280, SLIDE_EASE = 'cubic-bezi
  *  until the very end of folding back (so a pop-up's copy of its button's icon sits exactly on the
  *  button from the first frame). Returns the Animation (null when animations are off). */
 export function grow(el, from, back = false, slow = false) {
+  if (!slow && liquidOn() && (motionOn() || !back)) return pour(el, from, back); // (a glass look; with less motion only its joined shape, at once)
   if (!motionOn() || !el?.animate) return null;
   const W = el.offsetWidth, H = el.offsetHeight;
   const r = Math.min(9, from.w / 2, from.h / 2);
@@ -193,8 +195,8 @@ export const motionOn = () => document.documentElement.dataset.motion !== 'off' 
 export const SPRING_S = 0.42;
 /** Simulates the spring from 0 to 1, starting at speed v0 (in "whole distances per second": a finger
  *  moving 300 px/s over a 100 px distance is 3), in steps of 1/60 s. step(x, v) sees each step. */
-function springSteps(v0, step) {
-  const k = (2 * Math.PI / SPRING_S) ** 2, c = 4 * Math.PI / SPRING_S; // (stiffness and damping, mass 1)
+function springSteps(v0, step, { s: S, z } = { s: SPRING_S, z: 1 }) {
+  const k = (2 * Math.PI / S) ** 2, c = 4 * Math.PI * z / S; // (stiffness and damping, mass 1)
   let x = 0, v = Math.max(-20, Math.min(20, v0 || 0)), t = 0;
   step(0, v);
   for (let n = 0; n < 60; n++) { // (at most a second)
@@ -209,18 +211,25 @@ function springSteps(v0, step) {
 const LINEAR_OK = typeof CSS !== 'undefined' && !!CSS.supports?.('transition-timing-function', 'linear(0, 1)');
 /** The spring as a Web Animations timing, for a movement that starts at speed v0 (as springSteps).
  *  Where linear() can't be drawn: the gentle slide curve and times instead (fallback). */
-export function springEase(v0 = 0, fallback = { easing: SLIDE_EASE, duration: SLIDE_OPEN_MS }) {
+export function springEase(v0 = 0, fallback = { easing: SLIDE_EASE, duration: SLIDE_OPEN_MS }, spring = undefined) {
   if (!LINEAR_OK) return fallback;
   const xs = [];
-  const t = springSteps(v0, (x) => xs.push(+x.toFixed(4)));
+  const t = springSteps(v0, (x) => xs.push(+x.toFixed(4)), spring);
   xs.push(1);
   return { easing: `linear(${xs.join(', ')})`, duration: Math.round(t * 1000) };
 }
+/** A movement's timing as it is; in a glass look, a slow spring that goes a little past the end and settles (px: how
+ *  far it goes, so the bounce stays small: liquid.js softFor). For what opens, arrives or moves; what shuts keeps its own. */
+export const lively = (timing, px = 0, longer = 1) => {
+  if (!liquidOn()) return timing;
+  const soft = softFor(px);
+  return springEase(0, timing, { s: soft.s * (1 + longer) / 2, z: soft.z }); // (half of longer, slide's: a spring is the slower one already, and springSteps stops at a second)
+};
 /** A spring driven frame by frame, for what follows a finger and must be catchable again mid-way (the
  *  phone's menu): from `from` to `to` (any unit) at speed v (units per second); frame(x) draws each step,
- *  done() at rest. Returns { stop(), x, v } (x and v as they are now, for a finger catching it). */
-export function springTo(from, to, v, frame, done = () => {}) {
-  const k = (2 * Math.PI / SPRING_S) ** 2, c = 4 * Math.PI / SPRING_S;
+ *  with its speed there, done() at rest. Returns { stop(), x, v } (x and v as they are now, for a finger catching it). */
+export function springTo(from, to, v, frame, done = () => {}, { s: S, z } = { s: SPRING_S, z: 1 }) {
+  const k = (2 * Math.PI / S) ** 2, c = 4 * Math.PI * z / S; // (z below 1: it goes a little too far and comes back; the glass looks)
   const s = { x: from, v: v || 0, id: 0, stop() { cancelAnimationFrame(s.id); s.id = -1; } };
   if (!motionOn() || Math.abs(to - from) < 0.5 && Math.abs(s.v) < 20) { s.x = to; s.v = 0; s.id = -1; frame(to); queueMicrotask(done); return s; } // (done after the caller has s)
   let last = performance.now();
@@ -229,8 +238,8 @@ export function springTo(from, to, v, frame, done = () => {}) {
     const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)) / 8; last = now; // (the first frame's time can be before `last`)
     for (let n = 0; n < 8; n++) { const a = -k * (s.x - to) - c * s.v; s.v += a * dt; s.x += s.v * dt; }
     if (Math.abs(s.x - to) < 0.4 && Math.abs(s.v) < 8) { s.x = to; s.v = 0; frame(to); done(); return; }
-    frame(s.x);
-    s.id = requestAnimationFrame(tick);
+    frame(s.x, s.v);
+    if (s.id !== -1) s.id = requestAnimationFrame(tick); // (frame may have stopped it)
   };
   s.id = requestAnimationFrame(tick);
   return s;
@@ -402,6 +411,7 @@ export function slide(el, shut, set, seen = false) {
     Object.assign(h0 < 1 ? to : from, full); // the open end: its own
   }
   let timing = { duration: (shut ? SLIDE_CLOSE_MS : SLIDE_OPEN_MS) * longer, easing: SLIDE_EASE };
+  if (!shut) timing = lively(timing, H1 - H0, longer);
   if (back) { // from exactly where the old slide was, carrying on at its speed, then turning (a spring)
     const now = back.now.get(el), was = back.was.get(el);
     const y1 = parseFloat(String(to.height)), dist = y1 - now.height;
@@ -480,6 +490,7 @@ export function slideRowList(rows, closing, hiddenAfter = (_row) => true, from =
     const dist = (closing ? 0 : H) - Y0;
     timing = Math.abs(dist) >= 1 ? springEase(from.v / dist, timing) : { duration: 1, easing: 'linear' }; // (already there, near enough: at once, from where it is)
   }
+  else if (!closing) timing = lively(timing, H); // (a glass look: the last row carries the bounce, the others stop at their own height)
   const Y1 = closing ? 0 : H, span = Y1 - Y0;
   const out = [];
   let o = 0; // how far down the block this row starts
@@ -544,7 +555,7 @@ export function resize(el, change) {
   if (Math.abs(h1 - h0) < 1) { el.classList.remove('slide-real'); return null; }
   to.height = `${Math.max(0, h1 + (h1 < 1 ? 0 : marginOut(el)))}px`; // (with the margin reaching out of it then)
   el.style.overflow = 'clip';
-  const a = el.animate([from, to], { duration: h1 > h0 ? SLIDE_OPEN_MS : SLIDE_CLOSE_MS, easing: SLIDE_EASE });
+  const a = el.animate([from, to], h1 > h0 ? lively({ duration: SLIDE_OPEN_MS, easing: SLIDE_EASE }, h1 - h0) : { duration: SLIDE_CLOSE_MS, easing: SLIDE_EASE });
   const done = () => { el.style.overflow = ''; el.classList.remove('slide-real'); };
   a.finished.then(done, done);
   return a;
