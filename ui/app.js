@@ -1389,12 +1389,15 @@ class App {
     }
     const b = sec.querySelector('.day-fold');
     const set = (sh) => sec.classList.toggle('folded', sh);
+    const parts = /** @type {any[]} */ ([...sec.children].filter((e) => e !== b.closest('.day-head'))), was = parts.map((e) => getComputedStyle(e).opacity); // (how much of its notes shows now)
     let a = null;
     if (shut) keepPlace(b, () => (a = slide(sec, true, set, seen))); // (the day's head stays put; the day slides shut)
     else a = slide(sec, false, set, seen);
-    if (a) { // (the arrow and the fade: as long as the slide. Not set on the day itself: every row in it would be worked out again)
-      const ms = `${a.effect.getComputedTiming().duration}ms`;
-      for (const part of sec.children) if (part.matches('.day-head')) part.style.setProperty('--day-ms', ms); else part.style.transitionDuration = ms;
+    if (a) { // (the arrow and the fade: as long as the slide. Set on the date alone: on the day itself every row in it would be worked out again)
+      const duration = a.effect.getComputedTiming().duration;
+      b.closest('.day-head').style.setProperty('--day-ms', `${duration}ms`);
+      // (the notes fade by hand, not in app.css: slide measures the day folded, notes not drawn, so a transition had nothing to start from)
+      parts.forEach((e, k) => { e.dayFade?.cancel(); e.dayFade = e.animate({ opacity: [was[k], shut ? 0 : 1] }, { duration, easing: GENTLE }); });
     }
     // the arrow turns, the notes fade and what's in the day shows or goes while it slides (app.css .shut), not
     // after it; pressed again mid-slide they turn back from where they are
@@ -2892,15 +2895,18 @@ class App {
       ...document.querySelectorAll('#histbar .hb-nav[data-p="1"] > *, #histbar .tabs[data-p="1"], #histbar .tab-new[data-p="1"]')]
       .filter((el) => el && el.offsetParent);
     const was = els.map((el) => el.getBoundingClientRect().left); // (where they're seen, mid-slide too)
-    for (const a of this.slideAnims ?? []) a?.cancel(); // (opened again while closing: from where it is)
+    for (const a of this.slideAnims ?? []) a.cancel(); // (opened again while closing: from where it is)
     const root = document.documentElement;
     root.classList.add('sliding');
     $('#side')?.getBoundingClientRect(); // flush so #side's transition is active before body.side-hidden toggles
     return () => {
-      const anims = els.map((el, k) => {
+      const anims = els.flatMap((el, k) => {
         const r = el.getBoundingClientRect(), dx = was[k] - r.left;
         const z = (el.offsetWidth ? r.width / el.offsetWidth : 1) || 1; // (the text size zooms the notes)
-        return Math.abs(dx) < 0.5 ? null : el.animate([{ transform: `translateX(${dx / z}px)` }, { transform: 'none' }], lively({ duration: SLIDE_OPEN_MS, easing: GENTLE }, dx));
+        if (Math.abs(dx) < 0.5) return [];
+        const frames = [{ transform: `translateX(${dx / z}px)` }, { transform: 'none' }], t = lively({ duration: SLIDE_OPEN_MS, easing: GENTLE }, dx);
+        const light = el.parentElement.style.getPropertyValue('--sky-x') ? [el.parentElement.animate(frames, { ...t, pseudoElement: '::before' })] : []; // (a look's light beside the page's name goes with it)
+        return [el.animate(frames, t), ...light];
       });
       clearTimeout(this.slideT);
       this.slideT = setTimeout(() => root.classList.remove('sliding'), SLIDE_OPEN_MS + 40);

@@ -1629,7 +1629,7 @@ export class Outline {
     this.cur = i;
     this.holdPlus = true; // (the "+" at the top stays as it is while writing: endPlus)
     this.autosize();
-    if (liquidOn()) this.tall = { ta, h: ta.offsetHeight }; // (typed: whether it grew a line)
+    ta.addEventListener('beforeinput', () => { if (liquidOn()) this.tall = { ta, h: ta.offsetHeight, w: ta.offsetWidth }; }); // (typed: whether this key gave it a line)
     ta.focus({ preventScroll: true });
     const pos = caret === 'end' ? contentEnd(shown) : Math.min(caret, shown.length);
     ta.setSelectionRange(pos, pos);
@@ -1686,8 +1686,8 @@ export class Outline {
     this.blocks[this.cur].text = joinHidden(this.ta.value, this.hiddenLines);
     this.autosize();
     if (liquidOn()) { // (a glass look: a new line in this note, or one less, and what's below follows slowly)
-      const h = this.ta.offsetHeight, was = this.tall?.ta === this.ta ? this.tall.h : h;
-      this.tall = { ta: this.ta, h };
+      const h = this.ta.offsetHeight, w = this.ta.offsetWidth, was = this.tall?.ta === this.ta && this.tall.w === w ? this.tall.h : h; // (narrower or wider since: not a line typed)
+      this.tall = { ta: this.ta, h, w };
       if (h !== was && motionOn()) {
         const below = this.after();
         for (let j = this.cur + 1; j < this.end; j++) { const d = this.divs[j]; if (!d || d.hidden) continue; if (d.getBoundingClientRect().top > innerHeight + 60) break; below.push(d); }

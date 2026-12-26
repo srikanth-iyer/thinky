@@ -1,6 +1,6 @@
 // The glass looks' liquid (ui/liquid.js): drops join when near and part when far; on a phone the menu and the bar
 // are one sheet of glass; every other look is left as it was; reduced motion gets the shape without the movement.
-import { open, check, failures, sleep } from './lib.mjs';
+import { open, check, failures, sleep, go, read, write } from './lib.mjs';
 
 const PHONE = { viewport: { width: 390, height: 844 }, touch: true };
 const state = (page) => page.evaluate(() => {
@@ -111,6 +111,14 @@ const menu = (page) => page.evaluate(() => /** @type {HTMLElement} */ (document.
   check(Math.abs(long.first - 270) < 1 && long.mid > 272 && long.mid < 300 && Math.abs(long.next - long.mid) < 1 && Math.abs(long.v - long.v2) < 1 && long.v > 20, 'moved again on its way: it goes on from there, as fast as it went', JSON.stringify(long));
   const day = await page.evaluate(async () => { const { lively } = await import(/** @type {any} */ ('/dom.js')); return [1, 1.3, 1.7].map((k) => lively({ duration: 340 * k, easing: 'linear' }, 700, k).duration); });
   check(day[0] < day[1] && day[1] < day[2] && day[2] < 1000, 'a longer day takes slightly longer to open here too, and comes to rest within the second its spring is drawn for', JSON.stringify(day));
+  // the To-dos list: its box pressed twice (it waits for its drop): ticked once, no message that it changed elsewhere
+  write('pages/Twice.md', '- TODO press me twice\n');
+  await page.evaluate(() => window.leanApp.rescan()); await sleep(300);
+  await go(page, '#/todos');
+  const box = page.locator('.todo-item', { hasText: 'press me twice' }).locator('input[type="checkbox"]').first();
+  await box.click(); await sleep(250); await box.click({ force: true, timeout: 500 }).catch(() => {}); await sleep(900);
+  check(/^- DONE press me twice/.test(read('pages/Twice.md')) && !/somewhere else/.test(await page.locator('#toast').innerText().catch(() => '')), 'a to-do in the list pressed twice: ticked once, and no message', JSON.stringify([read('pages/Twice.md'), await page.locator('#toast').innerText().catch(() => '')]));
+  await go(page, '#/journals'); await page.waitForSelector('.add-end');
   check(errors.length === 0, 'no errors', errors.join(' | '));
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.locator('.add-end:visible').first().click(); await sleep(60);

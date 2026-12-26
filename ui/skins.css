@@ -238,7 +238,7 @@
   --font-body: "Newsreader", Georgia, serif; --font-label: var(--font-mono);
   /* (no ruled lines to keep to: headings get room of their own, notes a little space between them) */
   --body-size: 17px; --lh: 1.65; --line-box: 1.65em; --props-lh: 1.6; --bc-pad-y: 3px; --h-grow: 1;
-  --weekday-font: var(--font-mono); --weekday-style: normal;
+  --weekday-font: var(--font-mono); --weekday-style: normal; --holds-font: var(--font-body); /* (typewriter letters are too wide for a phone there) */
   --bullet-w: 5px; --bullet-h: 5px;
   --btn-bg: transparent; --btn-border: 1px solid var(--ink-soft); --btn-radius: 3px; --btn-shadow: none;
   --check-radius: 2px; --check-border: 1.5px solid var(--ink-soft); --check-on-bg: transparent; --check-tick: #9C1A22;
@@ -557,6 +557,8 @@ html[data-clear="off"][data-skin="dewnight"] { --glass: none; --backdrop: #0F161
 @media (prefers-contrast: more) {
   [data-skin="dew"], [data-skin="dewnight"] { --liquid: 0; --soft: ease-out; --ink-soft: var(--ink); --ink-faint: var(--ink); --glass-edge: inset 0 0 0 1.5px var(--ink-soft); --line: var(--ink-soft); --pill-shadow: inset 0 0 0 1.5px var(--ink-soft); }
 }
+/* an older WebView (before Chrome 120) can't cut the glass to a shape, nor (before 113) read --soft's linear() */
+@supports not (mask: url(#a)) { [data-skin="dew"], [data-skin="dewnight"] { --liquid: 0; --soft: ease-out; } }
 /* a system's own high-contrast colours drop shadows: edges are lines there */
 @media (forced-colors: active) {
   [data-skin="dew"], [data-skin="dewnight"] { --liquid: 0; --soft: ease-out; --pop-border: 1px solid; --dlg-border: 1px solid; --sb-border: 1px solid; --side-edge: 1px solid; --tool-edge: 1px solid; --menu-line: CanvasText; }
@@ -586,7 +588,7 @@ html[data-clear="off"][data-skin="dewnight"] { --glass: none; --backdrop: #0F161
   --tick-on: var(--accent) var(--tick-img) center / 12px no-repeat;
   --sel-bar: 0px; --sel-r: 4px; --cur-ring: inset 0 0 0 1.5px var(--accent); --callout-bar: 0px; --pins-line: 0; --pins-shadow: 0 10px 12px var(--bg); --tab-line: 0px; --tab-on: var(--accent-tint);
   --tbl-lines: separate; --tbl-edge: 1px solid var(--line); --tbl-r: 16px; --tbl-clip: hidden; --tbl-cell: 0 0 1px; --tbl-last: 0px; --tbl-pad: 6px 14px;
-  --row-r: 12px; --row-out: 8px; --seg-pad: 3px; --seg-r: 999px; --seg-line: 0; --list-top: 20px; --title-ring-r: 12px; --title-ring-off: 0px; --ghost-gap: 6px; --note-pad: 6px 8px;
+  --row-r: 12px; --row-out: 8px; --seg-pad: 3px; --seg-r: 999px; --seg-line: 0; --list-top: 20px; --title-ring-r: 12px; --title-ring-off: 0px; --ghost-gap: 6px; --note-pad: 5px 8px;
   --tool-edge: 0; --tool-r: 24px 24px 0 0; --tool-shadow: var(--pop-shadow); --float-shadow: var(--pop-shadow); --fb-shadow: var(--pop-shadow); --side-peek-shadow: var(--pop-shadow); --drawer-shadow: var(--pop-shadow); --drawer-dim: var(--scrim); --bar-ms: .4s; --bar-ease: var(--slide-ease);
   --check-radius: 50%; --bullet-w: 6px; --bullet-h: 6px; --bullet-strength: 60%; --guide-strength: 80%; /* (2.2:1 and 1.2:1, as in every look) */
   --refgrp-border: 0; --refgrp-radius: 24px; --refgrp-shadow: none; --box-border: 0; --box-radius: 20px;

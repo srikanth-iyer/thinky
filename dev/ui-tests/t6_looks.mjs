@@ -32,6 +32,17 @@ const bgs = await page.evaluate(() => [...document.querySelectorAll('.look-sw')]
 check(new Set(bgs).size >= 6, 'each sample is painted in its own look', bgs.join(' | '));
 const box = await pop.boundingBox();
 check(box.y >= 0 && box.y + box.height <= 900 && box.x >= 0, 'list fits on screen', JSON.stringify(box));
+for (const look of ['calm', 'dew', 'starling']) { // (their buttons sit at different heights)
+  await page.keyboard.press('Escape');
+  await page.evaluate((l) => { document.documentElement.dataset.skin = l; }, look);
+  await sleep(800);
+  await btn.click(); await sleep(800);
+  const [p, b] = [await pop.boundingBox(), await btn.boundingBox()];
+  check(p.y >= 0 && p.y + p.height <= b.y, `${look}: the list stops above its button`, JSON.stringify([p, b]));
+}
+await page.keyboard.press('Escape');
+await page.evaluate(() => { document.documentElement.dataset.skin = 'calm'; });
+await btn.click(); await sleep(300);
 await page.screenshot({ path: SHOTS + '/looks-laptop.png' });
 
 // keyboard: down to Night (Build 39: the day looks, then the night looks: Calm → Sticker → Dew → Starling → Paper →

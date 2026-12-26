@@ -410,17 +410,19 @@ write('pages/Phone menu.md', '- a note with kids\n\t- kid one\n\t- kid two\n- ne
     const y0 = end(), date0 = s.querySelector('h2').getBoundingClientRect().top;
     f.click();
     const all = s.getAnimations({ subtree: true }), own = s.getAnimations()[0], D = own.effect.getComputedTiming().duration;
+    const part = s.querySelector('.day-body'), seen = +getComputedStyle(part).opacity; // (its notes, the moment it is pressed)
     all.forEach((a) => a.pause());
     const at = [0, .25, .5, .75, 1].map((k) => { all.forEach((a) => { a.currentTime = k * D - (k === 1 ? 1 : 0); }); const m = new DOMMatrix(getComputedStyle(f, '::before').transform); return [end(), Math.round(Math.atan2(m.b, m.a) * 180 / Math.PI)]; });
     all.forEach((a) => a.play());
     const turn = all.find((a) => a.effect.pseudoElement === '::before').effect.getComputedTiming().duration;
-    setTimeout(() => done({ D, turn, y0, at, end: end(), H: innerHeight, date: Math.round(s.querySelector('h2').getBoundingClientRect().top - date0) }), D + 300);
+    setTimeout(() => done({ D, turn, seen, y0, at, end: end(), H: innerHeight, date: Math.round(s.querySelector('h2').getBoundingClientRect().top - date0) }), D + 300);
   }), name);
   await page.evaluate((n) => document.querySelector(`.sheet.day[data-day="${n}"]`).scrollIntoView(), long);
   await sleep(300);
   const shut = await press(long);
   const ys = shut.at.map(([y]) => y);
   check(shut.y0 > shut.H * 1.5 && ys[0] >= shut.H && ys[0] <= shut.H + 40 && ys.every((y, k) => !k || y < ys[k - 1]) && Math.abs(shut.end - ys[4]) < 2, 'a long day folds from the screen\'s bottom edge, evenly, no jump at the end', JSON.stringify(shut));
+  check(shut.seen > .95, 'its notes fade from where they were, not gone at once', JSON.stringify(shut));
   check(shut.at[2][1] < -20 && shut.at[4][1] < -85 && Math.abs(shut.date) < 1, 'its arrow turns while it folds, and its date stays where it was', JSON.stringify(shut));
   const holds = (n) => page.evaluate((n) => { const e = document.querySelector(`.sheet.day[data-day="${n}"] .day-holds`); return getComputedStyle(e).visibility === 'visible' ? e.textContent : ''; }, n);
   check(await holds(long) === '60 notes · 1 reference', 'folded, it says what is in it', await holds(long));
@@ -462,6 +464,52 @@ write('pages/Phone menu.md', '- a note with kids\n\t- kid one\n\t- kid two\n- ne
   await sleep(1200);
   const y1 = await page.evaluate((n) => document.querySelector(`.sheet.day[data-day="${n}"]`).getBoundingClientRect().top, long);
   check(Math.abs(y1 - y0 + 300) < 40, 'the wheel turned while a long day opens: no jump', JSON.stringify([y0, y1]));
+  // and what the screen shows of it goes on opening from where it was: the day after it doesn't leave at once
+  await page.evaluate((n) => document.querySelector(`.sheet.day[data-day="${n}"]`).scrollIntoView(), long);
+  await press(long);
+  const on = await page.evaluate((n) => new Promise((done) => {
+    const s = document.querySelector(`.sheet.day[data-day="${n}"]`), next = () => Math.round(s.nextElementSibling.getBoundingClientRect().top);
+    s.querySelector('.day-fold').click();
+    s.slideAnim.pause(); s.slideAnim.currentTime = 200; s.slideAnim.play();
+    const was = next();
+    s.dispatchEvent(new WheelEvent('wheel', { bubbles: true }));
+    const now = next(), whole = s.offsetHeight > innerHeight;
+    // pressed again meanwhile: it folds from what shows, the day after it doesn't leave first
+    s.querySelector('.day-fold').click();
+    const again = next();
+    setTimeout(() => { s.querySelector('.day-fold').click(); setTimeout(() => done({ was, now, whole, again, end: next(), H: innerHeight }), 1200); }, 900);
+  }), long);
+  check(on.whole && on.was < on.H && Math.abs(on.now - on.was) <= 3 && on.end > on.H, 'and it goes on opening smoothly from there', JSON.stringify(on));
+  check(Math.abs(on.again - on.now) <= 3, 'pressed again meanwhile, it folds from where it is', JSON.stringify(on));
+  // larger text (its pixels aren't the screen's): the day after it is moved along there too
+  const big = await page.evaluate((n) => new Promise((done) => {
+    const s = document.querySelector(`.sheet.day[data-day="${n}"]`), next = () => Math.round(s.nextElementSibling.getBoundingClientRect().top), body = s.querySelector('.day-body');
+    body.style.minHeight = '9000px'; // (a very long day)
+    s.closest('.view').style.zoom = '1.4';
+    s.scrollIntoView();
+    s.querySelector('.day-fold').click();
+    setTimeout(() => {
+      s.querySelector('.day-fold').click();
+      s.slideAnim.pause(); s.slideAnim.currentTime = 200; s.slideAnim.play();
+      const was = next();
+      document.documentElement.classList.remove('slide-rest'); // (as another day that opened just before does when it ends)
+      s.dispatchEvent(new WheelEvent('wheel', { bubbles: true }));
+      const now = next(), rest = document.querySelectorAll('.slide-rest').length;
+      setTimeout(() => { body.style.minHeight = ''; s.closest('.view').style.zoom = ''; done({ was, now, rest, H: innerHeight }); }, 2600);
+    }, 900);
+  }), long);
+  check(big.was < big.H && Math.abs(big.now - big.was) <= 4 && big.rest === 1, 'the same with larger text and a very long day', JSON.stringify(big));
+  // one hard turn of the wheel part way: the page goes as far as it turned, not to the days further down
+  await page.evaluate((n) => document.querySelector(`.sheet.day[data-day="${n}"]`).scrollIntoView(), long);
+  await press(long);
+  const top = () => page.evaluate(() => document.querySelector('#main').scrollTop);
+  const t0 = await top();
+  await page.evaluate((n) => { const s = document.querySelector(`.sheet.day[data-day="${n}"]`); s.querySelector('.day-fold').click(); }, long);
+  await sleep(150);
+  await page.mouse.wheel(0, 600);
+  await sleep(1500);
+  check(Math.abs(await top() - t0 - 600) < 5, 'a hard turn of the wheel meanwhile scrolls as far as it turned', `${t0} ${await top()}`);
+  check(await page.evaluate((n) => { const s = document.querySelector(`.sheet.day[data-day="${n}"]`); return getComputedStyle(s).clipPath === 'none' && !document.querySelector('.slide-rest'); }, long), 'and nothing is left over');
   // pressed again mid-slide: turned back, a long day still only moves on the screen
   const turned = await page.evaluate((n) => new Promise((done) => {
     const s = document.querySelector(`.sheet.day[data-day="${n}"]`), f = s.querySelector('.day-fold');

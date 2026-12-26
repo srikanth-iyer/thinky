@@ -19,6 +19,12 @@ for (const look of ['starling', 'starlingnight']) {
   const sits = await page.evaluate(() => { const el = [...document.querySelectorAll('.pane')].find((e) => e.offsetWidth), v = (k) => parseFloat(el.style.getPropertyValue(k)), box = el.getBoundingClientRect(), name = document.createRange(); name.selectNodeContents(el.querySelector('.page-title'));
     return { from: v('--sky-from') + box.left, to: v('--sky-to') + box.left, name: name.getBoundingClientRect().right, tools: el.querySelector('.title-row button').getBoundingClientRect().left, warm: box.left + box.width * (1.5 - v('--sky-x') / 100) }; });
   check(two.runs.length === 0 && again.runs.length === 0 && sits.from > sits.name && sits.to < sits.tools && Math.abs(sits.warm + 16 - sits.to) < 2, 'and rests after the page\'s name, its warm end short of the page\'s buttons', JSON.stringify(sits));
+  // the sidebar hidden and shown: the light is still after the name (it was measured while the page slid)
+  const after = () => page.evaluate(() => { const el = [...document.querySelectorAll('.pane')].find((e) => e.offsetWidth), box = el.getBoundingClientRect(), name = document.createRange(); name.selectNodeContents(el.querySelector('.page-title'));
+    return Math.round(parseFloat(el.style.getPropertyValue('--sky-from')) + box.left - name.getBoundingClientRect().right); });
+  const gaps = [await after()];
+  for (let k = 0; k < 2; k++) { await page.locator('[data-a="side"]:visible').first().click(); await sleep(900); gaps.push(await after()); }
+  check(gaps.every((g) => g >= 12), 'and still after it with the sidebar hidden, and shown again', gaps.join(' '));
   await go(page, '#/pages'); await page.waitForSelector('.pg-rows, .rows');
   check(await page.evaluate(() => [...document.querySelectorAll('.pane')].find((e) => e.offsetWidth).style.getPropertyValue('--sky-h')) === '0px', 'a list has no dots');
   await go(page, '#/page/Lit one'); await still(page);

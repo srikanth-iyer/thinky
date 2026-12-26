@@ -500,7 +500,7 @@ export function taskClicks(app, list, tasks, reload) {
       if (!res.ok) { app.toast('That to-do changed somewhere else; refreshed the list.'); await reload(); return; }
       if (/^(TODO|LATER) /.test(text) && open) app.toast('Repeating to-do: moved to its next date', 2200);
       app.widgetTasksSoon?.();
-      if (box && /^DONE\b/.test(text) === open) { box.checked = open; if (tick(box)) await new Promise((r) => { setTimeout(r, 600); }); } // (a glass look: the drop fills it before the row goes)
+      if (box && /^DONE\b/.test(text) === open) { box.checked = open; box.disabled = true; if (tick(box)) await new Promise((r) => { setTimeout(r, 600); }); } // (a glass look: the drop fills it before the row goes)
       await app.reloadPage?.(x.page); // the same page open below (Journals) shows the tick too
       await reload();
     } catch (err) { app.toast(String(err)); }

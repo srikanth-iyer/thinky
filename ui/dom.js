@@ -165,20 +165,22 @@ const lights = new Map();
 function room(el) {
   const box = el.getBoundingClientRect(), zoom = box.width / el.offsetWidth || 1, name = el.querySelector('.page-title'), row = name?.closest('.title-row, .day-head'), words = document.createRange();
   if (name) words.selectNodeContents(name);
-  const b = words.getBoundingClientRect(), left = (/** @type {Element} */ e) => e.getBoundingClientRect().left;
+  // (while the sidebar slides the page is still on its way: measured where it will be, App.slide)
+  const moved = new DOMMatrix(getComputedStyle(el.firstElementChild ?? el).transform).m41 * zoom, still = (/** @type {Element | Range} */ e) => { const r = e.getBoundingClientRect(); return new DOMRect(r.x - moved, r.y, r.width, r.height); };
+  const b = still(words), at = row && still(row), left = (/** @type {Element} */ e) => e.getBoundingClientRect().left;
   if (!row || !b.width) { el.style.setProperty('--sky-h', '0px'); return 55; }
-  const icons = [...row.querySelectorAll('button')].map(left).filter((x) => x > b.left), bar = [...document.querySelectorAll('#topbar button')].filter((e) => /** @type {HTMLElement} */ (e).offsetWidth);
+  const icons = [...row.querySelectorAll('button')].map((e) => still(e).left).filter((x) => x > b.left), bar = [...document.querySelectorAll('#topbar button')].filter((e) => /** @type {HTMLElement} */ (e).offsetWidth);
   const top = box.top + ((parseFloat(getComputedStyle(el, '::before').top) || 0) - el.scrollTop) * zoom, wide = 460 * zoom;
-  let to = Math.min(row.getBoundingClientRect().right, ...icons.map((x) => x - 24)), from = b.right + 16;
+  let to = Math.min(at.right, ...icons.map((x) => x - 24)), from = b.right + 16;
   const beside = to - from >= 180 * zoom;
   if (!beside) {
     // (above the name: on a phone that is the top bar, between its buttons)
     const mid = box.left + box.width / 2;
-    to = Math.min(row.getBoundingClientRect().right, ...bar.map(left).filter((x) => x > mid).map((x) => x - 12));
+    to = Math.min(at.right, ...bar.map(left).filter((x) => x > mid).map((x) => x - 12));
     from = Math.max(b.left, ...bar.map((e) => e.getBoundingClientRect().right).filter((x) => x < mid).map((x) => x + 12));
   }
   from = Math.max(from, to - wide);
-  const foot = beside ? b.bottom + 14 : row.getBoundingClientRect().top - 2, tall = foot - top; // (whole or not at all: too thin a strip looks torn)
+  const foot = beside ? b.bottom + 14 : at.top - 2, tall = foot - top; // (whole or not at all: too thin a strip looks torn)
   for (const [k, v] of Object.entries({ from: from - box.left, to: to - box.left, h: tall < 40 * zoom ? 0 : Math.min(200 * zoom, tall) })) el.style.setProperty(`--sky-${k}`, `${Math.round(v / zoom)}px`);
   return Math.round((1.5 - (to - 16 * zoom - box.left) / box.width) * 1000) / 10; // (its front is three quarters along a tile two panes wide)
 }
@@ -376,6 +378,30 @@ function nextTop(el) {
   }
   return null;
 }
+/** How much of el's foot openRest still hides. */
+const hidden = (el) => +(getComputedStyle(el).clipPath.match(/ ([\d.]+)px\)$/)?.[1] ?? 0);
+/** A long el, opening by a (slide's `seen`), is scrolled before its rest is there. It takes its whole height at once, or
+ *  what follows it showed, then jumped far down; what the screen shows of it goes on opening from where it is, as fast, all
+ *  the way to its end, and what follows it moves along. */
+function openRest(el, a) {
+  const m = inMotion([a], heightOf), root = document.documentElement, z = el.getBoundingClientRect().height / heightOf(el) || 1; // (z: the text size zooms the notes, so a rect is z times their pixels)
+  if (!m) return;
+  const y = m.now.get(el), v = (y - m.was.get(el)) / m.dt; // (px per second)
+  el.style.contentVisibility = 'visible'; // (mostly hidden, it counts as far off, app.css .far, and was left undrawn: an empty screen)
+  root.classList.add('slide-rest'); // (again: another day that opened meanwhile takes it off when it ends)
+  a.finish();
+  const gap = heightOf(el) - y, next = [];
+  for (let n = el.nextElementSibling; n && n.getBoundingClientRect().top - gap * z < innerHeight * 3; n = n.nextElementSibling) next.push(n);
+  const duration = Math.min(2500, Math.max(SLIDE_OPEN_MS, 1000 * gap / Math.max(1500, v)));
+  /** @type {KeyframeAnimationOptions} */
+  const t = { duration, easing: `cubic-bezier(.4, ${(0.4 * Math.min(1, v * duration / 1000 / (gap || 1))).toFixed(3)}, .5, 1)`, fill: 'backwards' }; // (begun by a finger, its first frame can come before its start)
+  el.restAnims = [el.animate({ clipPath: [`inset(-99px -99px ${gap}px)`, 'inset(-99px -99px 0px)'] }, t), ...next.map((n) => n.animate({ transform: [`translateY(${-gap}px)`, 'none'] }, t))];
+  // scrolled past what is open: the rest hurries, so the screen isn't empty for long
+  const hurry = () => { if (el.getBoundingClientRect().bottom - hidden(el) * z < 0) for (const r of el.restAnims) r.updatePlaybackRate(4); };
+  addEventListener('scroll', hurry, { passive: true, capture: true });
+  const done = () => { el.style.contentVisibility = ''; root.classList.remove('slide-rest'); removeEventListener('scroll', hurry, { capture: true }); };
+  el.restAnims[0].finished.then(done, done);
+}
 /** Dec 12 (his note of Dec 2: the references' main box opening and closing "is jittery … I see sometimes on
  *  the text getting a disturbed"): while a slide sets el's height, the bottom margin of the last thing in it
  *  stays inside el; once the slide ends and the browser sizes el again, that margin reaches out through el's
@@ -411,6 +437,8 @@ export function slide(el, shut, set, seen = false) {
   const old = el.slideAnim;
   if (back) el.slideAnim = null;
   old?.finish();
+  const held = seen ? hidden(el) : 0; // (a long one scrolled while it opened, openRest: what of it isn't seen yet)
+  for (const r of el.restAnims ?? []) r.finish();
   el.classList.add('slide-real'); // (its parts at their real heights while it slides: app.css "slide-real")
   const h0 = heightOf(el); // its height now
   let room = Infinity; // its height down to the screen's bottom edge (innerHeight too is read here, while el is laid out: read later, a long day started folding twice as late)
@@ -428,7 +456,7 @@ export function slide(el, shut, set, seen = false) {
   // which held its height there part way and then jumped the rest at the end (he saw it jitter, Nov 27).
   // Each height has the margin reaching out of it added (Dec 12, marginOut above): only empty margin is
   // added, cut off by the clip, so nothing shows in it, and what follows el doesn't jump at either end.
-  let H0 = Math.max(0, h0 + m0), H1 = Math.max(0, h1 + m1);
+  let H0 = Math.max(0, h0 - held + m0), H1 = Math.max(0, h1 + m1);
   let longer = 1; // (times the usual time)
   let rest = false; // (some of it is below the screen: there at once when it has opened)
   if (seen) { // no taller than down to the screen's bottom edge, nor shorter than its other end
@@ -509,11 +537,13 @@ export function slide(el, shut, set, seen = false) {
   const a = el.animate([from, to], timing);
   el.slideAnim = a;
   el.slideShut = shut; // (which way it goes: resize() may take over an opening slide)
-  // scrolled while the rest of it isn't there yet: it's all there at once, or what follows it showed, then jumped far down
-  const evs = rest ? ['wheel', 'touchmove', 'keydown'] : [], whole = (e) => { if (e.key !== ' ' && e.key !== 'Enter') a.finish(); }; // (those two press the arrow again)
+  // scrolled while the rest of it isn't there yet: openRest, above
+  const evs = rest ? ['wheel', 'touchmove', 'keydown', 'scroll'] : [], whole = (e) => { if (e.key !== ' ' && e.key !== 'Enter') openRest(el, a); }; // (those two press the arrow again)
   for (const ev of evs) addEventListener(ev, whole, { passive: true, capture: true });
+  if (rest) document.documentElement.classList.add('slide-rest'); // (app.css: scrolled meanwhile, the browser doesn't follow what moves here)
   const done = () => {
     for (const ev of evs) removeEventListener(ev, whole, { capture: true });
+    if (rest && el.restAnims?.[0].playState !== 'running') document.documentElement.classList.remove('slide-rest');
     if (el.slideAnim !== a) return; // (another slide took over)
     el.slideAnim = null;
     el.sliding = false;

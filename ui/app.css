@@ -229,7 +229,7 @@ html.has-update #topbar [data-a="menu"]::after { position: absolute; top: 9px; r
 .nav-btn svg { width: 17px; height: 17px; flex: none; opacity: .8; }
 .look-cur { margin-left: auto; font-size: var(--fs-sub); color: var(--ink-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .look-cur .wm-in { height: 1.6em; width: calc(1.6em * 207 / 91); vertical-align: -0.45em; } /* (the look named thinky: its wordmark) */
-.pop.looks { width: min(330px, calc(100vw - 16px)); max-height: calc(100vh - 90px); overflow-y: auto; padding: 5px; } /* (the room above its button, so the button stays in sight; 14 looks: it scrolls) */
+.pop.looks { width: min(330px, calc(100vw - 16px)); max-height: calc(100vh - 100px); overflow-y: auto; padding: 5px; } /* (the room above its button, so the button stays in sight; 14 looks: it scrolls) */
 .looks ul { list-style: none; margin: 0; padding: 0; }
 .looks [data-look] { display: flex; align-items: center; gap: 11px; width: 100%; padding: 6px 8px 6px 6px; border: 0; border-radius: var(--r-l); background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
 .looks [data-look]:hover, .looks [data-look]:focus-visible { background: var(--surface-2); outline: none; }
@@ -380,10 +380,11 @@ html.has-update #topbar [data-a="menu"]::after { position: absolute; top: 9px; r
 .sheet.day.shut .day-fold::before { transform: rotate(-90deg); transition-timing-function: var(--slide-ease); } /* (as the slide: a glass look bounces only as it opens) */
 @media (hover: hover) { .sheet.day:hover > .day-head > .day-fold { opacity: .4; } }
 .sheet.day > .day-head:hover > .day-fold, .sheet.day .day-fold:focus-visible, .sheet.day.shut > .day-head > .day-fold { opacity: .75; }
-.sheet.day > :not(.day-head), .day-holds { transition: opacity var(--day-ms, var(--slide-ms)) var(--slide-ease), visibility var(--day-ms, var(--slide-ms)); } /* (App.foldDay sets the slide's own time) */
+.day-holds { transition: opacity var(--day-ms, var(--slide-ms)) var(--slide-ease), visibility var(--day-ms, var(--slide-ms)); } /* (App.foldDay sets the slide's own time) */
 .sheet.day.shut > :not(.day-head) { opacity: 0; }
 .sheet.day:not(.shut) .day-holds { opacity: 0; visibility: hidden; }
-.day-holds { font-size: .92em; }
+.slide-rest, .slide-rest :is(body, #main, #main2) { overflow-anchor: none; } /* (dom.js openRest) */
+.day-holds { line-height: 0; font-size: .92em; font-family: var(--holds-font, inherit); }
 .day-holds:not(:empty)::before { content: " · "; }
 .sheet.day .weekday { padding-right: 34px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sheet.day.folded { cursor: pointer; }

@@ -63,7 +63,7 @@ notice it"). Every movement in thinky (opening, shutting, folding, sliding, fadi
 - smooth and visible never means slow: what he does all the time (typing, moving between notes, opening a page, the
   menus' quick 260/210, his pick Dec 21: "Keep the new speed") stays instant or quick, because waiting is unrelaxing too (he agreed, Nov 27).
 - what a finger moves follows it one to one, and when it lets go it finishes with a spring (dom.js `springTo`, `springEase`,
-  `SPRING_S`; no bounce, but a small one, never over 4 px, in the glass looks: he asked, Dec 25, liquid.js) from where the finger left it (the phone's menu: at the finger's speed too); a movement turned back
+  `SPRING_S`; no bounce, but a small one in the glass looks: he asked, Dec 25, liquid.js) from where the finger left it (the phone's menu: at the finger's speed too); a movement turned back
   part way turns around from where it is, at its speed, never jumping to its end first (`rowsInMotion`, and `slide` when its
   `el.sliding`: callers read `el.slideShut` then); moved notes glide to their new place (editor.js `glide`). (He asked Dec 21 for an "organic natural feel", like the Claude app on the iPad, and picked all five changes.)
 A new movement reuses those constants, and gets a check like t41_build62_motion section 5 (stops the animation at its
