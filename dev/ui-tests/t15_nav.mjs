@@ -349,7 +349,7 @@ check(+(await arrow.evaluate((b) => getComputedStyle(b).opacity)) > 0.5 && ab.x 
 await today.locator('.outline .bc').first().click({ position: { x: 4, y: 6 } });
 await page.waitForSelector('textarea.ed');
 await arrow.click();
-await sleep(300);
+await sleep(600); // (a longer day takes slightly longer, Dec 26)
 const hgt = (await today.boundingBox()).height;
 check(await today.evaluate((s) => s.classList.contains('folded')) && !(await today.locator('.day-body').isVisible()) && hgt < 200, 'a click folds it to its date', hgt);
 check(!(await page.locator('textarea.ed').count()) && await arrow.getAttribute('aria-expanded') === 'false', 'the note being typed in there stops; the arrow says it’s folded');
@@ -366,7 +366,7 @@ check(await page.locator('.sheet.day.today .day-body').isVisible(), 'a click ope
 console.log('a folded day is never acted on unseen: Ctrl+A and Delete, t o, Undo, find');
 const todayFile = `Diary/${TODAY}.md`, yFile = `Diary/${YESTERDAY}.md`;
 const todayText = read(todayFile), yText = read(yFile);
-const foldToday = async () => { await page.locator('.sheet.day.today .day-fold').click({ force: true }); await sleep(300); await page.evaluate(() => document.activeElement?.blur()); };
+const foldToday = async () => { await page.locator('.sheet.day.today .day-fold').click({ force: true }); await sleep(600); await page.evaluate(() => document.activeElement?.blur()); };
 const todayFolded = () => page.evaluate(() => document.querySelector('.sheet.day.today').classList.contains('folded'));
 // (Build 67: a day still sliding shut, not yet marked folded, is already out of reach too)
 await page.locator('.sheet.day.today .day-fold').click({ force: true });
@@ -541,14 +541,14 @@ const pDay = page.locator('.sheet.day.today');
 const pa = await pDay.locator('.day-fold').boundingBox(), pw = await pDay.locator('.weekday').boundingBox(), ps = await pDay.boundingBox();
 check(pa.width >= 44 && pa.height >= 40 && pa.x + pa.width >= ps.x + ps.width - 24 && Math.abs(pa.y + pa.height / 2 - (pw.y + pw.height / 2)) <= 3, 'the day’s arrow: finger-sized, at the right end of the weekday’s line', JSON.stringify({ pa, pw }));
 await page.touchscreen.tap(pa.x + pa.width / 2, pa.y + pa.height / 2);
-await sleep(300);
+await sleep(600);
 check(await pDay.evaluate((s) => s.classList.contains('folded')), 'a tap folds the day');
 await page.screenshot({ path: SHOTS + '/nav-phone-day.png' });
 await page.touchscreen.tap(pa.x + pa.width / 2, pa.y + pa.height / 2);
-await sleep(300);
+await sleep(600);
 check(!(await pDay.evaluate((s) => s.classList.contains('folded'))), 'another opens it');
 await page.touchscreen.tap(pa.x + pa.width / 2, pa.y + pa.height / 2);
-await sleep(300);
+await sleep(600);
 await page.locator('#addnote').tap();
 await sleep(600);
 const plusSt = await page.evaluate(() => ({ folded: document.querySelector('.sheet.day.today').classList.contains('folded'), ed: !!document.querySelector('.sheet.day.today textarea.ed')?.offsetParent }));

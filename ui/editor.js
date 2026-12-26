@@ -488,6 +488,7 @@ export class Outline {
     this.endPlus();
     this.pinned = null; // notes moved: the pinned ones are worked out again
     this.app.pinSoon?.();
+    this.app.dayHolds?.(this); // (in a folded day of the Journals list: how many notes it says it has)
     if (this.app.attach?.on) this.app.attach.paint(this); // (attachments shown: their rows lit again)
   }
   /** After a change, the room above a heading opens or closes gently instead of at once: "# " typed, one

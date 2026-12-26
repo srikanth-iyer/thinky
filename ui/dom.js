@@ -267,7 +267,10 @@ const BOX_EDGES = ['marginTop', 'marginBottom', 'paddingTop', 'paddingBottom', '
  *  set(shut) puts el in its open (false) or shut (true) state at once; it must be safe to call more than
  *  once. Opening: set(false), then el grows from its old height to its new one. Shutting: el is measured
  *  shut, shown open again while it shrinks to that height, then set(true) at the end. While it slides,
- *  el.sliding is true (code that hides or shows el leaves it alone then). Returns the Animation, or null
+ *  el.sliding is true (code that hides or shows el leaves it alone then). seen: only the part of el that
+ *  the screen shows moves, the rest below it comes or goes at once, unseen: a day of 60 notes slid its
+ *  whole length in the same 0.3 s, so it flew past the screen in 0.1 s (Dec 26); and the longer el is, the
+ *  slightly longer it takes (he asked, Dec 26). Returns the Animation, or null
  *  when animations are off (then set(shut) has simply been done). */
 /** An element's exact height in CSS pixels, with its fraction (offsetHeight rounds to a whole pixel, and over
  *  several groups opening at once those half pixels added up to a small jump at the start, Nov 27); 0 when hidden. */
@@ -314,7 +317,7 @@ function marginOut(el) {
   const h = heightOf(el), z = h ? el.getBoundingClientRect().height / h || 1 : 1;
   return (y - y1) / z;
 }
-export function slide(el, shut, set) {
+export function slide(el, shut, set, seen = false) {
   if (!el?.isConnected || !motionOn() || !el.animate) { set(shut); return null; }
   // Turned back while still sliding (Dec 21: it jumped to the end of the old slide first, then slid
   // back): where it is now and how fast it moves, so the new slide turns around from there (below)
@@ -326,6 +329,8 @@ export function slide(el, shut, set) {
   old?.finish();
   el.classList.add('slide-real'); // (its parts at their real heights while it slides: app.css "slide-real")
   const h0 = heightOf(el); // its height now
+  let room = Infinity; // its height down to the screen's bottom edge (innerHeight too is read here, while el is laid out: read later, a long day started folding twice as late)
+  if (seen) { const r = el.getBoundingClientRect(); room = (innerHeight - r.top) / (r.height / h0 || 1) + 2; }
   const m0 = h0 < 1 ? 0 : marginOut(el); // the margin that reaches out of it now (marginOut above)
   set(shut);
   const h1 = heightOf(el); // its height after
@@ -339,7 +344,17 @@ export function slide(el, shut, set) {
   // which held its height there part way and then jumped the rest at the end (he saw it jitter, Nov 27).
   // Each height has the margin reaching out of it added (Dec 12, marginOut above): only empty margin is
   // added, cut off by the clip, so nothing shows in it, and what follows el doesn't jump at either end.
-  const from = { height: `${Math.max(0, h0 + m0)}px`, minHeight: '0px' }, to = { height: `${Math.max(0, h1 + m1)}px`, minHeight: '0px' };
+  let H0 = Math.max(0, h0 + m0), H1 = Math.max(0, h1 + m1);
+  let longer = 1; // (times the usual time)
+  let rest = false; // (some of it is below the screen: there at once when it has opened)
+  if (seen) { // no taller than down to the screen's bottom edge, nor shorter than its other end
+    const far = Math.max(0, Math.abs(H1 - H0) - 200); // (up to 200px, a few notes: the usual time)
+    longer = 1 + 0.7 * far / (far + 900); // (a screen's height: about 1.3; 60 notes: 1.5; never over 1.7)
+    const all = H1;
+    if (shut) H0 = Math.min(H0, Math.max(H1, room)); else H1 = Math.min(H1, Math.max(back ? back.now.get(el).height : H0, room)); // (turned back: from where it is now)
+    rest = H1 < all;
+  }
+  const from = { height: `${H0}px`, minHeight: '0px' }, to = { height: `${H1}px`, minHeight: '0px' };
   // Sliding from nothing, or to nothing (a filter bar, a hidden part): its space outside the height
   // (margins) and the padding and border inside it come and go with the slide too. Left out, they
   // appeared all at once when it started opening and went all at once when it finished closing: the
@@ -386,7 +401,7 @@ export function slide(el, shut, set) {
     Object.assign(h0 < 1 ? from : to, none); // the closed end: no margins, padding, border or opacity
     Object.assign(h0 < 1 ? to : from, full); // the open end: its own
   }
-  let timing = { duration: shut ? SLIDE_CLOSE_MS : SLIDE_OPEN_MS, easing: SLIDE_EASE };
+  let timing = { duration: (shut ? SLIDE_CLOSE_MS : SLIDE_OPEN_MS) * longer, easing: SLIDE_EASE };
   if (back) { // from exactly where the old slide was, carrying on at its speed, then turning (a spring)
     const now = back.now.get(el), was = back.was.get(el);
     const y1 = parseFloat(String(to.height)), dist = y1 - now.height;
@@ -409,7 +424,11 @@ export function slide(el, shut, set) {
   const a = el.animate([from, to], timing);
   el.slideAnim = a;
   el.slideShut = shut; // (which way it goes: resize() may take over an opening slide)
+  // scrolled while the rest of it isn't there yet: it's all there at once, or what follows it showed, then jumped far down
+  const evs = rest ? ['wheel', 'touchmove', 'keydown'] : [], whole = (e) => { if (e.key !== ' ' && e.key !== 'Enter') a.finish(); }; // (those two press the arrow again)
+  for (const ev of evs) addEventListener(ev, whole, { passive: true, capture: true });
   const done = () => {
+    for (const ev of evs) removeEventListener(ev, whole, { capture: true });
     if (el.slideAnim !== a) return; // (another slide took over)
     el.slideAnim = null;
     el.sliding = false;

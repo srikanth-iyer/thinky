@@ -1307,10 +1307,20 @@ class App {
     // weekday on phones), as in Logseq: only its date stays. Remembered while the app is open.
     const folded = dayFolds().has(day.name.toLowerCase());
     sec.classList.toggle('folded', folded);
-    sec.innerHTML = `<div class="day-head"><button type="button" class="day-fold" aria-expanded="${!folded}" aria-label="${folded ? 'Unfold' : 'Fold'} ${esc(day.name)}" title="${folded ? 'Unfold' : 'Fold'} this day"></button><p class="weekday">${WEEKDAYS[dt.getDay()]}</p><h2 class="page-title">${pageLink(day.name)}</h2><button type="button" class="day-more" aria-label="Actions for ${esc(day.name)}" title="More">${ICON.more}</button></div>`;
+    sec.classList.toggle('shut', folded); // (folded, or on its way there: foldDay)
+    sec.innerHTML = `<div class="day-head"><button type="button" class="day-fold" aria-expanded="${!folded}" aria-label="${folded ? 'Unfold' : 'Fold'} ${esc(day.name)}" title="${folded ? 'Unfold' : 'Fold'} this day"></button><p class="weekday">${WEEKDAYS[dt.getDay()]}<span class="day-holds"></span></p><h2 class="page-title">${pageLink(day.name)}</h2><button type="button" class="day-more" aria-label="Actions for ${esc(day.name)}" title="More">${ICON.more}</button></div>`;
     sec.querySelector('a').onclick = (e) => { e.preventDefault(); this.go('page', day.name); };
     sec.dataset.day = day.name; // (unfoldFor)
-    sec.querySelector('.day-fold').onclick = () => this.foldDay(sec, day.name);
+    sec.querySelector('.day-fold').onclick = () => this.foldDay(sec, day.name, true);
+    // folded, a press anywhere on it opens it (its date still goes to its page, its ⋯ to its menu). The second
+    // press of a double one lands on what has just opened there, so it does nothing: on the + at the top it
+    // added an empty note to the file
+    let opened = -Infinity;
+    sec.addEventListener('click', (e) => {
+      const at = /** @type {HTMLElement} */ (e.target);
+      if (e.timeStamp - opened < 600 && !at.closest('.day-head')) { e.stopPropagation(); e.preventDefault(); return; }
+      if (sec.classList.contains('folded') && !at.closest('a, button') && getSelection()?.isCollapsed !== false) { opened = e.timeStamp; this.foldDay(sec, day.name, true); }
+    }, true); // (first, before what is in the day)
     const body = h('div', 'day-body');
     const sched = h('div', 'day-sched');
     const refs = h('div', 'day-refs');
@@ -1333,13 +1343,26 @@ class App {
       body.classList.add('blank');
       body.addEventListener('click', (e) => { if (e.target === body || e.target === o.el) o.edit(o.end - 1); });
     }
-    if (isToday) this.scheduledBox(sched, day.name);
+    if (isToday) this.scheduledBox(sched, day.name).then(() => this.dayHolds(o));
     if (pv.refs.length) refs.append(this.dayLinked(pv.refs, day.name));
+    this.dayHolds(o);
     return sec;
   }
+  /** A folded day in the Journals list says what's in it, after its weekday ("Friday · 5 notes · 2
+   *  references"), so it never looks like a day with nothing written. o: the day's outline (editor.js
+   *  render calls this too, so the count is right when its file changes while it's folded). */
+  dayHolds(o) {
+    const sec = o.el.closest('.sheet.day.shut');
+    if (!sec) return; // (open: its notes show)
+    const some = (n, one, more = one + 's') => (n ? `${n} ${n === 1 ? one : more}` : '');
+    const n = (sel) => +(sec.querySelector(sel)?.textContent.match(/\d+/g)?.at(-1) ?? 0); // (the number beside a heading; "6 of 24 match": all 24)
+    const parts = [some(o.blocks.filter((b) => b.text.trim()).length, 'note') || 'no notes', some(n('.day-sched .sched-h .n'), 'scheduled', 'scheduled'), some(n('.day-refs .sec-h .n'), 'reference')];
+    sec.querySelector('.day-holds').textContent = parts.filter(Boolean).join(' · ');
+  }
   /** Fold a day in the Journals list away to its date, or open it again (its sheet, its name). The
-   *  note being typed in there stops first. Remembered for this session (sessionStorage). */
-  foldDay(sec, name) {
+   *  note being typed in there stops first. Remembered for this session (sessionStorage). seen: he
+   *  pressed it, so its date is on the screen (dom.js slide's seen). */
+  foldDay(sec, name, seen = false) {
     const shut = !(sec.sliding ? sec.slideShut : sec.classList.contains('folded')); // (pressed again mid-slide: the other way, Dec 21)
     const pane = this.paneOf(sec);
     for (const o of pane?.outlines ?? []) {
@@ -1350,8 +1373,18 @@ class App {
     }
     const b = sec.querySelector('.day-fold');
     const set = (sh) => sec.classList.toggle('folded', sh);
-    if (shut) keepPlace(b, () => slide(sec, true, set)); // (the day's head stays put; the day slides shut)
-    else slide(sec, false, set);
+    let a = null;
+    if (shut) keepPlace(b, () => (a = slide(sec, true, set, seen))); // (the day's head stays put; the day slides shut)
+    else a = slide(sec, false, set, seen);
+    if (a) { // (the arrow and the fade: as long as the slide. Not set on the day itself: every row in it would be worked out again)
+      const ms = `${a.effect.getComputedTiming().duration}ms`;
+      for (const part of sec.children) if (part.matches('.day-head')) part.style.setProperty('--day-ms', ms); else part.style.transitionDuration = ms;
+    }
+    // the arrow turns, the notes fade and what's in the day shows or goes while it slides (app.css .shut), not
+    // after it; pressed again mid-slide they turn back from where they are
+    sec.classList.toggle('shut', shut);
+    const o = shut && pane?.outlines.find((x) => sec.contains(x.el));
+    if (o) this.dayHolds(o);
     b.setAttribute('aria-expanded', String(!shut));
     b.setAttribute('aria-label', `${shut ? 'Unfold' : 'Fold'} ${name}`);
     b.title = `${shut ? 'Unfold' : 'Fold'} this day`;

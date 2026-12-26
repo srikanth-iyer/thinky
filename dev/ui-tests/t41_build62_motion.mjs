@@ -9,7 +9,7 @@
 //     below the dates where there are more days to scroll to.
 // Each check reads the movement in the same step as the click (the page's own clock), so a slow machine
 // can't miss it.
-import { open, check, failures, sleep, go, write } from './lib.mjs';
+import { open, check, failures, sleep, go, read, write } from './lib.mjs';
 
 write('pages/Folding.md', '- parent\n\t- child one\n\t- child two\n\t\t- grandchild\n\t- child three\n- after\n');
 for (let k = 0; k < 4; k++) write(`pages/Ref ${k}.md`, `- line ${k} about [[Hub]] and [[Sourdough Bread]]\n`);
@@ -389,6 +389,86 @@ write('pages/Phone menu.md', '- a note with kids\n\t- kid one\n\t- kid two\n- ne
   const gentle = (v) => /0\.34s/.test(v) && /cubic-bezier\(0\.45, 0, 0\.2, 1\)/.test(v);
   check(rules.side.length > 0 && rules.side.every(gentle), 'the laptop sidebar slides in .34s on the gentle curve', JSON.stringify(rules.side));
   check(rules.drawer.length > 0 && rules.drawer.every(gentle), 'the phone drawer slides in .34s on the gentle curve', JSON.stringify(rules.drawer));
+  check(errors.length === 0, 'no errors', errors.join(' | '));
+  await browser.close();
+}
+{
+  // Dec 26 (he asked: the whole-day arrow in the journal "need refining"): a long day slid its whole length in
+  // the same 0.3 s, so it flew past the screen in 0.1 s; the arrow turned only once the slide had ended; and a
+  // folded day looked just like one with nothing written.
+  console.log('8. a whole day in the Journals list folds and opens');
+  const day = (back) => { const d = new Date(); d.setDate(d.getDate() - back); const n = d.getDate(); return `${d.toLocaleString('en', { month: 'long' })} ${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}, ${d.getFullYear()}`; };
+  const long = day(1), file = `Diary/${long}.md`;
+  write(file, Array.from({ length: 60 }, (_, k) => `- long day, note ${k}\n`).join(''));
+  write('pages/Day ref.md', `- about [[${day(1)}]]\n- and [[${day(2)}]], a day with nothing written\n`);
+  const { browser, page, errors } = await open();
+  await page.waitForFunction((n) => document.querySelector(`.sheet.day[data-day="${n}"] .day-refs .sec`), day(2));
+  // press the arrow, stop the movement at each share of its time, and read where the day ends and its arrow
+  const press = (name) => page.evaluate((name) => new Promise((done) => {
+    const s = document.querySelector(`.sheet.day[data-day="${name}"]`), f = s.querySelector('.day-fold'), end = () => Math.round(s.getBoundingClientRect().bottom);
+    const y0 = end(), date0 = s.querySelector('h2').getBoundingClientRect().top;
+    f.click();
+    const all = s.getAnimations({ subtree: true }), own = s.getAnimations()[0], D = own.effect.getComputedTiming().duration;
+    all.forEach((a) => a.pause());
+    const at = [0, .25, .5, .75, 1].map((k) => { all.forEach((a) => { a.currentTime = k * D - (k === 1 ? 1 : 0); }); const m = new DOMMatrix(getComputedStyle(f, '::before').transform); return [end(), Math.round(Math.atan2(m.b, m.a) * 180 / Math.PI)]; });
+    all.forEach((a) => a.play());
+    const turn = all.find((a) => a.effect.pseudoElement === '::before').effect.getComputedTiming().duration;
+    setTimeout(() => done({ D, turn, y0, at, end: end(), H: innerHeight, date: Math.round(s.querySelector('h2').getBoundingClientRect().top - date0) }), D + 300);
+  }), name);
+  await page.evaluate((n) => document.querySelector(`.sheet.day[data-day="${n}"]`).scrollIntoView(), long);
+  await sleep(300);
+  const shut = await press(long);
+  const ys = shut.at.map(([y]) => y);
+  check(shut.y0 > shut.H * 1.5 && ys[0] >= shut.H && ys[0] <= shut.H + 40 && ys.every((y, k) => !k || y < ys[k - 1]) && Math.abs(shut.end - ys[4]) < 2, 'a long day folds from the screen\'s bottom edge, evenly, no jump at the end', JSON.stringify(shut));
+  check(shut.at[2][1] < -20 && shut.at[4][1] < -85 && Math.abs(shut.date) < 1, 'its arrow turns while it folds, and its date stays where it was', JSON.stringify(shut));
+  const holds = (n) => page.evaluate((n) => { const e = document.querySelector(`.sheet.day[data-day="${n}"] .day-holds`); return getComputedStyle(e).visibility === 'visible' ? e.textContent : ''; }, n);
+  check(await holds(long) === '60 notes · 1 reference', 'folded, it says what is in it', await holds(long));
+  check(await holds(day(2)) === '', 'an open day doesn\'t');
+  write(file, '- just the one now\n');
+  await page.evaluate(() => window.leanApp.rescan());
+  await sleep(300);
+  check(await holds(long) === '1 note · 1 reference', 'its file changed meanwhile: it says so', await holds(long));
+  write(file, Array.from({ length: 60 }, (_, k) => `- long day, note ${k}\n`).join(''));
+  await page.evaluate(() => window.leanApp.rescan());
+  await sleep(300);
+  const op = await press(long);
+  check(op.at[4][0] >= op.H && op.at[4][0] <= op.H + 40 && op.at[2][0] < op.H && op.end > op.H * 1.5, 'it opens down to the screen\'s bottom edge, then is there whole', JSON.stringify(op));
+  const short = await press(day(2));
+  // (he asked, Dec 26: a longer day takes slightly longer)
+  check(short.D >= 280 && short.D < 330 && shut.D > short.D * 1.25 && shut.D < short.D * 1.7 && op.D > shut.D && Math.abs(shut.turn - shut.D) < 1, 'a longer day takes slightly longer than a short one, and its arrow as long as it', JSON.stringify([short.D, shut.D, shut.turn, op.D]));
+  check(await holds(day(2)) === 'no notes · 1 reference', 'a day with nothing written says that', await holds(day(2)));
+  const box = await page.evaluate((n) => { const s = document.querySelector(`.sheet.day[data-day="${n}"]`); s.scrollIntoView({ block: 'center' }); const r = s.getBoundingClientRect(); return { x: r.right - 60, y: r.bottom - 12 }; }, day(2));
+  await page.mouse.click(box.x, box.y);
+  await sleep(500);
+  check(await page.evaluate((n) => !document.querySelector(`.sheet.day[data-day="${n}"]`).matches('.shut, .folded'), day(2)), 'a press anywhere on a folded day opens it');
+  // (the review of Dec 26) a double press: the second one, on what has just opened there (the + at the top), does nothing
+  const two = `Diary/${day(3)}.md`;
+  write(two, '- one\n- two\n');
+  await page.reload();
+  await page.waitForSelector(`.sheet.day[data-day="${day(3)}"] .outline`, { state: 'attached' });
+  await sleep(600);
+  await press(day(3));
+  const low = await page.evaluate((n) => { const s = document.querySelector(`.sheet.day[data-day="${n}"]`); s.scrollIntoView({ block: 'center' }); const r = s.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.bottom - 8 }; }, day(3));
+  for (const wait of [120, 1200]) { await page.mouse.click(low.x, low.y); await sleep(wait); }
+  check(await page.evaluate((n) => !document.querySelector(`.sheet.day[data-day="${n}"]`).matches('.shut') && !document.querySelector('textarea.ed'), day(3)) && read(two) === '- one\n- two\n', 'a double press on a folded day only opens it: no note is added', JSON.stringify(read(two)));
+  // scrolled while a long day opens: all of it is there at once, and the page scrolls only as far as the wheel turned
+  await page.evaluate((n) => document.querySelector(`.sheet.day[data-day="${n}"]`).scrollIntoView(), long);
+  await sleep(300);
+  await press(long);
+  await page.mouse.move(700, 500);
+  const y0 = await page.evaluate((n) => { const s = document.querySelector(`.sheet.day[data-day="${n}"]`); s.querySelector('.day-fold').click(); return s.getBoundingClientRect().top; }, long);
+  for (let k = 0; k < 3; k++) await page.mouse.wheel(0, 100);
+  await sleep(1200);
+  const y1 = await page.evaluate((n) => document.querySelector(`.sheet.day[data-day="${n}"]`).getBoundingClientRect().top, long);
+  check(Math.abs(y1 - y0 + 300) < 40, 'the wheel turned while a long day opens: no jump', JSON.stringify([y0, y1]));
+  // pressed again mid-slide: turned back, a long day still only moves on the screen
+  const turned = await page.evaluate((n) => new Promise((done) => {
+    const s = document.querySelector(`.sheet.day[data-day="${n}"]`), f = s.querySelector('.day-fold');
+    s.scrollIntoView();
+    f.click();
+    setTimeout(() => { f.click(); const k = s.getAnimations()[0].effect.getKeyframes(); const top = s.getBoundingClientRect().top; setTimeout(() => done({ to: parseFloat(k.at(-1).height) + top, H: innerHeight, shut: s.matches('.shut, .folded') }), 1200); }, 120);
+  }), long);
+  check(turned.to <= turned.H + 40 && !turned.shut, 'pressed again part way: it turns back, still only on the screen', JSON.stringify(turned));
   check(errors.length === 0, 'no errors', errors.join(' | '));
   await browser.close();
 }

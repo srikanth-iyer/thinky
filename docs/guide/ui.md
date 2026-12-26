@@ -161,6 +161,11 @@ search `docs/guide/`.
     `foldGroup`; a group that starts folded draws its references only when opened, `grp.later`), both
     kept for the session (sessionStorage `dayFolds`, `refFolds`). Laptop: the arrow left of the date / in
     the group's margin, on hover; phones: at the right end (weekday line / heading), always faintly.
+    A folded day says what's in it after its weekday (`App.dayHolds`: "5 notes · 2 references", or "no
+    notes"; Outline.render keeps it right), and a press anywhere on it but its date and ⋯ opens it. `.shut`
+    is there from the press (the arrow turns, the notes fade with the slide), `.folded` once the slide has
+    ended. Pressed, only the part of a day on the screen slides (`slide`'s `seen`), or a long one flew past;
+    the longer the day, the slightly longer it takes (`--day-ms`: the arrow and the fade take as long).
     A folded day's notes are never acted on unseen: keys and commands that don't name an outline use
     `App.mainOutline()` (the last used if it `shows`, else the active side's first that shows: Ctrl+A,
     Ctrl+Shift+A, t o, Undo's fallback), and what must change notes there opens the day first

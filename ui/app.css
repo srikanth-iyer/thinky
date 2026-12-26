@@ -296,7 +296,7 @@ html.has-update #topbar [data-a="menu"]::after { position: absolute; top: 9px; r
 .sheet.page { padding-bottom: calc(var(--sheet-pad-bottom) + 30px); border-bottom: var(--sheet-page-end, var(--sheet-divider)); }
 /* nothing under the faint +: no "Scheduled & deadline", no references (he asked, Nov 25: "so that the note
    has space to breathe"). A day in the Journals list with no boxes, and a page with no section after it */
-.sheet.day:not(:has(.day-sched .sched, .day-refs .sec)) { padding-bottom: calc(var(--sheet-pad-bottom) + 92px); }
+.sheet.day:not(.folded):not(:has(.day-sched .sched, .day-refs .sec)) { padding-bottom: calc(var(--sheet-pad-bottom) + 92px); }
 .sheet.page:not(:has(~ .sec)) { padding-bottom: calc(var(--sheet-pad-bottom) + 76px); }
 .sheet.day { margin-bottom: var(--day-gap); min-height: 250px; }
 /* Build 60, quiet days (app.js quietRun; he picked version 2e of the mock-ups, Nov 25): between two days
@@ -355,13 +355,24 @@ html.has-update #topbar [data-a="menu"]::after { position: absolute; top: 9px; r
    phone) and the empty room under it opens it too, so it's plain that nothing is written there and
    its references (if any) sit well below */
 .day-body.blank { min-height: 140px; cursor: text; }
-/* a day folds away to its date (App.foldDay): an arrow left of the date (a laptop: on hover, or while
-   folded), at the right end of the weekday's line on phones; folded, only the date shows */
+/* a day folds away to its date (App.foldDay): an arrow left of the date (a laptop: faint while the pointer
+   is on the day, plain on its date and while folded), at the right end of the weekday's line on phones;
+   folded, only the date shows, with what's in the day after its weekday (App.dayHolds), and a press
+   anywhere on it opens it. .shut: folded, or sliding there; .folded: once it has */
 .sheet.day > .day-head { position: relative; }
-.day-fold { position: absolute; left: -28px; bottom: 0; width: 24px; height: 46px; display: grid; place-items: center; border: 0; border-radius: var(--r-m); background: none; padding: 0; cursor: pointer; color: var(--ink-faint); opacity: 0; }
-.day-fold::before { content: ""; border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 7px solid currentColor; transition: transform .34s cubic-bezier(.45, 0, .2, 1); }
-.sheet.day.folded .day-fold::before { transform: rotate(-90deg); }
-.day-head:hover > .day-fold, .day-fold:focus-visible, .sheet.day.folded .day-fold { opacity: .75; }
+.day-fold { position: absolute; left: -28px; bottom: 0; width: 24px; height: 46px; display: grid; place-items: center; border: 0; border-radius: var(--r-m); background: none; padding: 0; cursor: pointer; color: var(--ink-faint); opacity: 0; transition: opacity .2s; }
+.day-fold::before { content: ""; border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 7px solid currentColor; transition: transform var(--day-ms, .34s) cubic-bezier(.45, 0, .2, 1); }
+.sheet.day.shut .day-fold::before { transform: rotate(-90deg); }
+@media (hover: hover) { .sheet.day:hover > .day-head > .day-fold { opacity: .4; } }
+.sheet.day > .day-head:hover > .day-fold, .sheet.day .day-fold:focus-visible, .sheet.day.shut > .day-head > .day-fold { opacity: .75; }
+.sheet.day > :not(.day-head), .day-holds { transition: opacity var(--day-ms, .34s) cubic-bezier(.45, 0, .2, 1), visibility var(--day-ms, .34s); } /* (App.foldDay sets the slide's own time) */
+.sheet.day.shut > :not(.day-head) { opacity: 0; }
+.sheet.day:not(.shut) .day-holds { opacity: 0; visibility: hidden; }
+.day-holds { font-size: .92em; }
+.day-holds:not(:empty)::before { content: " · "; }
+.sheet.day .weekday { padding-right: 34px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sheet.day.folded { cursor: pointer; }
+:where(.sheet.day > :not(.day-head)) { cursor: auto; } /* (the hand stops here: passed on to a long day's rows, it made folding start later) */
 .day-fold:hover { opacity: 1 !important; color: var(--ink); }
 /* a day's ⋯ in the Journals list (its page menu: Delete page… and the rest): at the date's right, quiet
    until the pointer is on the day's head; on a phone always there, left of the fold arrow */
@@ -370,7 +381,7 @@ html.has-update #topbar [data-a="menu"]::after { position: absolute; top: 9px; r
 .day-head:hover > .day-more, .day-more:focus-visible, .day-more[aria-expanded="true"] { opacity: .75; }
 .day-more:hover { opacity: 1 !important; color: var(--ink); background: var(--accent-tint); }
 .sheet.day.folded > :not(.day-head) { display: none; }
-.sheet.day.folded, .sheet.day.today.folded { min-height: 0; }
+.sheet.day.folded, .sheet.day.today.folded { min-height: 0; padding-bottom: calc(var(--sheet-pad-bottom) + 30px); }
 /* a page's sheet holds its title too (and properties), the same room around them as a day's */
 .sheet.page > .page-head { margin-bottom: 24px; }
 .sheet .page-title::before { content: var(--title-ornament); color: var(--accent); font-style: normal; }
@@ -462,6 +473,7 @@ html.has-update #topbar [data-a="menu"]::after { position: absolute; top: 9px; r
 @media (max-width: 860px), (pointer: coarse) { /* (a finger-sized target, clear of the date) */
   .day-fold { left: auto; right: -12px; bottom: auto; top: -10px; width: 44px; height: 40px; opacity: .45; }
   .day-more { right: 34px; top: -10px; width: 44px; height: 40px; opacity: .45; }
+  .sheet.day .weekday { padding-right: 84px; } /* (clear of the two) */
 }
 /* the parents of the note at the top of the screen, pinned there while scrolling (editor.js
    pinParents): one line each, at their own level, across the sheet; a tap goes to the note */
@@ -1516,7 +1528,7 @@ body.fav-dragging, body.fav-dragging * { cursor: grabbing !important; }
   .sheet.day { padding-top: calc(var(--sheet-band-h) + var(--sheet-pad-top) + 18px); padding-bottom: calc(var(--sheet-pad-bottom) + 50px); } /* (the + is 36px tall here: about 30px clear under it; was + 30px) */
   .sheet.page { padding-bottom: calc(var(--sheet-pad-bottom) + 30px); }
   .sheet.zoomed-in .title-row { top: calc(var(--sheet-band-h) + var(--sheet-pad-top) + 12px - 7px); } /* (the phone's smaller top padding, above; its buttons are a little bigger) */
-  .sheet.day:not(:has(.day-sched .sched, .day-refs .sec)) { padding-bottom: calc(var(--sheet-pad-bottom) + 84px); } /* (nothing under the +: see above) */
+  .sheet.day:not(.folded):not(:has(.day-sched .sched, .day-refs .sec)) { padding-bottom: calc(var(--sheet-pad-bottom) + 84px); } /* (nothing under the +: see above) */
   .sheet.page:not(:has(~ .sec)) { padding-bottom: calc(var(--sheet-pad-bottom) + 72px); }
   .sheet.day { margin-bottom: min(var(--day-gap), var(--day-gap-phone)); min-height: 200px; }
   .quiet { --qg: min(var(--day-gap), var(--day-gap-phone)); --q-x: calc(min(var(--sheet-pad-x), 18px) + 6px); }
