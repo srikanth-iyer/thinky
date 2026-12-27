@@ -14,6 +14,15 @@ From Build 41 these versions are the app's own: they show in Settings → About 
 title on GitHub, and updates compare them, so a release is newer when its version is higher, whichever part
 went up. Builds 35 to 40 still update to it (each release keeps a signature file made their way).
 
+## Build 71 · version 0.8.2 (December 2026)
+
+- Dew night: the colour in the window's top left corner is about half as strong (he asked, Dec 27: "a bit too strong").
+- Dew and Dew night on a phone: the highlight in the side menu no longer blinks as the menu opens.
+- Starling: the strip of dots at the foot of the window is gone; the foot is plain, as in Starling night (he asked, Dec 27).
+- Starling and Starling night: nothing at the top changes colour as a page is scrolled. On a phone the bar covered the dots with a tint of its
+  own; now it has the page's colour wherever the page is, and the dots scroll away uncovered until the page's first words reach the bar. The
+  parent notes that stay at the top have the page's colour too, on a laptop as well.
+
 ## Build 70 · version 0.8.1 (December 2026)
 
 - Everything moves at Starling's calmer pace, in every look and in looks of your own (he asked, Dec 26: "I like the relaxing style. Let's do

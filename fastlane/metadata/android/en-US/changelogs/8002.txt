@@ -1,0 +1,5 @@
+Build 71 (0.8.2)
+• Dew night: the colour in the top left corner is softer
+• Dew: the highlight in the side menu no longer blinks as the menu opens
+• Starling: the strip of dots at the foot of the screen is gone
+• Starling and Starling night: the top of a page keeps its colours as you scroll
