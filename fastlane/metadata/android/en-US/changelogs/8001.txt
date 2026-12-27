@@ -1,0 +1,6 @@
+Build 70 (0.8.1)
+• Everything moves at a calmer pace, in every look; Dew keeps its own
+• Dew: the side menu, calendar and search open evenly, with a small bounce, and search no longer flickers
+• Starling has white pages, with softly coloured dots at the foot of the screen
+• Folds, arrows and menus go on from where they are instead of jumping
+• The calendar's buttons stay inside it with larger letters

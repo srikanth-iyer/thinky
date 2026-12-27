@@ -574,3 +574,8 @@ arrow and the fade that time. Scrolled meanwhile, the day takes its whole height
 screen shows of it goes on opening (`openRest`: a clip on it, and the days after it moved along; no scroll anchoring meanwhile). A double press opens the day
 only: its second click, on what has just opened there, is dropped (`opened`). `.shut` from the press, `.folded` at the slide's end. `App.dayHolds`:
 the words after a folded day's weekday.
+Build 70 (0.8.1, he asked Dec 26): Starling's times and curves for every look, Dew's kept in its own block (skins.css, t51_relaxed_pace); Starling's white pages
+and dots at the foot (looks.md, t50_starling); Dew on a phone (`whole`, `leap`, `DrawerSheet.draw` in ui/liquid.js, looks.md, t50_liquid); the animation review of 0.8.0
+(t52_animation_review has a part for each point): `App.slide` moves the sidebar itself, with `--pull` (ui.md); `turnArrow`/`arrowNow`; `slideRowList`'s keyframes cover
+a spring's way past its ends; tabs.js `paint` knows tabs by the tab (`was`, `wide`), its "+" by `plus.glide` (added to `App.slide`'s own movement of it, `composite`), and
+lets the others come from outside the strip (`.spill`). A pop-up closed while it opens: `growing` marks it (dom.js), `fadeAway` tells its copy the size it has (`now`).

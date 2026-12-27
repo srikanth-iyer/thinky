@@ -14,6 +14,26 @@ From Build 41 these versions are the app's own: they show in Settings → About 
 title on GitHub, and updates compare them, so a release is newer when its version is higher, whichever part
 went up. Builds 35 to 40 still update to it (each release keeps a signature file made their way).
 
+## Build 70 · version 0.8.1 (December 2026)
+
+- Everything moves at Starling's calmer pace, in every look and in looks of your own (he asked, Dec 26: "I like the relaxing style. Let's do
+  that in all the themes"): menus, search and dialogs open in 0.4 seconds and close in 0.25 (they took 0.26 and 0.21), and what slides in the
+  page opens in 0.5 and shuts in 0.4 (0.34 and 0.28). Dew and Dew night keep their own times. Typing, moving between notes and opening a
+  page are as quick as before, and a menu can be pressed as soon as it shows, while it still opens.
+- Dew and Dew night on a phone (he asked, Dec 26: they opened "glitchy"): the side menu, the calendar and search open evenly, with a small bounce.
+  Search no longer flickers, and the colours behind the page stay still when the keyboard comes.
+- The calendar's four buttons stay inside it when the phone's letters are set larger, in every look.
+- Starling has white pages (he asked, Dec 26: "too blue throughout"); blue is left for what is around them: the window's edge, the sidebar,
+  links and buttons. A strip of small dots in soft colour closes the foot of the window; notes fade out above it. Starling night is as it was.
+- Movements go on from where they are instead of jumping (a review of all of them, Dec 26), in every look unless one is named:
+  - Closing a tab lets the others and the "+" glide over; the tabs after it used to widen from nothing. A new tab no longer ends with a jump.
+    With more tabs than fit, the shown one stays in sight when the sidebar comes or goes.
+  - The sidebar and the page move together, and the edge of Starling's white page goes with them.
+  - A note's fold arrow turns along with its notes. Folding pressed twice turns the notes and the arrow round where they are.
+  - What grows out of its button (menus, the calendar, search) and is closed while it still opens folds back from the size it has.
+  - In Dew the drops of a folding note never run over the next note's words, and a day's notes appear as fast as their room.
+  - With less motion asked for, the fold arrows no longer turn.
+
 ## Build 69 · version 0.8.0 (December 2026)
 
 - Two new looks, Dew and Dew night (he asked, Dec 25 and 26): menus, search, the phone's bars and the side menu are like glass over a soft
