@@ -1,6 +1,6 @@
 // Small shared helpers for building the page, and the icons.
 import { esc } from './render.js';
-import { liquidOn, pour, softFor } from './liquid.js';
+import { liquidOn, pour, softFor, whole, leap, still } from './liquid.js';
 
 export const h = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
 /** "1 note", "3 notes" (`many` for other plurals). */
@@ -231,8 +231,11 @@ export function ring(x, y) {
  *  until the very end of folding back (so a pop-up's copy of its button's icon sits exactly on the
  *  button from the first frame). Returns the Animation (null when animations are off). */
 export function grow(el, from, back = false, slow = false) {
-  if (!slow && liquidOn() && (motionOn() || !back)) return pour(el, from, back); // (a glass look; with less motion only its joined shape, at once)
+  const glass = !slow && liquidOn();
+  if (glass && (motionOn() ? !whole() : !back)) return pour(el, from, back); // (a glass look; with less motion only its joined shape, at once)
+  if (glass) { still(el); el.classList.remove('lq-own'); } // (used again, or open already)
   if (!motionOn() || !el?.animate) return null;
+  if (glass) return leap(el, from, back); // (a phone)
   const W = el.offsetWidth, H = el.offsetHeight;
   const r = Math.min(9, from.w / 2, from.h / 2);
   const small = `inset(${from.y}px ${Math.max(0, W - from.x - from.w)}px ${Math.max(0, H - from.y - from.h)}px ${from.x}px round ${r}px)`;

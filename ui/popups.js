@@ -45,7 +45,7 @@ export function openFrom(box, anchor) {
     head.append(ic);
     // (what the pop-up starts with goes beside the icon: a date picker's title, the note menu's filter box)
     const title = box.querySelector(':scope > .pop-title, :scope > .nm-find');
-    if (title) head.append(title);
+    if (title) head.append(title); else head.classList.add('bare');
     const styleBtn = box.querySelector(':scope > .nm-style-btn'); // (a phone's note menu: colours and headings behind it)
     if (styleBtn) head.append(styleBtn);
     box.prepend(head);

@@ -475,7 +475,7 @@
   --body-size: 16px;
   --sheet-bg: transparent; --sheet-border: 0; --sheet-radius: 0; --sheet-shadow: none; --sheet-pad-x: 2px;
   --sheet-page-end: 0; --sheet-divider: 1px solid var(--line); --sheet-gap: 20px; --sheet-pad-top: 0px; --sheet-pad-bottom: 16px; --day-gap: 32px;
-  --float: 8px; --backdrop-on: ""; --pill-on: ""; --bar-pill: ""; --bar-bg: transparent; --fade-top: 0; --fade-h: 14px; --fade-z: -2; --fade-pins: block; --pin-shadow: 0 -28px 0 var(--pin-bg), 0 0 0 1px var(--line-soft); --hint-ink: var(--ink-faint); --peek-bg: var(--drawer-bg); --press: .94;
+  --float: 8px; --vm: 1vmax; --backdrop-on: ""; --pill-on: ""; --bar-pill: ""; --bar-bg: transparent; --fade-top: 0; --fade-h: 14px; --fade-z: -2; --fade-pins: block; --pin-shadow: 0 -28px 0 var(--pin-bg), 0 0 0 1px var(--line-soft); --hint-ink: var(--ink-faint); --peek-bg: var(--drawer-bg); --press: .94;
   --pop-border: 0; --menu-line: transparent; --dlg-border: 0; --sb-border: 0; --sb-shadow: var(--glass-edge), var(--glass-lift-far); --side-edge: 0; --tool-edge: 0;
   --pop-r: 18px; --menu-r: 14px; --side-r: 18px; --side-peek-r: 18px; --pin-r: 12px; --pin-top: 4px; --tool-r: 24px; --btn-radius: 11px;
   --pop-shadow: var(--glass-edge), var(--glass-lift); --menu-shadow: var(--glass-edge), var(--glass-lift); --ac-shadow: var(--glass-edge), var(--glass-lift);
@@ -491,8 +491,8 @@
 [data-skin="dew"] {
   --bullet-strength: 74%; --guide-strength: 56%;
   --bg: #F4F8F7; --surface: #FCFEFE; --surface-2: rgba(29, 78, 88, .06);
-  --backdrop: radial-gradient(58vmax 46vmax at -6% 4%, #C4E2DE, transparent 72%), radial-gradient(52vmax 44vmax at -4% 104%, #F7DDC9, transparent 72%),
-    radial-gradient(46vmax 40vmax at 106% -8%, #D2E0F1, transparent 72%), radial-gradient(40vmax 30vmax at 104% 108%, #DDEFE6, transparent 74%), #F7FAF9;
+  --backdrop: radial-gradient(calc(58 * var(--vm)) calc(46 * var(--vm)) at -6% 4%, #C4E2DE, transparent 72%), radial-gradient(calc(52 * var(--vm)) calc(44 * var(--vm)) at -4% 104%, #F7DDC9, transparent 72%),
+    radial-gradient(calc(46 * var(--vm)) calc(40 * var(--vm)) at 106% -8%, #D2E0F1, transparent 72%), radial-gradient(calc(40 * var(--vm)) calc(30 * var(--vm)) at 104% 108%, #DDEFE6, transparent 74%), #F7FAF9;
   /* (what's behind is blurred, then its darks and lights drawn together, so even a black picture under a menu
      leaves its words readable) */
   --glass: blur(16px) contrast(.4) brightness(1.56) saturate(2.2);
@@ -522,8 +522,8 @@
   --c-note: #8FB4F5; --c-tip: #6CC79A; --c-important: #B79BF2; --c-warning: #E8A65C; --c-caution: #F08A80; --callout-tint: 14%;
   --hl-yellow: #FACC15; --hl-red: #F87171; --hl-pink: #F472B6; --hl-green: #4ADE80; --hl-blue: #60A5FA; --hl-purple: #C084FC; --hl-gray: #9CA3AF; --hl-tint: 24%;
   --bg: #0F1619; --surface: #182125; --surface-2: rgba(200,232,236,.07);
-  --backdrop: radial-gradient(60vmax 48vmax at -6% 2%, #17383D, transparent 72%), radial-gradient(50vmax 42vmax at -4% 106%, #3A2620, transparent 70%),
-    radial-gradient(46vmax 40vmax at 106% -8%, #1A2A40, transparent 72%), #0F1619;
+  --backdrop: radial-gradient(calc(60 * var(--vm)) calc(48 * var(--vm)) at -6% 2%, #17383D, transparent 72%), radial-gradient(calc(50 * var(--vm)) calc(42 * var(--vm)) at -4% 106%, #3A2620, transparent 70%),
+    radial-gradient(calc(46 * var(--vm)) calc(40 * var(--vm)) at 106% -8%, #1A2A40, transparent 72%), #0F1619;
   --glass: blur(18px) contrast(.4) brightness(.45) saturate(2.6);
   --glass-edge: inset 0 0 0 1px rgba(214,240,243,.09), inset 0 1.5px 1px rgba(224,246,248,.22), inset 0 0 18px rgba(200,236,240,.05), 0 0 0 1px rgba(0,0,0,.45);
   --glass-lift: 0 16px 40px -12px rgba(0,0,0,.7), 0 2px 6px -2px rgba(0,0,0,.4); --glass-lift-far: 0 30px 70px -20px rgba(0,0,0,.8), 0 4px 14px -6px rgba(0,0,0,.5);

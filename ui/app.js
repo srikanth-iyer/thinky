@@ -5,7 +5,7 @@
 import { call, today, nowTime, store, isApp, isAndroid, isWebDemo, listen, pageLinkUrl, own, setOwn, sameFolder } from './api.js';
 import { Outline, EDGE, PIN_H, findAgain, caretAgain, foldedIn, lineLook } from './editor.js';
 import { renderBlock, propsHtml, visibleProps, esc, pagesIn, setPropRules } from './render.js';
-import { Suggest, Preview, menu, confirmBox, promptBox, pickDate, place } from './popups.js';
+import { Suggest, Preview, menu, confirmBox, promptBox, pickDate, place, closeFrom } from './popups.js';
 import { pagesView, tagsView, propsView, todosView, taskRow, taskClicks, taskDay, byDay, num, drawInParts } from './views.js';
 import { DrawerSheet, SOFT, liquidOn, fan, tick, spotFrom } from './liquid.js';
 import { h, pageLink, ICON, BRAND, fadeAway, motionOn, grow, spotIn, keepPlace, slide, resize, slideRowList, rowsInMotion, springTo, lively, heightOf, OPEN_MS, CLOSE_MS, EASE, SLIDE_OPEN_MS, SLIDE_CLOSE_MS, SLIDE_EASE as GENTLE, wearMotion, arrive, relight, ring } from './dom.js';
@@ -2788,8 +2788,7 @@ class App {
       }
     };
     const close = () => {
-      fadeAway(box); // (closing fades like every other pop-up, Build 39)
-      box.remove();
+      closeFrom(box); // (closing fades like every other pop-up, Build 39)
       document.removeEventListener('pointerdown', onDown, true);
       document.removeEventListener('keydown', onKey, true);
       anchor.setAttribute('aria-expanded', 'false');
@@ -2808,6 +2807,12 @@ class App {
     setTimeout(() => { document.addEventListener('pointerdown', onDown, true); document.addEventListener('keydown', onKey, true); }, 0);
     anchor.setAttribute('aria-expanded', 'true');
     place(box, anchor.getBoundingClientRect());
+    if (liquidOn()) { // (a glass look: out of its button and back into it like the other menus; fading, the glass showed what's behind it sharply)
+      const spot = spotIn(box, (anchor.querySelector('svg') ?? anchor).getBoundingClientRect());
+      box.dataset.spot = JSON.stringify(spot);
+      box.classList.add('grown');
+      grow(box, spot);
+    }
     (box.querySelector('[aria-pressed="true"]') || rows()[0]).focus();
   }
   textSize(s) {
@@ -3136,11 +3141,12 @@ class App {
     const sideW = () => menuSide.offsetWidth || 280;
     const sheet = new DrawerSheet(menuSide, top); // (a glass look: the menu and the bar are one drop, liquid.js)
     const drawAt = (x, v = 0) => { // x: how far left of open it is (0 open, -(width + 48) shut, shadow included)
+      const w = sideW(); // (measured before anything is drawn: after, the browser would lay the page out twice a frame)
       if (liquidOn()) sheet.draw(x, v);
-      menuSide.style.setProperty('--drawer-x', `${sheet.sheet && x > 0 ? x * 0.35 : x}px`); // (on the menu itself: set on body, every note would inherit it and be restyled at each finger move)
-      body.style.setProperty('--drawer-p', String(Math.max(0, Math.min(1, 1 + x / sideW()))));
+      menuSide.style.transform = `translateX(${liquidOn() && x > 0 ? x * 0.35 : x}px)`; // (set as such, not through a custom property: that restyled all that's in the menu at each finger move)
+      body.style.setProperty('--drawer-p', String(Math.max(0, Math.min(1, 1 + x / w))));
     };
-    const letGo = () => { if (!body.classList.contains('drawer')) sheet.remove(); body.classList.remove('drawer-drag'); menuSide.style.removeProperty('--drawer-x'); body.style.removeProperty('--drawer-p'); };
+    const letGo = () => { if (!body.classList.contains('drawer')) sheet.remove(); body.classList.remove('drawer-drag'); menuSide.style.transform = ''; body.style.removeProperty('--drawer-p'); };
     document.addEventListener('touchstart', (e) => {
       if (sw?.on) return; // (a second finger while one drags the menu: the first keeps it, and lifting either settles it)
       const t = e.touches[0];
@@ -3204,7 +3210,7 @@ class App {
       settleTo(open, g.cur, v, most);
     };
     const settleTo = (open, x0, v, most) => {
-      const soft = open && sheet.sheet;
+      const soft = open && liquidOn();
       settle = springTo(x0, open ? 0 : -(sideW() + 48), v, (x, v2) => drawAt(soft ? x : Math.min(most, x), v2), () => {
         settle = null;
         if (open) body.classList.add('drawer-still'); // (the dimming is there already: it doesn't fade in again)

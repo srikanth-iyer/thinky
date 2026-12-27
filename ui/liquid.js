@@ -14,6 +14,9 @@ export const SOFT = { s: 0.55, z: 0.70 }; // 0.55 s with a bounce of 0.3 (z is 1
 /** SOFT for something that travels px: the bounce is never more than about 4 px, so a long list opening settles as
  *  calmly as a short one. */
 export const softFor = (px) => { const l = Math.log(Math.min(.046, 4 / Math.max(1, Math.abs(px)))); return { s: SOFT.s, z: Math.min(.99, -l / Math.hypot(Math.PI, l)) }; };
+/** A phone: the glass moves whole, a finished picture that the phone's graphics can slide by itself. (The liquid outline is
+ *  cut anew in every frame, with everything behind it: too much for a phone to do 60 times a second.) */
+export const whole = () => matchMedia('(pointer: coarse)').matches;
 export const liquidOn = () => getComputedStyle(document.documentElement).getPropertyValue('--liquid').trim() === '1';
 
 /** Distance from a point to a drop { x, y, w, h, r, b }, and which way its edge faces there (out[1], out[2]).
@@ -127,9 +130,10 @@ const mix = (a, b, p) => a + (b - a) * p;
  *  the button, the neck stretches and lets go) and wobbles to rest, or back = runs back into it from wherever it
  *  is. If it ends up touching the phone's bar or its toolbar, the two stay one shape for as long as it's open.
  *  Returns { finished }, like an Animation. */
-export function pour(el, from, back = false) {
+export function pour(el, from, back = false, start = 0) {
   still(el);
   el.classList.add('lq-own', 'lq-still'); // (its own opening movement is off from here on: this is it)
+  el.classList.toggle('lq-there', !!start); // (its words are there already)
   const css = getComputedStyle(el), r1 = parseFloat(css.borderTopLeftRadius) || 16, sheet = new Sheet(el, css.zIndex === 'auto' ? 1 : css.zIndex);
   let own = el.getBoundingClientRect(), run = null, over = false;
   const near = el.matches('.pop') ? beside(own) : []; // (search lies on its own dimmed page: a drop by itself)
@@ -138,6 +142,7 @@ export function pour(el, from, back = false) {
   if (near.length) { const b = near[0].drop(); spot.y = Math.max(b.y, Math.min(b.y + b.h - spot.h, spot.y)); spot.x = Math.max(b.x, Math.min(b.x + b.w - spot.w, spot.x)); } // (out of the bar itself, and back into it)
   const draw = (p, v) => {
     own = el.getBoundingClientRect(); // (search's box moves and changes size as it opens)
+    const bars = near.map((n) => n.drop()); // (all measured before anything is drawn: after, the browser would lay the page out twice a frame)
     el.dataset.lq = p.toFixed(3); // (a closing copy, dom.js fadeAway, starts from here)
     const q = back ? Math.max(0, p) : p, body = { x: mix(spot.x, own.x, q), y: mix(spot.y, own.y, q), r: 0 };
     body.w = Math.max(0, mix(spot.w, own.width, q)); body.h = Math.max(0, mix(spot.h, own.height, q));
@@ -145,7 +150,6 @@ export function pour(el, from, back = false) {
     body.b = Math.max(-10, Math.min(10, v * 1.6));
     const s = Math.max(0, 1 - q * 1.5), left = { x: spot.x + spot.w * (1 - s) / 2, y: spot.y + spot.h * (1 - s) / 2, w: spot.w * s, h: spot.h * s, r: spot.r };
     if (back && q < .12) { const e = q / .12; body.x += body.w * (1 - e) / 2; body.y += body.h * (1 - e) / 2; body.w *= e; body.h *= e; left.w = 0; } // (the last of it soaks into the button)
-    const bars = near.map((n) => n.drop());
     for (const b of bars) if (Math.abs(body.y - b.y) < 8) { body.h += body.y - b.y; body.y = b.y; } // (starting level with the bar: one straight top edge)
     const me = [body, left], all = [...me, ...bars];
     // (its glass runs 1.5 px in under the bar's edge: no hairline between the two)
@@ -164,7 +168,7 @@ export function pour(el, from, back = false) {
     done();
   };
   pouring.set(el, end);
-  const p0 = back ? Math.min(1, +(el.dataset.lq ?? 1)) : 0;
+  const p0 = back ? Math.min(1, +(el.dataset.lq ?? 1)) : start;
   draw(p0, 0);
   run = springTo(p0 * 300, back ? 0 : 300, 0, (x, v) => { // (300: about a menu's size, so it rests within a pixel)
     if (over) return;
@@ -203,17 +207,49 @@ function beside(r) {
     return Math.max(gx, gy) < REACH / 2 && -gy < r.height / 2 ? [n] : [];
   });
 }
+/** A phone: a pop-up swells out of `from` (as pour) with the same bounce, or back = shrinks into it. Only its size moves, which
+ *  the phone's graphics do by themselves: cutting its glass to a shape, or fading it, let the notes show sharp through it for
+ *  a moment, and that flickered. Its width leads and its height follows, so it gives like a drop. */
+export function leap(el, from, back = false) {
+  const W = el.offsetWidth, H = el.offsetHeight, w0 = Math.min(.6, Math.max(.2, from.w / W)), h0 = Math.min(.6, Math.max(.2, from.h / H)), icon = el.querySelector('.pop-hic');
+  const soft = (s, px, p0) => { const l = Math.log(Math.min(.09, 14 / px) / (1 - p0)); return { s, z: -l / Math.hypot(Math.PI, l) }; }; // (its edge goes 14 px too far at most, so it stays on the screen)
+  const size = [], held = [], add = (x, y) => { size.push({ scale: `${x.toFixed(4)} ${y.toFixed(4)}` }); held.push({ scale: `${(1 / x).toFixed(4)} ${(1 / y).toFixed(4)}` }); };
+  if (back) for (let p = 1; p >= -.001; p -= .05) add(mix(w0, 1, p), mix(h0, 1, p));
+  else for (let t = 0; t < .9; t += 1 / 60) add(mix(w0, 1, springAt(t, soft(.5, W, w0))), mix(h0, 1, springAt(t, soft(.6, H, h0))));
+  if (!back) add(1, 1);
+  el.style.transformOrigin = `${from.x + from.w / 2}px ${from.y + from.h / 2}px`;
+  const time = back ? { duration: 260, easing: 'cubic-bezier(.4, 0, .7, 1)' } : { duration: 900 };
+  if (back) size.at(-1).opacity = 0, size.at(-5).opacity = 1;
+  const a = el.animate(size, time);
+  if (icon) { icon.style.transformOrigin = '50% 50%'; icon.animate(held, time); } // (the button's own icon stays as it is)
+  el.classList.toggle('lq-leap', !back);
+  if (!back) a.finished.then(() => { el.style.transformOrigin = ''; el.classList.remove('lq-leap'); join(el, from); }, () => {});
+  return a;
+}
+/** A pop-up that opened whole (leap) is there: if it touches a bar, the two are one shape from now on. */
+function join(el, from) { if (el.isConnected && el.matches('.pop') && beside(el.getBoundingClientRect()).length) pour(el, from, false, 1); }
 const boxOf = (el) => { const b = el.getBoundingClientRect(); return { x: b.x, y: b.y, w: b.width, h: b.height }; };
 /** The phone's bar as a drop (app.css #topbar::before: 2px lower than the bar, --float in from the sides). */
 function barDrop(top) { const b = boxOf(top), f = 8; return { x: b.x + f, y: b.y + 2, w: b.w - 2 * f, h: b.h, r: b.h / 2 }; }
 
 /** The phone's menu and bar as one drop: the menu slides out from the left, meets the bar and hangs from it.
- *  draw(x, v): x px left of open (0 open, above 0 stretched past it), as app.js drawAt. */
+ *  draw(x, v): x px left of open (0 open, above 0 stretched past it), as app.js drawAt. On a phone the shape is cut
+ *  once, as it is when open, and slides in whole. */
 export class DrawerSheet {
   constructor(side, top) { this.side = side; this.top = top; this.b = 0; }
   draw(x, v = 0) {
+    if (!whole()) return this.cut(x, v);
+    const key = [this.side.offsetWidth, this.side.offsetHeight, this.top.offsetWidth], p = Math.max(0, Math.min(1, 1 + x / key[0]));
+    if (!this.sheet || `${key}` !== this.key) { this.key = `${key}`; this.cut(0); for (const e of this.parts = [this.sheet.lift, this.sheet.glass, this.sheet.edge]) e.style.transformOrigin = `${-e.offsetLeft}px 0`; }
+    this.b += (Math.max(-14, Math.min(14, v * .014)) - this.b) * .22; if (!v) this.b = 0;
+    // the glass stretches from the screen's left edge: its front runs ahead on the way, and swings past its place (the bar is wider than the menu: unseen, its end would stick out before it starts)
+    for (const e of this.parts) { e.style.transform = `translateX(${Math.min(0, x)}px) scaleX(${1 + Math.max(0, x + this.b) / key[0]})`; e.style.opacity = `${Math.min(1, p * 8)}`; }
+    if (this.whole) this.top.style.setProperty('--left', `${1 - p}`);
+  }
+  cut(x, v = 0) {
     if (!this.sheet) {
       this.sheet = new Sheet(this.side, 45, 47);
+      this.sheet.el.classList.add('lq-menu');
       this.whole = this.top.classList.contains('lifted'); // (the bar is glass already; else it runs out of the menu button)
       document.body.classList.add('lq-drawer');
     }
@@ -228,7 +264,7 @@ export class DrawerSheet {
     this.sheet.draw([bar, menu], menu);
     this.sheet.glass.style.setProperty('--thick', p.toFixed(2)); // (a bar is clearer than a menu: the glass thickens as it grows)
   }
-  remove() { this.sheet?.remove(); this.sheet = null; document.body.classList.remove('lq-drawer'); }
+  remove() { this.sheet?.remove(); this.sheet = null; document.body.classList.remove('lq-drawer'); this.top.style.removeProperty('--left'); }
 }
 
 // ---------- small drops in the page: a note's dot, the "+"s, a fold ----------

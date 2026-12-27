@@ -14,7 +14,7 @@ body {
 }
 /* a look's still picture behind the whole window (--backdrop; glass looks): a layer of its own that never
    scrolls or repaints. No such look: no layer at all */
-body::before { content: var(--backdrop-on); position: fixed; inset: 0; z-index: -1; background: var(--backdrop); opacity: var(--backdrop-show); pointer-events: none; }
+body::before { content: var(--backdrop-on); position: fixed; inset: 0; bottom: auto; height: max(100%, var(--full-h, 0px)); z-index: -1; background: var(--backdrop); opacity: var(--backdrop-show); pointer-events: none; }
 button { font: inherit; color: inherit; }
 a { color: var(--link); }
 [hidden] { display: none !important; }
@@ -65,7 +65,7 @@ code, pre { font-family: var(--font-mono); }
 #histbar { --hb-gap: 2px; }
 .hb-app { flex: none; display: flex; align-items: center; gap: var(--hb-gap); margin-right: var(--hb-gap); }
 .hb-dv { flex: none; width: 1px; height: 18px; background: var(--line); margin: 0 5px; }
-#histbar .hb-nav > button + button { margin-left: var(--hb-gap); }
+#histbar .hb-nav > button:not(:first-child) { margin-left: var(--hb-gap); } /* (not "button + button": see .bare below) */
 #histbar .hb-nav > [data-h]:disabled { visibility: hidden; }
 #histbar .hb-nav:not(.at-today) > [data-a="date"], #histbar .hb-nav.at-today > [data-a="home"] { display: none; }
 #histbar [data-a="side"] { color: var(--ink); }
@@ -1080,10 +1080,11 @@ a.tag .hash { display: var(--hash); }
 /* ---------- popovers, date picker, menus, dialogs ---------- */
 .pop { position: fixed; z-index: 56; background: var(--pop-bg); border: var(--pop-border); border-radius: var(--pop-r); box-shadow: var(--pop-shadow); -webkit-backdrop-filter: var(--glass); backdrop-filter: var(--glass); font-family: var(--font-ui); line-height: 1.4; color: var(--ink); }
 .pop-title { font-size: var(--fs-sub); font-weight: 600; color: var(--ink-soft); padding: 10px 12px 2px; }
-.datepick { padding-bottom: 8px; width: 286px; }
-.datepick .quick { display: flex; gap: 4px; padding: 4px 12px 2px; } /* one line: the four share the width */
+/* (it grows with its letters, Android's own text size too, up to the window; then the four buttons take two lines) */
+.datepick { padding-bottom: 8px; width: max-content; min-width: 286px; max-width: calc(100vw - 16px); }
+.datepick .quick { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px 12px 2px; } /* one line: the four share the width */
 .datepick .quick button { flex: 1 1 auto; white-space: nowrap; font: inherit; font-size: var(--fs-small); border: 1px solid var(--line); background: var(--surface-2); border-radius: var(--r-pill); padding: 3px 4px; cursor: pointer; color: var(--ink-soft); }
-.datepick .pop-note { margin: 0; padding: 8px 12px 0; font-size: var(--fs-small); color: var(--ink-faint); }
+.datepick .pop-note { width: 0; min-width: 100%; box-sizing: border-box; margin: 0; padding: 8px 12px 0; font-size: var(--fs-small); color: var(--ink-faint); }
 .datepick .rep { display: flex; gap: 8px; align-items: center; font-size: var(--fs-sub); color: var(--ink-soft); padding: 8px 12px 0; }
 .datepick select { font: inherit; font-size: var(--fs-sub); border: 1px solid var(--line); border-radius: var(--r-l); background: var(--surface); color: var(--ink); }
 .cal { padding: 4px 8px; user-select: none; }
@@ -1511,8 +1512,8 @@ body.fav-dragging, body.fav-dragging * { cursor: grabbing !important; }
   body.drawer #topbar { z-index: 46; }
   body.drawer #topbar [data-a="menu"] { background: var(--accent-tint); color: var(--ink); }
   /* Dec 21: while a finger has the menu, and while it settles after (app.js drawerEnd, a spring), it is drawn
-     where the finger put it (--drawer-x) and the page dims as much as it's open (--drawer-p) */
-  body.drawer-drag #side { visibility: visible; transition: none; transform: translateX(var(--drawer-x, 0px)); }
+     where the finger put it (app.js drawAt) and the page dims as much as it's open (--drawer-p) */
+  body.drawer-drag #side { visibility: visible; transition: none; will-change: transform; }
   body.drawer-drag::after { --drawer-p: inherit; content: ""; position: fixed; inset: var(--topbar-h) 0 0 0; z-index: 44; background: var(--drawer-dim); opacity: var(--drawer-p, 0); animation: none !important; pointer-events: none; }
   body.drawer.drawer-drag::after { pointer-events: auto; } /* (settling open: a tap on the dimmed page still lands on the dimming) */
   body.drawer-still::after { animation: none !important; } /* (opened by a finger: dimmed already, no fade in again) */
@@ -1992,13 +1993,15 @@ body.fav-dragging, body.fav-dragging * { cursor: grabbing !important; }
 .pop.menu:not(.note-menu) .m-ic { opacity: .65; }
 .pop.menu:not(.note-menu) .m-ic svg { width: 15px; height: 15px; }
 .pop.menu:not(.note-menu) .mhint { font-size: var(--fs-small); }
-.pop.menu.from-right:not(.note-menu) > .pop-head:not(:has(.pop-title, .nm-colors)) { min-height: 0; }
-.pop.menu.from-right:not(.note-menu) > .pop-head:not(:has(.pop-title, .nm-colors)) + li button { padding-right: calc(var(--ib-w) + 2px); min-height: calc(var(--ib-h) - 4px); }
+/* (.bare: only the button's icon in it. A class, not :has(): a rule whose "+" follows a :has() or a bare tag makes
+   Chrome restyle every note whenever something is put in front of a pop-up or taken away) */
+.pop.menu.from-right:not(.note-menu) > .pop-head.bare { min-height: 0; }
+.pop.menu.from-right:not(.note-menu) > .pop-head.bare + li button { padding-right: calc(var(--ib-w) + 2px); min-height: calc(var(--ib-h) - 4px); }
 @media (pointer: coarse) {
   .pop.menu:not(.note-menu) { padding: 3px; }
   .pop.menu:not(.note-menu):not(.tb-menu) button { min-height: 34px; padding: 0 8px; font-size: var(--fs-ui); }
   .pop.menu.grouped:not(.tb-menu) button { min-height: 32px; }
-  .pop.menu.from-right:not(.note-menu) > .pop-head:not(:has(.pop-title, .nm-colors)) + li button { min-height: max(34px, calc(var(--ib-h) - 4px)); }
+  .pop.menu.from-right:not(.note-menu) > .pop-head.bare + li button { min-height: max(34px, calc(var(--ib-h) - 4px)); }
 }
 /* a small heading in a menu (menu(): {head}) */
 .menu .m-head { padding: 6px 10px 2px; font-size: var(--fs-small); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-faint); }
@@ -2098,21 +2101,46 @@ html[data-motion="off"] .fading { display: none !important; }
 /* (the glass goes first, its words come in after it; the copy of the button's icon is there all along) */
 @keyframes lq-in { from { opacity: 0; } }
 @keyframes lq-out { to { opacity: 0; } }
-@media (prefers-reduced-motion: no-preference) { :root:not([data-motion="off"]) .lq-own > :not(.pop-head, .sb-ic) { animation: lq-in .24s ease-out .07s backwards; } }
+@media (prefers-reduced-motion: no-preference) { :root:not([data-motion="off"]) .lq-own:not(.lq-there) > :not(.pop-head, .sb-ic) { animation: lq-in .24s ease-out .07s backwards; } :root:not([data-motion="off"]) .lq-leap > :not(.pop-head) { animation: lq-in .24s ease-out backwards; } }
 .fading.lq-own > :not(.pop-head, .sb-ic), .search-ghost .lq-own > :not(.sb-ic) { animation: lq-out .16s ease-in forwards; }
 .search-box.lq-own { position: relative; z-index: 1; }
 .inplace .search-box.lq-own { position: fixed; }
 #topbar.lq-joined::before { box-shadow: none; }
 #toolbar.lq-joined { box-shadow: var(--glass-lift); }
 @media (max-width: 860px) {
-  .lq:has(+ #side) > .lq-glass { background: var(--bar-glass); }
-  .lq:has(+ #side) > .lq-glass::after { content: ""; position: absolute; inset: 0; background: var(--drawer-bg); opacity: calc(var(--thick, 1) * .62); }
+  .lq-menu > .lq-glass { background: var(--bar-glass); }
+  .lq-menu > .lq-glass::after { content: ""; position: absolute; inset: 0; background: var(--drawer-bg); opacity: calc(var(--thick, 1) * .62); }
   body.lq-drawer #side { background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; transition: none; }
   body.lq-drawer #topbar::before, body.lq-drawer #topbar::after { display: none; }
+  /* (a phone: the one shape slides in whole, liquid.js; a bar that's glass already goes as it comes) */
+  @media (pointer: coarse) {
+    body.lq-drawer #topbar.lifted::before { display: block; opacity: var(--left, 0); box-shadow: none; }
+    .lq-menu > * { will-change: transform, opacity; }
+    /* (while it moves the highlight is the row's own: the one that glides is placed by its row, so the browser laid out and
+       painted the page behind again in every frame) */
+    body.lq-drawer.drawer-drag .nav::before { display: none; }
+    body.lq-drawer.drawer-drag .nav [data-was] { anchor-name: none; } /* (not "a": that is every link in the notes too, and all of them were restyled) */
+    body.lq-drawer.drawer-drag .nav a[aria-current="page"] { background: var(--accent-tint); box-shadow: var(--pill-shadow); border-radius: var(--r-xl); transition: none; }
+  }
   /* (one shape over one dimmed page: the dimming has no edge under the bar) */
   body.lq-drawer::after { inset: 0; }
   body.lq-drawer #topbar { z-index: 46; }
   body.lq-drawer #topbar [data-a="menu"] { background: none; }
+}
+/* a glass look: the dimming behind search and a dialog is a layer of its own that only fades (as its own colour it was painted
+   again in every frame, with the page behind it) */
+@container style(--liquid: 1) {
+  #search, .search-ghost, .modal-back { background: none; animation: none !important; }
+  #search:not(.inplace)::before, .search-ghost:not(.inplace)::before, .modal-back::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--scrim); }
+  .modal-back::before { background: var(--scrim-modal); }
+  @media (prefers-reduced-motion: no-preference) {
+    #search:not([hidden])::before, .modal-back::before { animation: pop-in var(--open-ms) var(--open-ease); }
+    /* (a dialog is there almost at once and swells: while it fades, what's behind the glass shows sharply through its words) */
+    .modal-back:not(.panel-back, .fading) > .modal { animation: lq-rise var(--soft-ms) var(--soft), lq-in .12s ease-out; }
+    @keyframes lq-rise { from { transform: scale(.7); } }
+    .modal-back.fading > .modal { animation-duration: .12s; }
+    .search-ghost::before, .modal-back.fading::before { animation: pop-out var(--close-ms) var(--close-ease) forwards; }
+  }
 }
 /* a glass look's small drops (liquid.js drops): drawn from the middle of a dot or a "+", while the real marks wait */
 .lq-drops { position: absolute; left: 50%; top: 50%; width: 1px; height: 1px; overflow: visible; pointer-events: none; fill: var(--bullet); }

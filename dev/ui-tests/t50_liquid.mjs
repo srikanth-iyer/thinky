@@ -42,6 +42,71 @@ const menu = (page) => page.evaluate(() => /** @type {HTMLElement} */ (document.
   await browser.close();
 }
 {
+  console.log('smooth on a phone');
+  const { browser, page, errors } = await open(PHONE);
+  await write('pages/Long.md', Array.from({ length: 300 }, (_, i) => `- note ${i} with [[Link]]`).join('\n') + '\n');
+  await go(page, '#/page/Long'); await wear(page, 'dew'); await sleep(900);
+  const cdp = await browser.newBrowserCDPSession();
+  const most = async (q) => { // how many elements the browser restyled at once, at most, while it opened and shut
+    let n = 0; const on = (e) => { for (const v of e.value) if (v.name === 'UpdateLayoutTree') n = Math.max(n, v.args.elementCount ?? 0); };
+    cdp.on('Tracing.dataCollected', on);
+    await cdp.send('Tracing.start', { traceConfig: { includedCategories: ['devtools.timeline'] }, transferMode: 'ReportEvents' });
+    for (let k = 0; k < 2; k++) { await page.evaluate((s) => /** @type {HTMLElement} */ (document.querySelector(s)).click(), q); await sleep(1100); if (!k && q.includes('date')) { await page.keyboard.press('Escape'); await sleep(500); break; } }
+    const done = new Promise((ok) => cdp.once('Tracing.tracingComplete', ok)); await cdp.send('Tracing.end'); await done; cdp.off('Tracing.dataCollected', on);
+    return n;
+  };
+  const notes = await page.evaluate(() => document.querySelectorAll('.blk').length), a = await most('#topbar [data-a="menu"]'), b = await most('#topbar [data-a="date"]');
+  check(notes >= 300 && a > 0 && a < 300 && b > 0 && b < 300, 'the menu and the calendar open and shut over a long page without restyling it', JSON.stringify({ notes, a, b }));
+  await menu(page);
+  const seen = await page.evaluate(async () => { // the shape is cut once and slides: nothing about it but where it is changes
+    const cut = new Set(), at = new Set();
+    for (let k = 0; k < 14; k++) { await new Promise((ok) => requestAnimationFrame(ok)); const g = /** @type {HTMLElement} */ (document.querySelector('.lq-glass')); if (g) { cut.add(document.querySelector('.lq-cut path').getAttribute('d')); at.add(g.style.transform); } }
+    return [cut.size, at.size];
+  });
+  check(seen[0] === 1 && seen[1] > 3, 'the menu and the bar slide in as one finished shape', String(seen));
+  await sleep(1500); await menu(page); await sleep(1200);
+  const press = await page.evaluate(async () => { // what already shows can be pressed
+    /** @type {HTMLElement} */ (document.querySelector('#topbar [data-a="date"]')).click(); const t0 = performance.now();
+    for (;;) {
+      await new Promise((ok) => requestAnimationFrame(ok));
+      const d = [...document.querySelectorAll('.cal-grid .day')].find((x) => x.textContent.trim() === '12'), r = d?.getBoundingClientRect(), t = performance.now() - t0;
+      if (t > 2000 || (d && d.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)))) return Math.round(t);
+    }
+  });
+  check(press < 400, 'a day in the calendar can be pressed while it still opens', `${press} ms`);
+  await sleep(900); await page.keyboard.press('Escape'); await sleep(500);
+  const past = async (press, box) => page.evaluate(async ([press, box]) => { // how far its edges go past where they come to rest, and whether its glass is ever cut or see-through on the way
+    /** @type {HTMLElement} */ (document.querySelector(press)).click(); const seen = []; let bare = 0; const t0 = performance.now();
+    while (performance.now() - t0 < 1500) { await new Promise((ok) => requestAnimationFrame(ok)); const e = document.querySelector(box); if (!e) continue; const r = e.getBoundingClientRect(), c = getComputedStyle(e); seen.push([box === '.lq-glass' ? 0 : -r.left, r.right, r.bottom]); if (e.matches('.search-box') && (c.clipPath !== 'none' || c.opacity !== '1' || c.backdropFilter === 'none')) bare++; }
+    const end = seen.at(-1); return { px: Math.round(Math.max(...seen.flatMap((s) => s.map((v, i) => v - end[i])))), bare, frames: seen.length };
+  }, [press, box]);
+  const m = await past('#topbar [data-a="menu"]', '.lq-glass'); await menu(page); await sleep(1200);
+  const d = await past('#topbar [data-a="date"]', '.datepick'); await page.keyboard.press('Escape'); await sleep(500);
+  const s = await past('#topbar [data-a="search"]', '.search-box');
+  const back = () => page.evaluate(() => getComputedStyle(document.body, '::before').height), tall = await back(), size = page.viewportSize();
+  await page.setViewportSize({ width: size.width, height: size.height - 300 }); await sleep(300); // (the keyboard comes)
+  check(await back() === tall, 'the colours behind the page stay as the keyboard comes', `${tall} ${await back()}`);
+  await page.keyboard.press('Escape'); await page.setViewportSize(size); await sleep(500);
+  check([m, d, s].every((x) => x.px >= 5 && x.px <= 24), 'the menu, the calendar and search go a little too far and settle', JSON.stringify({ m, d, s }));
+  check(s.bare === 0, "search's glass is whole all the way", JSON.stringify(s));
+  // Android's own text size makes every letter bigger: the calendar grows with them, and its four buttons stay in it
+  const out = await page.evaluate(async () => {
+    const root = document.documentElement, css = getComputedStyle(root), names = ['tiny', 'small', 'sub', 'ui', 'read', 'big', 'head', 'top'].map((n) => `--fs-${n}`), was = names.map((n) => parseFloat(css.getPropertyValue(n))), res = [];
+    for (const k of [1, 1.15, 1.3, 1.6]) {
+      names.forEach((n, i) => { if (was[i]) root.style.setProperty(n, `${was[i] * k}px`); });
+      /** @type {HTMLElement} */ (document.querySelector('#topbar [data-a="date"]')).click(); await new Promise((ok) => setTimeout(ok, 900));
+      const b = document.querySelector('.datepick').getBoundingClientRect();
+      res.push(Math.round(Math.max(b.right - innerWidth, -b.left, ...[...document.querySelectorAll('.datepick button')].map((e) => { const r = e.getBoundingClientRect(); return Math.max(r.right - b.right, b.left - r.left); }))));
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await new Promise((ok) => setTimeout(ok, 500));
+    }
+    names.forEach((n) => root.style.removeProperty(n));
+    return res;
+  });
+  check(out.every((n) => n <= 0), 'the calendar holds its buttons at every letter size', String(out));
+  check(errors.length === 0, 'no errors', errors.join(' | '));
+  await browser.close();
+}
+{
   console.log('the search box, used again');
   const { browser, page, errors } = await open();
   await wear(page, 'dew');

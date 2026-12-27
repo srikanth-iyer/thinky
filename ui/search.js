@@ -7,7 +7,7 @@
 import { call, store } from './api.js';
 import { renderBlock, esc } from './render.js';
 import { h, ICON, BRAND, fadeAway, grow, eatThisClick, motionOn, spotIn } from './dom.js';
-import { liquidOn, still } from './liquid.js';
+import { liquidOn, still, whole } from './liquid.js';
 import { keyHtml, keyOf, editingNow, editAgain } from './keys.js';
 // (the command list loads the first time it's opened: Build 39)
 let commands = null;
@@ -133,7 +133,12 @@ const tallest = {};
 // (the screen's way round, not the window's: an on-screen keyboard can make a window wider than tall)
 const held = () => ((screen.orientation?.type || (screen.width > screen.height ? 'landscape' : 'portrait')).startsWith('landscape') ? 'wide' : 'tall');
 const typing = () => document.activeElement?.matches?.('input, textarea, [contenteditable]');
-const noteHeight = () => { if (!typing()) tallest[held()] = window.innerHeight; };
+const noteHeight = () => {
+  if (typing() || tallest[held()] === window.innerHeight) return;
+  tallest[held()] = window.innerHeight;
+  // (a glass look's still picture behind the page keeps its size as the phone's keyboard comes: its colours jumped, app.css body::before)
+  if (whole()) { document.documentElement.style.setProperty('--full-h', `${innerHeight}px`); document.documentElement.style.setProperty('--vm', `${Math.max(innerWidth, innerHeight) / 100}px`); }
+};
 noteHeight(); // (nothing is being typed in as the app starts)
 addEventListener('resize', noteHeight);
 export const fullHeight = () => { noteHeight(); return Math.max(tallest[held()] || 0, window.innerHeight); };

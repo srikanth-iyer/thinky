@@ -150,7 +150,7 @@ for (let k = 0; k < 4; k++) write(`pages/Spring ref ${k}.md`, `- line ${k} about
   console.log('4b. phone: a second finger, or a touch cut short, while the menu is being swiped');
   const settled = () => page.evaluate(() => {
     const b = document.body, r = document.querySelector('#side').getBoundingClientRect();
-    return { drag: b.classList.contains('drawer-drag'), open: b.classList.contains('drawer'), left: Math.round(r.left), right: Math.round(r.right), x: document.querySelector('#side').style.getPropertyValue('--drawer-x') };
+    return { drag: b.classList.contains('drawer-drag'), open: b.classList.contains('drawer'), left: Math.round(r.left), right: Math.round(r.right), x: document.querySelector('#side').style.transform };
   });
   const ok = (s) => !s.drag && !s.x && (s.open ? Math.abs(s.left) < 1 : s.right <= 0);
   await touch('touchStart', 6, 400);
