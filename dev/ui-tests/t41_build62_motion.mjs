@@ -36,11 +36,11 @@ write('pages/Phone menu.md', '- a note with kids\n\t- kid one\n\t- kid two\n- ne
   });
   let m = await fold();
   check(m.moving >= 3 && m.shown >= 3, 'folding: the sub-notes stay on screen while they slide shut', JSON.stringify(m));
-  await sleep(400);
+  await sleep(750);
   check(await page.evaluate(() => [...document.querySelectorAll('.outline .blk')].filter((b) => /child/.test(b.textContent)).every((b) => b.hidden && !b.style.overflow)), 'then they are hidden, nothing left clipped');
   m = await fold();
   check(m.moving >= 3, 'unfolding: they slide open', JSON.stringify(m));
-  await sleep(400);
+  await sleep(750);
   check(await page.evaluate(() => [...document.querySelectorAll('.outline .blk')].filter((b) => /child/.test(b.textContent)).every((b) => !b.hidden && !b.getAnimations().length)), 'then they show, still');
 
   console.log('2. the references, the filter bar and a day slide open and shut');
@@ -53,30 +53,30 @@ write('pages/Phone menu.md', '- a note with kids\n\t- kid one\n\t- kid two\n- ne
     return { moving: sec.getAnimations().length > 0, kids: getComputedStyle(sec.querySelector('.refs-list, .refgrp') ?? sec).display };
   });
   check(sl.moving && sl.kids !== 'none', 'closing the linked references: they slide shut (still shown meanwhile)', JSON.stringify(sl));
-  await sleep(400);
+  await sleep(750);
   check(await page.evaluate(() => document.querySelector('.sec:not(.unlinked)').classList.contains('shut')), 'then they are closed');
   await page.evaluate(() => document.querySelector('.sec:not(.unlinked) .sec-h .disclose').click());
-  await sleep(400);
+  await sleep(750);
   const fb = await page.evaluate(() => {
     document.querySelector('.ref-f').click();
     const bar = document.querySelector('.ref-tools');
     return { shown: !bar.hidden, moving: bar.getAnimations().length > 0 };
   });
   check(fb.shown && fb.moving, 'the filter bar slides open', JSON.stringify(fb));
-  await sleep(400);
+  await sleep(750);
   const fb2 = await page.evaluate(() => { document.querySelector('.ref-f').click(); const bar = document.querySelector('.ref-tools'); return { shown: !bar.hidden, moving: bar.getAnimations().length > 0 }; });
   check(fb2.shown && fb2.moving, 'and slides shut', JSON.stringify(fb2));
-  await sleep(400);
+  await sleep(750);
   check(await page.evaluate(() => document.querySelector('.ref-tools').hidden), 'then it is gone');
   await go(page, '#/journals');
   await page.waitForSelector('.sheet.day .day-fold');
-  await sleep(500);
+  await sleep(850);
   const day = await page.evaluate(() => { const s = document.querySelector('.sheet.day'); s.querySelector('.day-fold').click(); return s.getAnimations().length > 0; });
   check(day, 'a day folds with a slide');
-  await sleep(400);
+  await sleep(750);
   check(await page.evaluate(() => document.querySelector('.sheet.day').classList.contains('folded')), 'then it is folded');
   await page.evaluate(() => document.querySelector('.sheet.day .day-fold').click());
-  await sleep(300);
+  await sleep(650);
 
   console.log('4. the quiet days: lines that split open, arrows where there are more days');
   await page.waitForSelector('#main .quiet .q-mark');
@@ -89,7 +89,7 @@ write('pages/Phone menu.md', '- a note with kids\n\t- kid one\n\t- kid two\n- ne
     q.querySelector('.q-mark').click();
     return true;
   });
-  await sleep(500);
+  await sleep(850);
   const st = await page.evaluate(() => {
     const q = [...document.querySelectorAll('#main .quiet')].at(-1);
     const [a, b] = q.querySelectorAll('.q-edge');
@@ -107,14 +107,14 @@ write('pages/Phone menu.md', '- a note with kids\n\t- kid one\n\t- kid two\n- ne
   check(st.width[0] === st.width[2] && st.width[1] === st.width[3] && JSON.stringify(st.look) === JSON.stringify(st.dayLine), 'the second line looks just like the day\'s own line: the full width, the same colour', JSON.stringify(st));
   check(st.down > 0.5 && st.up < 0.1, 'at the top: an arrow below (more days), none above', JSON.stringify(st));
   await page.evaluate(() => { const w = [...document.querySelectorAll('#main .q-wheel')].at(-1); w.scrollTop = 60; });
-  await sleep(300);
+  await sleep(650);
   const st2 = await page.evaluate(() => { const q = [...document.querySelectorAll('#main .quiet')].at(-1); return { up: +getComputedStyle(q.querySelector('.q-arrow.up')).opacity }; });
   check(st2.up > 0.5, 'scrolled down a little: an arrow above too', JSON.stringify(st2));
   // (he asked, Nov 27) the marked date is the one in the middle of the wheel, in full view, at the top,
   // part way through and at the end of the run
   for (const to of [0, 'some', 'end']) {
     await page.evaluate((to) => { const w = [...document.querySelectorAll('#main .q-wheel')].at(-1); const r = w.firstElementChild.offsetHeight; w.scrollTop = to === 0 ? 0 : to === 'end' ? w.scrollHeight : r * 4 + 3; }, to);
-    await sleep(400); // (it settles on a date: snap)
+    await sleep(750); // (it settles on a date: snap)
     const c = await page.evaluate(() => {
       const w = [...document.querySelectorAll('#main .q-wheel')].at(-1), wr = w.getBoundingClientRect();
       const ms = [...w.querySelectorAll('.q-day.mid')], m = ms[0]?.getBoundingClientRect();
@@ -132,7 +132,7 @@ write('pages/Phone menu.md', '- a note with kids\n\t- kid one\n\t- kid two\n- ne
   const { browser, page, errors } = await open({ viewport: { width: 390, height: 800 }, touch: true, look: 'thinky' });
   await go(page, '#/page/Phone menu');
   await page.waitForSelector('.outline .blk');
-  await sleep(500);
+  await sleep(850);
   const ctx = page.context();
   const cdp = await ctx.newCDPSession(page);
   const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
@@ -148,26 +148,26 @@ write('pages/Phone menu.md', '- a note with kids\n\t- kid one\n\t- kid two\n- ne
     return { panel: !!p && p.hidden, btn: !!btn && btn.getAttribute('aria-expanded'), h: Math.round(r.height), onScreen: r.top >= 0 && r.bottom <= innerHeight };
   });
   check(tuck.panel && tuck.btn === 'false' && tuck.onScreen && tuck.h < 330, 'the colours and headings are tucked behind a small button by the filter; the menu is short and whole on screen', JSON.stringify(tuck));
-  await sleep(400);
+  await sleep(750);
   await page.locator('.note-menu .nm-style-btn').tap();
   const sl = await page.evaluate(() => { const p = document.querySelector('.note-menu .nm-style'); return { anim: p.getAnimations().length, shown: !p.hidden }; });
-  await sleep(450);
+  await sleep(800);
   const op = await page.evaluate(() => { const b = document.querySelector('.note-menu'), r = b.getBoundingClientRect(); return { sw: b.querySelectorAll('.nm-style .nm-sw').length, hd: b.querySelectorAll('.nm-style .nm-h').length, onScreen: r.top >= 0 && r.bottom <= innerHeight + 0.5, scroll: b.scrollHeight - b.offsetHeight, exp: b.querySelector('.nm-style-btn').getAttribute('aria-expanded') }; });
   check(sl.anim === 1 && sl.shown && op.sw >= 5 && op.hd === 8 && op.exp === 'true', 'a tap on it: the colours and headings slide open under the filter', JSON.stringify({ sl, op }));
   check(op.onScreen && op.scroll <= 1, 'still all on screen, nothing to scroll', JSON.stringify(op));
   await page.screenshot({ path: '/tmp/lean-ui-test/shots/t41-phone-style.png' });
   await page.locator('.note-menu .nm-style-btn').tap();
-  await sleep(450);
+  await sleep(800);
   check(await page.evaluate(() => document.querySelector('.note-menu .nm-style').hidden && !!document.querySelector('.note-menu')), 'a second tap tucks them away again; the menu stays open');
   check(m.strip === 3 && ['Cut', 'Copy', 'Copy link', 'Move to page…', 'Delete'].every((x) => m.rows.includes(x)), 'Cut, Copy and Copy link side by side; Move to page and Delete still there', JSON.stringify(m.rows));
   check(!m.rows.includes('Copy as text') && !m.rows.includes('Numbered list'), 'the rows used less are not in the menu itself', JSON.stringify(m.rows));
   check(await page.evaluate(() => !document.querySelector('.note-menu .nm-main .nm-sw:not(.nm-style .nm-sw)')), 'no colour dots in the menu itself');
   check(m.rows.filter((x) => /all$/.test(x)).length === 1, 'one Expand all / Collapse all row', JSON.stringify(m.rows));
   await page.screenshot({ path: '/tmp/lean-ui-test/shots/t41-phone-menu.png' });
-  await sleep(400);
+  await sleep(750);
   const mb = await page.locator('.note-menu .nm-has-sub').boundingBox();
   await page.touchscreen.tap(mb.x + 20, mb.y + mb.height / 2);
-  await sleep(300);
+  await sleep(650);
   const more = await page.evaluate(() => [...document.querySelectorAll('.note-menu .nm-alt .nm-item')].slice(0, 6).map((x) => x.textContent.trim()));
   check(more.some((x) => x.startsWith('Copy as text')) && more.some((x) => x.startsWith('Numbered list')), 'they are first in More commands…', JSON.stringify(more));
   await page.screenshot({ path: '/tmp/lean-ui-test/shots/t41-phone-more.png' });
@@ -250,7 +250,7 @@ write('pages/Phone menu.md', '- a note with kids\n\t- kid one\n\t- kid two\n- ne
   };
   await go(page, '#/page/Even');
   await page.waitForSelector('#main .sec:not(.unlinked) .refgrp');
-  await sleep(500);
+  await sleep(850);
   even('the filter bar opening', await sweep('', 'filter', 'firstGroup'));
   even('the filter bar shutting', await sweep('', 'filter', 'firstGroup'));
   even('Fold all (the references)', await sweep('', 'foldAll', 'unlinked'));
@@ -286,11 +286,11 @@ write('pages/Phone menu.md', '- a note with kids\n\t- kid one\n\t- kid two\n- ne
   // moves up evenly too, with no jump as the slide starts
   // (first the Fold all that came with the mentions finishes fading in: its .3s fade, still running, made the
   // last sample land past the slide's own end, after the box was back to full height and not yet hidden)
-  await sleep(500);
+  await sleep(850);
   even('Unlinked references shutting (what comes after them)', await sweep('', 'unlinked', 'belowUnlinked'));
   await go(page, '#/page/Folding more');
   await page.waitForSelector('.outline .blk');
-  await sleep(400);
+  await sleep(750);
   even('Collapse all (the notes)', await sweep('', 'collapse', 'after'));
   // (one level a press, as Logseq does: the deepest open level folds first)
   check(await page.evaluate(() => { const r = [...document.querySelectorAll('.outline .blk')]; return r.find((b) => b.textContent.trim() === 'grandchild').hidden && r.every((b) => !b.style.overflow && !b.style.height); }),
@@ -307,9 +307,9 @@ write('pages/Phone menu.md', '- a note with kids\n\t- kid one\n\t- kid two\n- ne
   await page.setViewportSize({ width: 390, height: 800 });
   await go(page, '#/page/Chipful');
   await page.waitForSelector('#main .sec:not(.unlinked) .refgrp');
-  await sleep(500);
+  await sleep(850);
   await page.evaluate(() => document.querySelector('#main .sec:not(.unlinked) .ref-f').scrollIntoView({ block: 'start' }));
-  await sleep(300);
+  await sleep(650);
   even('the filter bar opening on a phone, with many page buttons', await sweep('', 'filter', 'firstGroup'));
   const rows = await page.evaluate(() => { const cs = [...document.querySelectorAll('#main .ref-chips .chip')].filter((c) => !c.hidden); return { rows: new Set(cs.map((c) => c.offsetTop)).size, more: !document.querySelector('#main .ref-chips .ref-more').hidden }; });
   check(rows.rows <= 2 && rows.more, 'its page buttons fit in two rows, with "N more"', JSON.stringify(rows));
@@ -319,13 +319,13 @@ write('pages/Phone menu.md', '- a note with kids\n\t- kid one\n\t- kid two\n- ne
   console.log('6. the rest that used to open or shut at once: sidebar lists, To-dos filter, namespaces, the message');
   await page.setViewportSize({ width: 1280, height: 900 });
   for (const n of ['Folding', 'Even', 'Chipful', 'Phone menu']) await go(page, '#/page/' + encodeURIComponent(n)); // (some pages in Recent)
-  await sleep(500);
+  await sleep(850);
   even('Recent folding in the sidebar', await sweep('', 'recent', 'recentEnd'));
   even('and opening again', await sweep('', 'recent', 'recentEnd'));
   check(await page.evaluate(() => [...document.querySelectorAll('#recent a')].some((a) => !a.hidden)), 'Recent shows its pages again');
   await go(page, '#/todos');
   await page.waitForSelector('#main .todo-f');
-  await sleep(500);
+  await sleep(850);
   even('the To-dos filter opening', await sweep('', 'todoFilter', 'todoList'));
   even('and shutting', await sweep('', 'todoFilter', 'todoList'));
   await go(page, '#/pages');
@@ -333,7 +333,7 @@ write('pages/Phone menu.md', '- a note with kids\n\t- kid one\n\t- kid two\n- ne
   const tree = page.locator('.chips [data-o="tree"]');
   if (await tree.getAttribute('aria-pressed') !== 'true') await tree.click();
   await page.waitForSelector('#main .ns-fold[data-ns="garden"]');
-  await sleep(300);
+  await sleep(650);
   even('a namespace opening', await sweep('', 'garden', 'nsEnd'));
   check(await page.locator('.tree-rows li .pg-name', { hasText: 'seeds' }).count() === 1, 'its pages show');
   even('and shutting', await sweep('', 'garden', 'nsEnd'));
@@ -346,7 +346,7 @@ write('pages/Phone menu.md', '- a note with kids\n\t- kid one\n\t- kid two\n- ne
     const fadeIn = el.getAnimations().length > 0 && !el.hidden;
     setTimeout(() => {
       const fadingOut = !el.hidden && el.getAnimations().length > 0;
-      setTimeout(() => done({ fadeIn, fadingOut, hiddenAfter: el.hidden }), 400);
+      setTimeout(() => done({ fadeIn, fadingOut, hiddenAfter: el.hidden }), 700);
     }, 560);
   }));
   check(t.fadeIn && t.fadingOut && t.hiddenAfter, 'the message fades in, then fades out before it hides', JSON.stringify(t));
@@ -363,21 +363,21 @@ write('pages/Phone menu.md', '- a note with kids\n\t- kid one\n\t- kid two\n- ne
   await page.waitForSelector('.tagged-sec .ref-f');
   await page.locator('.tagged-sec .ref-f').click();
   await page.waitForSelector('.tagged-sec .ref-tools:not([hidden])');
-  await sleep(400);
+  await sleep(750);
   check(await page.evaluate(() => document.activeElement?.classList.contains('ref-filter')), 'a click on the tagged pages\' filter button puts the cursor in its box');
   const esc = await page.evaluate(() => new Promise((done) => {
     const input = document.querySelector('.tagged-sec .ref-filter'), bar = document.querySelector('.tagged-sec .ref-tools');
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     const during = { shown: !bar.hidden, moving: bar.getAnimations().length > 0 };
-    setTimeout(() => done({ ...during, hiddenAfter: bar.hidden }), 450);
+    setTimeout(() => done({ ...during, hiddenAfter: bar.hidden }), 750);
   }));
   check(esc.shown && esc.moving && esc.hiddenAfter, 'Escape in it: the bar slides shut (still shown meanwhile), then it is gone', JSON.stringify(esc));
-  // the arrows: each turns in .3s on the slides' curve (they used to snap round in .12s)
+  // the arrows: each turns on the slides' curve (they used to snap round in .12s)
   const arrows = await page.evaluate(() => {
     const want = (sel, pseudo) => { const e = document.querySelector(sel); if (!e) return sel + ' missing'; const cs = getComputedStyle(e, pseudo); return cs.transitionDuration + ' ' + cs.transitionTimingFunction; };
     return [want('#main .disclose', '::before'), want('#side .side-h.side-fold', '::after')];
   });
-  check(arrows.every((a) => a === '0.34s cubic-bezier(0.45, 0, 0.2, 1)'), 'the fold arrows turn in .34s, on the same curve as the slides', JSON.stringify(arrows));
+  check(arrows.every((a) => a === '0.5s cubic-bezier(0.5, 0.05, 0.15, 0.95)'), 'the fold arrows turn in .5s, on the same curve as the slides', JSON.stringify(arrows));
   // the sidebar (laptop) and the drawer (phone): their rules in the stylesheet, whatever the window's size
   const rules = await page.evaluate(() => {
     const all = [];
@@ -387,9 +387,9 @@ write('pages/Phone menu.md', '- a note with kids\n\t- kid one\n\t- kid two\n- ne
     const of = (sel) => all.filter(([t]) => t === sel).map(([, v]) => v.replace(/var\((--[\w-]+)\)/g, (_, k) => cs.getPropertyValue(k).trim())).filter(Boolean);
     return { side: of('html.sliding #side'), drawer: of('body.drawer #side') };
   });
-  const gentle = (v) => /\.34s/.test(v) && /cubic-bezier\(0?\.45, 0, 0?\.2, 1\)/.test(v);
-  check(rules.side.length > 0 && rules.side.every(gentle), 'the laptop sidebar slides in .34s on the gentle curve', JSON.stringify(rules.side));
-  check(rules.drawer.length > 0 && rules.drawer.every(gentle), 'the phone drawer slides in .34s on the gentle curve', JSON.stringify(rules.drawer));
+  const gentle = (v) => /\.5s/.test(v) && /cubic-bezier\(0?\.5, 0?\.05, 0?\.15, 0?\.95\)/.test(v);
+  check(rules.side.length > 0 && rules.side.every(gentle), 'the laptop sidebar slides in .5s on the gentle curve', JSON.stringify(rules.side));
+  check(rules.drawer.length > 0 && rules.drawer.every(gentle), 'the phone drawer slides in .5s on the gentle curve', JSON.stringify(rules.drawer));
   check(errors.length === 0, 'no errors', errors.join(' | '));
   await browser.close();
 }
@@ -418,7 +418,7 @@ write('pages/Phone menu.md', '- a note with kids\n\t- kid one\n\t- kid two\n- ne
     setTimeout(() => done({ D, turn, seen, y0, at, end: end(), H: innerHeight, date: Math.round(s.querySelector('h2').getBoundingClientRect().top - date0) }), D + 300);
   }), name);
   await page.evaluate((n) => document.querySelector(`.sheet.day[data-day="${n}"]`).scrollIntoView(), long);
-  await sleep(300);
+  await sleep(650);
   const shut = await press(long);
   const ys = shut.at.map(([y]) => y);
   check(shut.y0 > shut.H * 1.5 && ys[0] >= shut.H && ys[0] <= shut.H + 40 && ys.every((y, k) => !k || y < ys[k - 1]) && Math.abs(shut.end - ys[4]) < 2, 'a long day folds from the screen\'s bottom edge, evenly, no jump at the end', JSON.stringify(shut));
@@ -429,20 +429,20 @@ write('pages/Phone menu.md', '- a note with kids\n\t- kid one\n\t- kid two\n- ne
   check(await holds(day(2)) === '', 'an open day doesn\'t');
   write(file, '- just the one now\n');
   await page.evaluate(() => window.leanApp.rescan());
-  await sleep(300);
+  await sleep(650);
   check(await holds(long) === '1 note · 1 reference', 'its file changed meanwhile: it says so', await holds(long));
   write(file, Array.from({ length: 60 }, (_, k) => `- long day, note ${k}\n`).join(''));
   await page.evaluate(() => window.leanApp.rescan());
-  await sleep(300);
+  await sleep(650);
   const op = await press(long);
   check(op.at[4][0] >= op.H && op.at[4][0] <= op.H + 40 && op.at[2][0] < op.H && op.end > op.H * 1.5, 'it opens down to the screen\'s bottom edge, then is there whole', JSON.stringify(op));
   const short = await press(day(2));
   // (he asked, Dec 26: a longer day takes slightly longer)
-  check(short.D >= 280 && short.D < 330 && shut.D > short.D * 1.25 && shut.D < short.D * 1.7 && op.D > shut.D && Math.abs(shut.turn - shut.D) < 1, 'a longer day takes slightly longer than a short one, and its arrow as long as it', JSON.stringify([short.D, shut.D, shut.turn, op.D]));
+  check(short.D >= 400 && short.D < 470 && shut.D > short.D * 1.25 && shut.D < short.D * 1.7 && op.D > shut.D && Math.abs(shut.turn - shut.D) < 1, 'a longer day takes slightly longer than a short one, and its arrow as long as it', JSON.stringify([short.D, shut.D, shut.turn, op.D]));
   check(await holds(day(2)) === 'no notes · 1 reference', 'a day with nothing written says that', await holds(day(2)));
   const box = await page.evaluate((n) => { const s = document.querySelector(`.sheet.day[data-day="${n}"]`); s.scrollIntoView({ block: 'center' }); const r = s.getBoundingClientRect(); return { x: r.right - 60, y: r.bottom - 12 }; }, day(2));
   await page.mouse.click(box.x, box.y);
-  await sleep(500);
+  await sleep(850);
   check(await page.evaluate((n) => !document.querySelector(`.sheet.day[data-day="${n}"]`).matches('.shut, .folded'), day(2)), 'a press anywhere on a folded day opens it');
   // (the review of Dec 26) a double press: the second one, on what has just opened there (the + at the top), does nothing
   const two = `Diary/${day(3)}.md`;
@@ -456,7 +456,7 @@ write('pages/Phone menu.md', '- a note with kids\n\t- kid one\n\t- kid two\n- ne
   check(await page.evaluate((n) => !document.querySelector(`.sheet.day[data-day="${n}"]`).matches('.shut') && !document.querySelector('textarea.ed'), day(3)) && read(two) === '- one\n- two\n', 'a double press on a folded day only opens it: no note is added', JSON.stringify(read(two)));
   // scrolled while a long day opens: all of it is there at once, and the page scrolls only as far as the wheel turned
   await page.evaluate((n) => document.querySelector(`.sheet.day[data-day="${n}"]`).scrollIntoView(), long);
-  await sleep(300);
+  await sleep(650);
   await press(long);
   await page.mouse.move(700, 500);
   const y0 = await page.evaluate((n) => { const s = document.querySelector(`.sheet.day[data-day="${n}"]`); s.querySelector('.day-fold').click(); return s.getBoundingClientRect().top; }, long);
@@ -528,7 +528,7 @@ write('pages/Phone menu.md', '- a note with kids\n\t- kid one\n\t- kid two\n- ne
   await page.waitForSelector('.tagged-sec .ref-f');
   await page.locator('.tagged-sec .ref-f').tap();
   await page.waitForSelector('.tagged-sec .ref-tools:not([hidden])');
-  await sleep(400);
+  await sleep(750);
   const f = await page.evaluate(() => ({ focused: document.activeElement?.classList.contains('ref-filter') }));
   check(!f.focused, 'the box opens without a cursor (no keyboard over the page)', JSON.stringify(f));
   check(errors.length === 0, 'no errors', errors.join(' | '));

@@ -55,13 +55,16 @@ feature you are touching** (`grep -n <name> docs/guide/*.md`); a later build's e
 **Motion: smooth and visible** (the maintainer's rule, Nov 27, 2026: "Anything that is drastic, sudden, or jittery is
 unrelaxing. I want the experience to be relaxing and pleasurable", and the movements should not be "too quick that I barely
 notice it"). Every movement in thinky (opening, shutting, folding, sliding, fading) is smooth and visible:
-- slow enough to follow with the eye (in-page slides 340 ms open, 280 ms shut, `SLIDE_*` in dom.js; small pop-ups 260/210);
+- slow enough to follow with the eye (in-page slides 500 ms open, 400 ms shut, `SLIDE_*` in dom.js; small pop-ups 400/250: Starling's
+  pace, in every look since he asked, Dec 26: "I like the relaxing style. Let's do that in all the themes. The dew theme can
+  keep it's own timings"; the numbers are at the top of skins.css, Dew's in its own block);
 - one even curve from start to end, with no jump, flash or redraw at its start or its end, and no stutter partway;
 - what it moves goes where the eye expects (grows from the button pressed, folds back into it), and the rest of the page
   glides along with it instead of snapping into place;
 - nothing moves by itself or out of the blue; with reduced motion turned on, nothing moves at all.
-- smooth and visible never means slow: what he does all the time (typing, moving between notes, opening a page, the
-  menus' quick 260/210, his pick Dec 21: "Keep the new speed") stays instant or quick, because waiting is unrelaxing too (he agreed, Nov 27).
+- smooth and visible never means slow: what he does all the time (typing, moving between notes, opening a page) stays
+  instant or quick, because waiting is unrelaxing too (he agreed, Nov 27), and what is still moving can be pressed as soon as it
+  shows, and pressed again to turn round (t51_relaxed_pace).
 - what a finger moves follows it one to one, and when it lets go it finishes with a spring (dom.js `springTo`, `springEase`,
   `SPRING_S`; no bounce, but a small one in the glass looks: he asked, Dec 25, liquid.js) from where the finger left it (the phone's menu: at the finger's speed too); a movement turned back
   part way turns around from where it is, at its speed, never jumping to its end first (`rowsInMotion`, and `slide` when its

@@ -135,9 +135,9 @@ await linked(page).locator('.refgrp[data-page="Recipe draft"] .grp-fold').click(
 await sleep(400);
 check(await linked(page).locator('.refgrp[data-page="Recipe draft"] .refnote').count() === 2 && await faSays() === 'Fold all', 'one opened by its arrow: drawn then, and the button says Fold all again');
 await fa.click();
-await sleep(300);
+await sleep(700);
 await fa.click();
-await sleep(600);
+await sleep(900);
 check(await linked(page).locator('.refgrp.folded').count() === 0 && await linked(page).locator('.refnote').count() >= 10, 'Open all opens them all');
 
 console.log('unlinked references: the same boxes');

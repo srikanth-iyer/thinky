@@ -202,11 +202,11 @@ check(await page.locator('#favs a', { hasText: 'Pickles in brine' }).count() ===
 console.log('Favourites and Recent fold away, and stay that way');
 const recentHead = page.locator('#side .side-sec[data-sec="recent"] .side-fold');
 await recentHead.click();
-await sleep(400); // (it slides shut, 260 ms: Nov 27)
+await sleep(700); // (it slides shut, 0.4 s since Dec 26)
 check(!(await page.locator('#recent').isVisible()), 'Recent folds away');
 check(await page.locator('#favs .side-list').isVisible(), 'Favourites stays open');
 await page.locator('#side .side-sec[data-sec="favs"] .side-fold').click();
-await sleep(400);
+await sleep(700);
 check(!(await page.locator('#favs .side-list').isVisible()), 'Favourites folds away');
 await page.reload();
 await page.waitForSelector('#side .side-sec[data-sec="recent"]');
@@ -280,7 +280,7 @@ console.log('narrow window: the whole page scrolls; the closed menu stays out of
 await go(page, '#/journals');
 await sleep(800);
 await page.setViewportSize({ width: 600, height: 800 }); // wide → narrow without leaving the page
-await sleep(500);
+await sleep(800);
 const nar = await page.evaluate(() => { const s = document.querySelector('#side'); return { docOver: document.scrollingElement.scrollHeight - innerHeight, ov: getComputedStyle(document.querySelector('#main')).overflowY, sideRight: Math.round(s.getBoundingClientRect().right), vis: getComputedStyle(s).visibility }; });
 check(nar.docOver > 0 && nar.ov === 'visible', 'the page itself scrolls, as on the phone', JSON.stringify(nar));
 check(nar.sideRight <= -40 && nar.vis === 'hidden', 'the closed menu is fully off screen (its shadow too) and skipped by Tab', JSON.stringify(nar));
@@ -289,10 +289,10 @@ for (let k = 0; k < 16 && await daysShown() < 25; k++) { await page.mouse.wheel(
 const shownNarrow = await daysShown();
 check(shownNarrow >= 25, 'older days still load by themselves after the window got narrow', shownNarrow);
 await page.locator('#topbar [data-a="menu"]').click();
-await sleep(480);
+await sleep(800);
 check(await page.evaluate(() => { const s = document.querySelector('#side'); return getComputedStyle(s).visibility === 'visible' && s.getBoundingClientRect().left === 0; }), 'the menu button opens it');
 await page.mouse.click(560, 400); // on the dimmed page beside it
-await sleep(480);
+await sleep(800);
 check(await page.evaluate(() => getComputedStyle(document.querySelector('#side')).visibility === 'hidden'), 'a click beside it closes it again');
 await page.setViewportSize({ width: 1280, height: 900 });
 await sleep(300);

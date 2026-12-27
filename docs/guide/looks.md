@@ -73,7 +73,8 @@ search `docs/guide/`.
   `--sky-fade`) at the top of a page (`.pane::before`), beside its name or above a long one, short of the page's buttons and never behind words: a dot grid there distracted him. A list screen has none. It runs once as a
   page opens (dom.js `light`, `--arrive-ms`) and rests with its warm end at the right of the words' column (dom.js `room`); one already under way is not begun again. The movement tokens
   (`--open-ms/-ease`, `--close-…`, `--slide-…`, `--shut-ms`) are read by app.css and, through `wearMotion()`, by what dom.js
-  moves; every other look has the times it always had, at the top of skins.css. `--ring-ms`, `--title-ms`, `--halo`, `--press` and
+  moves. They were Starling's own at first; since Dec 26 (he asked) they stand at the top of skins.css for every look, his own
+  colours too, and Dew and Dew night keep the earlier ones in their block (t51_relaxed_pace). `--ring-ms`, `--title-ms`, `--halo`, `--press` and
   `--pill-on` are off (0s, none, 1) in every other look. No name, logo, spark or artwork of Google's, and none of its code.
   Tested by t50_starling.
 - Looks of the user's own (0.7.1, he asked Dec 22, "make sure it doesn't clutter up the settings page"): small text

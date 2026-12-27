@@ -25,7 +25,7 @@ await page.route('https://api.github.com/**', (route) => route.fulfill({ content
 console.log('1. a fold arrow inside a linked reference slides');
 await go(page, '#/page/Tobias%20Wren%20Okafor');
 await page.waitForSelector('.refnote .refhit');
-await sleep(500);
+await sleep(850);
 const click = (words) => page.evaluate((words) => {
   const note = [...document.querySelectorAll('.refnote')].find((n) => n.textContent.includes('Talked to'));
   const row = [...note.querySelectorAll('.refhit')].find((r) => r.textContent.trim().startsWith(words));
@@ -36,11 +36,11 @@ const click = (words) => page.evaluate((words) => {
 const details = () => page.evaluate(() => [...document.querySelectorAll('.refnote .refhit')].filter((r) => /detail/.test(r.textContent)).map((r) => ({ shown: !r.hidden, moving: r.getAnimations().length > 0, clip: r.style.overflow })));
 let m = await click('first point');
 check(m.moving === 2 && m.shown === 2, 'opening: the two sub-notes slide open', JSON.stringify(m));
-await sleep(450);
+await sleep(800);
 check((await details()).every((d) => d.shown && !d.moving && !d.clip), 'then they show, still, nothing clipped', JSON.stringify(await details()));
 m = await click('first point');
 check(m.moving === 2 && m.shown === 2, 'folding: they stay on screen while they slide shut', JSON.stringify(m));
-await sleep(450);
+await sleep(800);
 check((await details()).every((d) => !d.shown && !d.clip), 'then they are hidden', JSON.stringify(await details()));
 // the whole reference folds the same way: its two children slide shut
 const top = await page.evaluate(() => {
@@ -50,7 +50,7 @@ const top = await page.evaluate(() => {
   return { moving: kids.filter((r) => r.getAnimations().length).length, shown: kids.filter((r) => !r.hidden).length };
 });
 check(top.moving === 2 && top.shown === 2, 'the reference itself folds with a slide', JSON.stringify(top));
-await sleep(450);
+await sleep(800);
 // quickly twice (opened again while still shutting): it ends open, nothing left hidden or clipped
 await page.evaluate(() => { const b = [...document.querySelectorAll('.refnote')].find((n) => n.textContent.includes('Talked to')).querySelector('.refhit > .fold'); b.click(); b.click(); b.click(); });
 await sleep(800); // (pressed again mid-slide, it turns around on a spring that comes to rest gently, about 0.6 s since Dec 21: dom.js springEase)
@@ -60,7 +60,7 @@ check(end.length === 2 && end.every(Boolean), 'clicked three times fast: it ends
 console.log('2. Settings → What’s new slides open and shut');
 await go(page, '#/settings/about');
 await page.waitForSelector('details.whatsnew > summary');
-await sleep(400);
+await sleep(750);
 const wn = await page.evaluate(() => {
   const box = document.querySelector('details.whatsnew');
   box.querySelector('summary').click();
@@ -73,17 +73,17 @@ check(wn2.rels === 3 && wn2.still && wn2.h > 100, 'then the releases are in it, 
 // one release folds with a slide too
 const rel = await page.evaluate(() => { const d = document.querySelector('details.wn-rel[open]'); d.querySelector('summary').click(); return { open: d.open, moving: d.getAnimations().length > 0 }; });
 check(rel.open && rel.moving, 'a release folds with a slide (shown while it slides shut)', JSON.stringify(rel));
-await sleep(400);
+await sleep(750);
 check(await page.evaluate(() => !document.querySelector('details.wn-rel').open), 'then it is shut');
 const shut = await page.evaluate(() => { const box = document.querySelector('details.whatsnew'); box.querySelector('summary').click(); return { open: box.open, moving: box.getAnimations().length > 0 }; });
 check(shut.open && shut.moving, 'closing What’s new: it slides shut', JSON.stringify(shut));
-await sleep(400);
+await sleep(750);
 check(await page.evaluate(() => !document.querySelector('details.whatsnew').open), 'then it is shut');
 
 console.log('3. a new note at the top of a page');
 await go(page, '#/page/Top');
 await page.waitForSelector('.add-start');
-await sleep(300);
+await sleep(650);
 const at = await page.evaluate(() => {
   const a = document.querySelector('#main .add-start'), r = a.getBoundingClientRect(), f = document.querySelector('#main .outline .blk'), fr = f.getBoundingClientRect();
   const p = a.querySelector('svg').getBoundingClientRect(), d = f.querySelector('.bul').getBoundingClientRect();
@@ -96,7 +96,7 @@ check(+at.faint > 0.2 && +at.faint < 0.6 && Math.abs(at.gap) <= 1 && at.h === at
 const sizes = await page.evaluate(() => [...document.querySelectorAll('#main .add-start svg, #main .add-end svg')].map((g) => Math.round(g.getBoundingClientRect().width)));
 check(sizes.length === 2 && sizes[0] === sizes[1] && sizes[0] <= 10, 'the + at the top and the + at the end are the same small size', JSON.stringify(sizes));
 await page.mouse.move(at.x, at.y);
-await sleep(400);
+await sleep(750);
 check(await page.evaluate(() => getComputedStyle(document.querySelector('#main .add-start svg')).opacity) > 0.5, 'the pointer over it: the "+" gets stronger');
 const add = await page.evaluate(([x, y]) => {
   document.elementFromPoint(x, y).closest('.add-start').click();
@@ -109,7 +109,7 @@ check(add.editing && add.n === 4 && add.plusHidden, 'a click: a new empty note a
 check(Math.abs(add.dot[0] - at.plus[0]) <= 1 && Math.abs(add.dot[1] - at.plus[1]) <= 1 && add.dotComing && add.ghost,
   'the "+" turns into the new note’s dot, in the same spot', JSON.stringify({ plus: at.plus, dot: add.dot }));
 check(!add.sliding && Math.abs(add.firstTop - at.firstTop) < 0.5, 'nothing else on the page moves', JSON.stringify({ before: at.firstTop, after: add.firstTop }));
-await sleep(450);
+await sleep(800);
 check(await page.evaluate(() => !document.querySelector('.plus-ghost')), 'the fading "+" is gone after');
 await page.keyboard.type('now first');
 await sleep(900);
@@ -118,12 +118,12 @@ check(/^- now first\n- first\n/.test(read('pages/Top.md')), 'it is saved as the 
 await page.keyboard.press('Escape');
 const back = await page.evaluate(() => { const a = document.querySelector('#main .add-start'); return { shown: !a.hidden, sliding: a.getAnimations().length > 0 }; });
 check(back.shown && back.sliding, 'writing stopped: the "+" slides back in above', JSON.stringify(back));
-await sleep(450);
+await sleep(800);
 // an empty first note is used again, not a second one added
 await page.evaluate(() => document.querySelector('#main .add-start').click());
-await sleep(450);
+await sleep(800);
 await page.evaluate(() => document.querySelector('#main .add-start').click());
-await sleep(450);
+await sleep(800);
 check(await page.evaluate(() => document.querySelectorAll('#main .outline .blk').length) === 5, 'clicked twice: one new note, not two');
 await page.keyboard.press('Escape');
 await go(page, '#/journals');

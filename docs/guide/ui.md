@@ -133,8 +133,8 @@ search `docs/guide/`.
 - Navigation and layout (Build 29; app.js `sideExtras`/`grip`/`slide`, tabs.js `linkMenu`; t15_nav):
   - The top strip runs across the window (`#app` grid: row 1 `#histbar`, row 2 `#side` | `#col`); nothing in
     it moves when the sidebar opens or closes. Hiding (`toggleSidebar`): `--sw` (the sidebar's column)
-    goes to 0 at once and the sidebar slides off by a CSS transform (`html.sliding`, 200 ms, app.css's
-    cubic-bezier(.2, .7, .3, 1), close to `SLIDE_EASE`'s (.2, .8, .2, 1)); `App.slide` slides what moved (each side's `.view`, the find bar, the right
+    goes to 0 at once and the sidebar slides off by a CSS transform (`html.sliding`, in the look's
+    slide time and curve, `--slide-ms`, `--slide-ease`); `App.slide` slides what moved (each side's `.view`, the find bar, the right
     side's strip buttons) from where it was by WAAPI transforms (FLIP): one layout, no layout per frame,
     so 3,000-note pages slide smoothly; none with reduced motion or in narrow windows. A hidden sidebar
     is `visibility: hidden` (out of the Tab order).

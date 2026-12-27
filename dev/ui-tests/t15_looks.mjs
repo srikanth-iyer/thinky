@@ -235,7 +235,7 @@ check(left < 1, 'a heading folded away slides shut all the way, its room too', l
 write('pages/Heading undo.md', '- ## First\n- plain\n- last\n');
 await look('calm', '#/page/Heading%20undo');
 const easing = () => page.evaluate(() => [...document.querySelectorAll('.outline > .blk')].map((d) => d.getAnimations().flatMap((x) => x.effect.getKeyframes().map((k) => k['--room']).filter((v) => v !== undefined))));
-const settled = async () => { await sleep(400); return page.evaluate(() => [...document.querySelectorAll('.outline > .blk')].map((d) => parseFloat(getComputedStyle(d).paddingTop))); };
+const settled = async () => { await sleep(700); return page.evaluate(() => [...document.querySelectorAll('.outline > .blk')].map((d) => parseFloat(getComputedStyle(d).paddingTop))); };
 await page.locator('.outline > .blk').nth(1).locator('.bc').click();
 await page.waitForSelector('.ed');
 await page.keyboard.press('Home');

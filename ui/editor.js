@@ -2943,7 +2943,7 @@ export class Outline {
   }
 
   /** The "+" turning into the new note's dot (addAtStart): a copy of the "+" where it was fades and
-   *  shrinks while the dot fades and grows in, both in the same spot, a quarter of a second. */
+   *  shrinks while the dot fades and grows in, both in the same spot, in the time things open (OPEN_MS). */
   plusToDot(/** @type {DOMRect | undefined} */ plus, /** @type {string} */ strength, /** @type {Element | null | undefined} */ bul) {
     if (!plus || !bul || !motionOn() || !bul.animate) return;
     if (liquidOn()) { const b = bul.getBoundingClientRect(), z = zoomOf(this.el); melt(bul, { x: (plus.x + plus.width / 2 - b.x - b.width / 2) / z, y: (plus.y + plus.height / 2 - b.y - b.height / 2) / z }, plus.width / z * .78); return; }
@@ -2957,8 +2957,8 @@ export class Outline {
     document.body.append(ghost);
     const ease = 'cubic-bezier(.2, .7, .3, 1)';
     ghost.animate([{ opacity: strength, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(.5)' }],
-      { duration: 220, easing: ease, fill: 'forwards' }).finished.catch(() => {}).finally(() => ghost.remove());
-    bul.animate([{ opacity: 0, transform: 'scale(.4)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 260, easing: ease });
+      { duration: OPEN_MS - 40, easing: ease, fill: 'forwards' }).finished.catch(() => {}).finally(() => ghost.remove());
+    bul.animate([{ opacity: 0, transform: 'scale(.4)' }, { opacity: 1, transform: 'scale(1)' }], { duration: OPEN_MS, easing: ease });
   }
 
   toggleCollapse(i) {

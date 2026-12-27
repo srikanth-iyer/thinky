@@ -145,10 +145,11 @@
   --drawer-bg: var(--bg); --peek-bg: var(--side-bg); --drawer-shadow: 6px 0 24px -10px rgba(0,0,0,.3);
   --bar-bg: var(--bg); --fade-top: 100%; --fade-h: 18px; --fade-z: auto; --fade-pins: none; --pin-shadow: none; --hint-ink: #757575; --pin-bg: var(--bg); --pin-r: 0px; --pin-top: 0px; --drawer-dim: rgba(0,0,0,.28); --here-bg: var(--accent-tint); --pill-shadow: none; --bar-glass: var(--bg); --liquid: 0;
   --tool-edge: 1px solid var(--line); --tool-r: 0px; --tool-shadow: none;
-  /* times and curves (dom.js wearMotion reads them too; Builds 33, 41 and 62: his "relaxing" ones): what opens and
-     closes, what slides open and shut. A look may take its own (Starling) */
-  --open-ms: .26s; --open-ease: cubic-bezier(.22, 1, .36, 1); --close-ms: .21s; --close-ease: cubic-bezier(.32, .72, 0, 1);
-  --slide-ms: .34s; --shut-ms: .28s; --slide-ease: cubic-bezier(.45, 0, .2, 1);
+  /* times and curves (dom.js wearMotion reads them too): what opens and closes, what slides open and shut: "gather, let
+     go, settle". Starling's at first; every look's since he asked (Dec 26: "I like the relaxing style. Let's do that in
+     all the themes"). A look may keep its own (Dew) */
+  --open-ms: .4s; --open-ease: cubic-bezier(.27, 1.06, .18, 1); --close-ms: .25s; --close-ease: cubic-bezier(.34, .8, .34, 1);
+  --slide-ms: .5s; --shut-ms: .4s; --slide-ease: cubic-bezier(.5, .05, .15, .95);
   --arrive-ms: 0s; --arrive-ease: ease; --title-ms: 0s; --ring-ms: 0s; --halo: none;
   /* the window behind the page, the page's own sheet, and a light at its top (Starling); none in the others */
   --font-ui: "IBM Plex Sans", system-ui, sans-serif; --frame-bg: var(--bg); --pane-bg: transparent; --pane-r: 0px; --pane-gap: 0px; --pane-iso: auto; --pane-clip: visible; --pane-wash: none;
@@ -157,7 +158,7 @@
   --field-hint: #757575; --btn-give: 1; --pins-line: 1px solid var(--line-soft); --pins-shadow: 0 8px 14px -12px rgba(0,0,0,.4); --sel-bar: 2px; --sel-r: var(--r-m); --cur-ring: 0 0 transparent; --callout-bar: 4px;
   --tbl-lines: collapse; --tbl-edge: 0; --tbl-r: 0; --tbl-clip: visible; --tbl-cell: 1px; --tbl-last: 1px; --tbl-pad: 4px 10px; --row-r: 0px; --row-out: 0px; --tick-gap: 2px;
   --seg-pad: 0px; --seg-r: 0px; --seg-line: 1px solid var(--line); --tab-line: 2px; --tab-on: var(--surface); --list-top: 0px; --title-ring-r: 0px; --title-ring-off: 2px; --ghost-gap: 0px; --note-pad: 4px 8px;
-  --bar-ms: .26s; --bar-ease: cubic-bezier(.32, .72, 0, 1);
+  --bar-ms: .4s; --bar-ease: var(--slide-ease);
   --ac-pad: 4px;
   --note-r: var(--pop-r); --mode-on: var(--surface); --menu-pad: 3px;
   color-scheme: light;
@@ -487,6 +488,9 @@
      spring as liquid.js SOFT (0.55 s, bounce 0.3), for what the stylesheet moves */
   --liquid: 1; --soft: linear(0, 0.063, 0.204, 0.375, 0.545, 0.696, 0.817, 0.909, 0.972, 1.013, 1.035, 1.044, 1.044, 1.039, 1.032, 1.025, 1.017, 1.011, 1.006, 1.003, 1);
   --soft-ms: 0.7s; --press-ms: .6s; --turn-ms: .75s; --switch: 1; --menu-in-r: 11px; --press-bg: radial-gradient(circle, var(--lq-press), transparent 72%); --fab-press: .92; --rise-from: translateY(16px) scale(.95);
+  /* what doesn't spring keeps the times every look had until 0.8.0 (he asked, Dec 26: "The dew theme can keep it's own timings") */
+  --open-ms: .26s; --open-ease: cubic-bezier(.22, 1, .36, 1); --close-ms: .21s; --close-ease: cubic-bezier(.32, .72, 0, 1);
+  --slide-ms: .34s; --shut-ms: .28s; --slide-ease: cubic-bezier(.45, 0, .2, 1); --bar-ms: .26s; --bar-ease: cubic-bezier(.32, .72, 0, 1);
 }
 [data-skin="dew"] {
   --bullet-strength: 74%; --guide-strength: 56%;
@@ -589,13 +593,11 @@ html[data-clear="off"][data-skin="dewnight"] { --glass: none; --backdrop: #0F161
   --sel-bar: 0px; --sel-r: 4px; --cur-ring: inset 0 0 0 1.5px var(--accent); --callout-bar: 0px; --pins-line: 0; --pins-shadow: 0 10px 12px var(--bg); --tab-line: 0px; --tab-on: var(--accent-tint);
   --tbl-lines: separate; --tbl-edge: 1px solid var(--line); --tbl-r: 16px; --tbl-clip: hidden; --tbl-cell: 0 0 1px; --tbl-last: 0px; --tbl-pad: 6px 14px;
   --row-r: 12px; --row-out: 8px; --seg-pad: 3px; --seg-r: 999px; --seg-line: 0; --list-top: 20px; --title-ring-r: 12px; --title-ring-off: 0px; --ghost-gap: 6px; --note-pad: 5px 8px;
-  --tool-edge: 0; --tool-r: 24px 24px 0 0; --tool-shadow: var(--pop-shadow); --float-shadow: var(--pop-shadow); --fb-shadow: var(--pop-shadow); --side-peek-shadow: var(--pop-shadow); --drawer-shadow: var(--pop-shadow); --drawer-dim: var(--scrim); --bar-ms: .4s; --bar-ease: var(--slide-ease);
+  --tool-edge: 0; --tool-r: 24px 24px 0 0; --tool-shadow: var(--pop-shadow); --float-shadow: var(--pop-shadow); --fb-shadow: var(--pop-shadow); --side-peek-shadow: var(--pop-shadow); --drawer-shadow: var(--pop-shadow); --drawer-dim: var(--scrim);
   --check-radius: 50%; --bullet-w: 6px; --bullet-h: 6px; --bullet-strength: 60%; --guide-strength: 80%; /* (2.2:1 and 1.2:1, as in every look) */
   --refgrp-border: 0; --refgrp-radius: 24px; --refgrp-shadow: none; --box-border: 0; --box-radius: 20px;
   --btn-press: var(--btn-shadow); --btn-press-move: 0px, 0px; --press: .96; --btn-give: .96; --fab-border: 0;
-  /* movement: slower than the other looks, and always "gather, let go, settle" (dom.js wearMotion reads these) */
-  --open-ms: .4s; --open-ease: cubic-bezier(.27, 1.06, .18, 1); --close-ms: .25s; --close-ease: cubic-bezier(.34, .8, .34, 1);
-  --slide-ms: .5s; --shut-ms: .4s; --slide-ease: cubic-bezier(.5, .05, .15, .95);
+  /* its light, its title, its rings and its travelling highlight (the other looks have none) */
   --arrive-ms: 3s; --arrive-ease: cubic-bezier(.4, .1, .3, .95); --title-ms: .7s; --ring-ms: .9s; --here-bg: transparent; --pill-on: ""; --go-ms: .375s; --lag-ms: .575s; --bar-fade: var(--bar-lift);
   /* the dots: a 2px dot every 8px, lit by a band of colour with a sharp front and a long soft tail */
   --sky-on: ""; --sky-h: 0px; --sky-dots: radial-gradient(circle, #000 .9px, transparent 1.3px) 0 0 / 8px 8px;

@@ -70,7 +70,7 @@ const during = await page.evaluate(() => ({
   side: getComputedStyle(document.querySelector('#side')).transitionProperty,
   anims: document.getAnimations().filter((a) => a.effect?.target?.closest?.('#main')).length,
 }));
-await sleep(450);
+await sleep(800);
 const xs1 = await stripXs();
 const mid1 = await box('#main .view');
 check(during.sliding && /transform/.test(during.side) && during.anims === 1, 'it slides (the sidebar, and the page by a transform)', JSON.stringify(during));
@@ -80,7 +80,7 @@ check(await page.locator('#histbar [data-a="side"]').getAttribute('aria-expanded
 await page.screenshot({ path: SHOTS + '/nav-strip-hidden.png' });
 await page.keyboard.press('t');
 await page.keyboard.press('l');
-await sleep(450);
+await sleep(800);
 check(nums(await stripXs()).join() === nums(xs0).join() && (await box('#main .view')).x === mid0.x && await sideW() === 252, '"t l" opens it again: all back where it was', await stripXs());
 
 console.log('a 3,000-note page slides as smoothly: transforms only, nothing laid out again while it moves');
@@ -349,7 +349,7 @@ check(+(await arrow.evaluate((b) => getComputedStyle(b).opacity)) > 0.5 && ab.x 
 await today.locator('.outline .bc').first().click({ position: { x: 4, y: 6 } });
 await page.waitForSelector('textarea.ed');
 await arrow.click();
-await sleep(600); // (a longer day takes slightly longer, Dec 26)
+await sleep(1000); // (a longer day takes slightly longer, Dec 26)
 const hgt = (await today.boundingBox()).height;
 check(await today.evaluate((s) => s.classList.contains('folded')) && !(await today.locator('.day-body').isVisible()) && hgt < 200, 'a click folds it to its date', hgt);
 check(!(await page.locator('textarea.ed').count()) && await arrow.getAttribute('aria-expanded') === 'false', 'the note being typed in there stops; the arrow says it’s folded');
@@ -360,13 +360,13 @@ await page.waitForSelector('.sheet.day.today');
 await sleep(500);
 check(await page.locator('.sheet.day.today.folded').count() === 1, 'still folded after a reload (for the session)');
 await page.locator('.sheet.day.today .day-fold').click();
-await sleep(500); // (all the way open: folded again mid-slide it would turn around on a spring, about 0.6 s, Build 67)
+await sleep(1000); // (all the way open)
 check(await page.locator('.sheet.day.today .day-body').isVisible(), 'a click opens it again');
 
 console.log('a folded day is never acted on unseen: Ctrl+A and Delete, t o, Undo, find');
 const todayFile = `Diary/${TODAY}.md`, yFile = `Diary/${YESTERDAY}.md`;
 const todayText = read(todayFile), yText = read(yFile);
-const foldToday = async () => { await page.locator('.sheet.day.today .day-fold').click({ force: true }); await sleep(600); await page.evaluate(() => document.activeElement?.blur()); };
+const foldToday = async () => { await page.locator('.sheet.day.today .day-fold').click({ force: true }); await sleep(1000); await page.evaluate(() => document.activeElement?.blur()); };
 const todayFolded = () => page.evaluate(() => document.querySelector('.sheet.day.today').classList.contains('folded'));
 // (Build 67: a day still sliding shut, not yet marked folded, is already out of reach too)
 await page.locator('.sheet.day.today .day-fold').click({ force: true });
@@ -377,7 +377,7 @@ await sleep(50);
 const early = await page.evaluate(() => window.leanApp.pane.outlines.filter((o) => o.sel).map((o) => o.name));
 check(early.join() === YESTERDAY, 'Ctrl+A just after folding a day (still sliding shut): that day is left out too', early.join());
 await page.keyboard.press('Escape');
-await sleep(400);
+await sleep(900);
 check(await todayFolded(), '… and it ends folded');
 await page.evaluate(() => document.activeElement?.blur());
 await page.keyboard.press('Control+a');
@@ -398,7 +398,7 @@ await page.keyboard.press('t');
 await page.keyboard.press('o');
 await sleep(1300);
 await page.locator('.sheet.day.today .day-fold').click({ force: true });
-await sleep(300);
+await sleep(1000);
 await page.locator('.sheet.day.today .outline .bc', { hasText: 'cold-proving' }).click({ position: { x: 4, y: 6 } });
 await page.waitForSelector('textarea.ed');
 await page.keyboard.press('End');
@@ -428,7 +428,7 @@ await grp('Ref one').locator('h3').hover();
 await sleep(150);
 check(+(await gf.evaluate((b) => getComputedStyle(b).opacity)) > 0.5 && await gf.getAttribute('aria-expanded') === 'true', 'an arrow by the page’s name (on hover)');
 await gf.click();
-await sleep(400); // (it slides shut over 0.26 s since Nov 27)
+await sleep(700); // (it slides shut over 0.4 s)
 check(!(await grp('Ref one').locator('.refnote').first().isVisible()) && await grp('Ref two').locator('.refnote').first().isVisible(), 'a click folds that page’s references away; the others stay', '');
 check(await grp('Ref one').locator('h3 a').isVisible(), 'its name still shows');
 await page.screenshot({ path: SHOTS + '/nav-refs-folded.png' });
@@ -443,12 +443,12 @@ await page.locator('.sec.unlinked .disclose').click();
 await page.waitForSelector('.sec.unlinked .refgrp');
 const ug = page.locator('.sec.unlinked .refgrp').first();
 await ug.locator('.grp-fold').click();
-await sleep(300); // (closing slides shut first, since Build 62)
+await sleep(700); // (closing slides shut first, since Build 62)
 check(!(await ug.locator('.refhit').first().isVisible()), 'unlinked references fold the same way');
 await go(page, '#/journals');
 const dayGrp = page.locator('.sheet.day.today .day-refs .refgrp').first();
 await dayGrp.locator('.grp-fold').click();
-await sleep(300); // (closing slides shut first, since Build 62)
+await sleep(700); // (closing slides shut first, since Build 62)
 check(!(await dayGrp.locator('.refnote').first().isVisible()), 'and so do a day’s, in the Journals list');
 await dayGrp.locator('.grp-fold').click();
 

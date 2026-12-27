@@ -36,7 +36,7 @@ await sleep(150);
 r = await rows();
 check(r.length === 3 && /^1:ns-parent:a 2$/.test(r[2]) && await page.evaluate(() => document.activeElement?.classList.contains('ns-fold')), 'Enter on an arrow unfolds it; the keyboard stays there', JSON.stringify(r));
 await page.keyboard.press('Enter');
-await sleep(400); // (its pages slide away first, 260 ms: Nov 27)
+await sleep(700); // (its pages slide away first, 0.4 s)
 check((await rows()).length === 2, 'Enter again folds it');
 // Select all shown takes only the pages that show (not the folded ones)
 await page.locator('[data-a="select"]').click();

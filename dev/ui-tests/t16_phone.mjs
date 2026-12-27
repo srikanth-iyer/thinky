@@ -51,7 +51,7 @@ check(await page.evaluate(() => parseFloat(getComputedStyle(document.querySelect
 console.log('the menu drawer: about three quarters wide, under the top bar');
 const menuBtn = page.locator('#topbar [data-a="menu"]');
 await menuBtn.tap();
-await sleep(400);
+await sleep(800);
 let side = await rect(page, '#side');
 const top = await rect(page, '#topbar');
 check(side.w <= W * 0.75 && side.w <= 300 && side.w >= 240 && side.x === 0, 'narrower: the rest of the screen shows beside it', JSON.stringify(side));

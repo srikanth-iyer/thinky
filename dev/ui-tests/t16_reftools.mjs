@@ -212,7 +212,7 @@ await page.locator('.sort-menu [data-k="4"]').tap();
 await sleep(400);
 check(await s2.locator('.ref-s').getAttribute('data-sort') === 'name', 'a tap on Sort: by name');
 await s2.locator('.ref-fa').tap();
-await sleep(400);
+await sleep(700);
 check(await s2.locator('.refgrp:not(.folded)').count() === 0, 'a tap on Fold all folds them');
 check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nothing sticks out sideways');
 check(!errors.length, 'no script errors on the phone', errors.join(' | '));

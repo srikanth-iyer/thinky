@@ -1,5 +1,5 @@
 // Starling and Starling night (Dec 25): the light at the top of a page runs once as a page opens and rests beside the
-// page's name; a tick opens a ring; the times are the look's own. With movement off nothing moves, and no other look has any of it.
+// page's name; a tick opens a ring. With movement off nothing moves, and no other look has any of it.
 import { open, check, failures, sleep, go, write } from './lib.mjs';
 write('pages/Lit two.md', '- a line\n');
 const light = (page) => page.evaluate(() => { const el = [...document.querySelectorAll('.pane')].find((e) => e.offsetWidth); const cs = getComputedStyle(el, '::before');
@@ -45,7 +45,6 @@ for (const look of ['starling', 'starlingnight']) {
   await go(page, '#/page/Lit one'); await page.waitForSelector('.outline .blk');
   const l = await light(page);
   check(!l.drawn && !l.runs.length && await tick(page) === 0, 'thinky has no light and no ring', JSON.stringify(l));
-  check(await page.evaluate(async () => { const d = await import('/dom.js'); return d.OPEN_MS === 260 && d.CLOSE_MS === 210 && d.SLIDE_OPEN_MS === 340 && d.SLIDE_CLOSE_MS === 280; }), 'and its times are as they were');
   await browser.close();
 }
 {

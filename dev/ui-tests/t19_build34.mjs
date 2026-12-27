@@ -31,7 +31,7 @@ const linked = () => page.locator('section.sec:not(.unlinked)').filter({ hasText
 const head = () => linked().locator('.sec-h .disclose');
 check(await head().getAttribute('aria-expanded') === 'true', 'open at first');
 await head().click();
-await sleep(300);
+await sleep(700);
 check(await head().getAttribute('aria-expanded') === 'false' && !(await linked().locator('.refgrp').first().isVisible()), 'a click on the heading folds them');
 await page.reload();
 await page.waitForSelector('section.sec:not(.unlinked) .sec-h .disclose');

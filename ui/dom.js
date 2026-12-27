@@ -141,14 +141,14 @@ export const SLASH_ICON = {
 /** Animations are on unless the system asks for less motion or Settings → Look turned them off
  * (html[data-motion="off"], boot.js before the first paint). */
 /** Build 41 (he asked: one feel for everything that opens and closes): opening settles gently without
- *  feeling abrupt; closing moves softly back into its button. app.css has the same numbers. */
-export let OPEN_MS = 260, CLOSE_MS = 210, EASE = 'cubic-bezier(.22, 1, .36, 1)', CLOSE_EASE = 'cubic-bezier(.32, .72, 0, 1)';
+ *  feeling abrupt; closing moves softly back into its button. skins.css has the same numbers. */
+export let OPEN_MS = 400, CLOSE_MS = 250, EASE = 'cubic-bezier(.27, 1.06, .18, 1)', CLOSE_EASE = 'cubic-bezier(.34, .8, .34, 1)';
 /** Build 62 (he asked, Nov 27: "Anything that is drastic, sudden, or jittery is unrelaxing. I want the
  *  experience to be relaxing and pleasurable."): things that slide open or shut in the page (notes,
  *  references, days, the filter bar, the quiet days) take a little longer, and start and end gently
- *  (ease in and out), instead of the quick start of EASE. 0.34 s open, 0.28 s shut (Dec 21; the curve
- *  stays the gentle one, his word Dec 21: "ok" to keeping it). */
-export let SLIDE_OPEN_MS = 340, SLIDE_CLOSE_MS = 280, SLIDE_EASE = 'cubic-bezier(.45, 0, .2, 1)';
+ *  (ease in and out), instead of the quick start of EASE. 0.5 s open, 0.4 s shut since
+ *  Dec 26 (he asked for Starling's pace in every look; Dew keeps 0.34 and 0.28). */
+export let SLIDE_OPEN_MS = 500, SLIDE_CLOSE_MS = 400, SLIDE_EASE = 'cubic-bezier(.5, .05, .15, .95)';
 /** A look can move in its own time (skins.css --open-ms, --slide-ease…): read when the look shows
  *  (App.showSkin), so what the script moves and what app.css moves keep the same times. */
 export function wearMotion() {
@@ -242,7 +242,9 @@ export function grow(el, from, back = false, slow = false) {
   const big = 'inset(-32px -32px -56px -32px round 22px)'; // (the shadow too: nothing of it appears at the end)
   const frames = back
     ? [{ clipPath: big, opacity: 1 }, { clipPath: small, opacity: 1, offset: 0.85 }, { clipPath: small, opacity: 0 }]
-    : [{ clipPath: small }, { clipPath: big }];
+    // (outlineOffset: drawn by the page itself, not handed to the graphics side, where a press went through what
+    // already showed until the whole movement had ended: 0.4 s, Dec 26. It has no outline, so nothing is drawn)
+    : [{ clipPath: small, outlineOffset: '0px' }, { clipPath: big, outlineOffset: '.01px' }];
   // (slow: in the slide times, to move together with something sliding: the quiet days' dates)
   const opts = slow
     ? { duration: back ? SLIDE_CLOSE_MS : SLIDE_OPEN_MS, easing: SLIDE_EASE }
@@ -453,7 +455,7 @@ export function slide(el, shut, set, seen = false) {
   if (shut) set(false); // (open again while it slides shut)
   const turned = back && Math.abs(h1 + (h1 < 1 ? 0 : m1) - back.now.get(el).height) >= 1; // (turned back: it moves even where h0 is h1)
   if (Math.abs(h1 - h0) < 1 && !turned) { if (shut) set(true); el.classList.remove('slide-real'); el.style.overflow = ''; el.sliding = false; return null; }
-  el.style.overflow = 'clip'; // (what doesn't fit yet is cut off, not spilled over what's below)
+  el.style.overflow = 'visible clip'; // (what doesn't fit yet is cut off, not spilled over what's below. Not at its sides: a day's arrow, in the margin, went away while the day slid, and a second press missed it, Dec 26)
   el.sliding = true;
   // min-height 0 while it slides: a day in the Journals list has a minimum height (250 px, today's more),
   // which held its height there part way and then jumped the rest at the end (he saw it jitter, Nov 27).

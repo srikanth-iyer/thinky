@@ -357,7 +357,7 @@ html.has-update #topbar [data-a="menu"]::after { position: absolute; top: 9px; r
 .q-edge.top { display: none; } /* (the day's own line is the top one: nothing drawn over it) */
 .q-edge.bot { bottom: 6.5px; }
 .quiet.open .q-edge { opacity: 1; }
-.quiet.open.closing .q-edge { opacity: 0; transition-duration: .28s; }
+.quiet.open.closing .q-edge { opacity: 0; transition-duration: var(--shut-ms); }
 .q-arrow { position: absolute; left: calc(var(--q-x) + 50px); width: 7px; height: 7px; border: solid var(--accent); border-width: 1.5px 1.5px 0 0;
   opacity: 0; pointer-events: none; transition: opacity var(--slide-ms) var(--slide-ease); }
 .q-arrow.up { top: 13px; transform: rotate(-45deg); }
@@ -1454,8 +1454,8 @@ body.side-hidden #app { --sw: 0px; }
 @media (min-width: 861px) {
   #side { position: relative; z-index: 8; }
   body.side-hidden #side { transform: translateX(calc(-100% - var(--float))); visibility: hidden; }
-  html.sliding #side { transition: transform var(--slide-ms) var(--slide-ease), box-shadow .28s ease, border-radius .28s ease; } /* (App.slide SLIDE_MS: the same time and curve) */
-  html.sliding body.side-hidden #side { transition: transform var(--slide-ms) var(--slide-ease), box-shadow .28s ease, border-radius .28s ease, visibility 0s linear var(--slide-ms); }
+  html.sliding #side { transition: transform var(--slide-ms) var(--slide-ease), box-shadow var(--shut-ms) ease, border-radius var(--shut-ms) ease; } /* (App.slide SLIDE_MS: the same time and curve) */
+  html.sliding body.side-hidden #side { transition: transform var(--slide-ms) var(--slide-ease), box-shadow var(--shut-ms) ease, border-radius var(--shut-ms) ease, visibility 0s linear var(--slide-ms); }
   html.sliding, html.sliding .pane { overflow-x: hidden; } /* (no scroll bar for what slides in from the side) */
   /* peeking out while the mouse rests on its button (App.peekSidebar): over the notes, nothing moves */
   body.side-hidden.side-peek #side { transform: none; visibility: visible; z-index: 30; box-shadow: var(--side-peek-shadow); border-radius: var(--side-peek-r); }
@@ -2043,7 +2043,7 @@ body.fav-dragging, body.fav-dragging * { cursor: grabbing !important; }
   @keyframes dim-in { from { background-color: transparent; } }
   @keyframes dim-out { to { background-color: transparent; } }
   #search:not([hidden]), .modal-back { animation: var(--dim-in) var(--open-ms) var(--open-ease); }
-  /* (Build 41: one feel for all, dom.js OPEN_MS/CLOSE_MS/EASE/CLOSE_EASE: opening 0.26 s, closing 0.21 s) */
+  /* (Build 41: one feel for all, dom.js OPEN_MS/CLOSE_MS/EASE/CLOSE_EASE: skins.css --open-ms, --close-ms) */
   #search:not([hidden]) .search-box { animation: rise-in var(--soft-ms, var(--open-ms)) var(--soft, var(--open-ease)), var(--halo); }
   .modal-back > .modal { animation: rise-in var(--soft-ms, var(--open-ms)) var(--soft, var(--open-ease)); }
   /* a light that goes once round the search box as it opens, then fades (--halo; a soft shadow in three places) */

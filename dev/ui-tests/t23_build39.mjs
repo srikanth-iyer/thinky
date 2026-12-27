@@ -34,7 +34,7 @@ async function toggles(page, phone, name, place, opener, popup, before) {
   await sleep(200);
   const r = await btn.boundingBox();
   const x = r.x + r.width / 2, y = r.y + r.height / 2;
-  const press = async () => { if (phone) await page.touchscreen.tap(x, y); else await page.mouse.click(x, y); await sleep(450); };
+  const press = async () => { if (phone) await page.touchscreen.tap(x, y); else await page.mouse.click(x, y); await sleep(900); };
   const shown = () => popup === 'body.drawer'
     ? page.evaluate(() => document.body.classList.contains('drawer'))
     : page.evaluate((s) => [...document.querySelectorAll(s)].some((e) => !e.hidden && e.getBoundingClientRect().height > 0), popup);
