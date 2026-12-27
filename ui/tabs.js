@@ -373,10 +373,15 @@ export class Tabs {
     // Build 41 (he asked): a new tab widens into place, the others slide over when one closes (where
     // each tab was, by the tab itself, before the strip is drawn again)
     const moving = motionOn() && this.drawn;
-    const was = new Map();
+    const was = new Map(), wide = new Map();
     if (moving) for (const box of /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('#histbar .tabs'))) {
       const p = this.panes[+box.dataset.p];
-      (/** @type {NodeListOf<TabEl>} */ (box.querySelectorAll('.tab'))).forEach((el) => { const t = p?.tabs[+el.dataset.k]; if (t && el.tab === t) was.set(t, el.getBoundingClientRect().left); });
+      (/** @type {NodeListOf<TabEl>} */ (box.querySelectorAll('.tab'))).forEach((el) => {
+        if (!p?.tabs.includes(el.tab)) return;
+        was.set(el.tab, el.getBoundingClientRect().left);
+        if (el.getAnimations().some((a) => a.id === 'widen' && a.playState === 'running')) { const { paddingLeft, paddingRight, marginLeft, opacity } = getComputedStyle(el); wide.set(el.tab, { maxWidth: `${el.getBoundingClientRect().width}px`, minWidth: '0px', paddingLeft, paddingRight, marginLeft, opacity }); } // (still widening: it goes on from there)
+      }); // (by the tab, not its place: one closed before it, every tab after it widened from nothing, Dec 26)
+      was.set(box, box.nextElementSibling.getBoundingClientRect().left); // (and its "+")
     }
     this.drawn = true;
     (/** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('#histbar .tabs'))).forEach((box) => {
@@ -396,13 +401,35 @@ export class Tabs {
     });
     if (had && !had.isConnected) /** @type {HTMLElement} */ (document.querySelector(`#histbar .tabs[data-p="${this.act}"] .tab.cur`))?.focus({ preventScroll: true });
     this.alignStrip();
+    this.curInSight(); // (scrolled now if it has to be, before anything is measured: scrolled later, they all began with a jump)
+    const whole = [...document.querySelectorAll('#histbar .tabs')].filter((box) => box.scrollWidth <= box.clientWidth); // (all its tabs fit)
+    if (moving) for (const el of /** @type {NodeListOf<TabEl>} */ (document.querySelectorAll('#histbar .tab'))) {
+      const from = was.get(el.tab);
+      if (from === undefined || wide.has(el.tab)) {
+        // (a strip of many tabs that scrolls: once it has its width, the shown tab is brought into sight again)
+        // (from no room at all: its own padding and the gap beside it too, or what follows it began with a step of 15px)
+        const gap = getComputedStyle(el.parentElement).columnGap;
+        const a = el.animate([wide.get(el.tab) ?? { maxWidth: '0px', minWidth: '0px', paddingLeft: '0px', paddingRight: '0px', marginLeft: `-${gap}`, opacity: 0 }, { maxWidth: `${el.offsetWidth}px`, minWidth: '0px', opacity: 1 }], lively({ duration: OPEN_MS, easing: EASE }, 90));
+        a.id = 'widen';
+        a.finished.then(() => this.curInSight(), () => {});
+      }
+    }
+    // (only now, with all of them begun: a tab that widens makes its strip shorter, and one scrolled to its end moves)
     if (moving) for (const el of /** @type {NodeListOf<TabEl>} */ (document.querySelectorAll('#histbar .tab'))) {
       const from = was.get(el.tab), now = el.getBoundingClientRect().left;
-      if (from === undefined) {
-        // (a strip of many tabs that scrolls: once it has its width, the shown tab is brought into sight again)
-        el.animate([{ maxWidth: '0px', minWidth: '0px', opacity: 0 }, { maxWidth: `${el.offsetWidth}px`, minWidth: '0px', opacity: 1 }], lively({ duration: OPEN_MS, easing: EASE }, 90))
-          .finished.then(() => this.curInSight(), () => {});
-      } else if (Math.abs(from - now) > 0.5) el.animate([{ transform: `translateX(${from - now}px)` }, { transform: 'none' }], lively({ duration: CLOSE_MS, easing: EASE }, from - now));
+      if (from !== undefined && Math.abs(from - now) > 0.5) el.animate([{ transform: `translateX(${from - now}px)` }, { transform: 'none' }], lively({ duration: CLOSE_MS, easing: EASE }, from - now));
+    }
+    // the "+" glides over with them (beside a tab that widens it is pushed along already)
+    if (moving) for (const box of /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('#histbar .tabs'))) {
+      const plus = /** @type {HTMLElement} */ (box.nextElementSibling), from = was.get(box);
+      if (!from || plus.hidden || [...box.querySelectorAll('.tab')].some((el) => !was.has(/** @type {TabEl} */ (el).tab))) continue;
+      for (const x of plus.getAnimations()) if (!(x instanceof CSSTransition)) x.cancel(); // (still gliding after another closed: on from where it is, to its new place)
+      const now = plus.getBoundingClientRect().left;
+      if (Math.abs(from - now) <= 0.5) continue;
+      const a = plus.animate([{ transform: `translateX(${from - now}px)` }, { transform: 'none' }], lively({ duration: CLOSE_MS, easing: EASE }, from - now));
+      if (!whole.includes(box)) continue;
+      box.style.overflow = 'visible'; // (they come from past its new end, where it would cut them off)
+      a.finished.catch(() => {}).then(() => { if (!plus.getAnimations().some((x) => !(x instanceof CSSTransition))) box.style.overflow = ''; });
     }
     // (the strip may have moved right with the sidebar's edge: the shown tab is kept in sight again)
     this.curInSight();
@@ -410,11 +437,11 @@ export class Tabs {
   /** Each side's shown tab in sight in its strip (very many tabs scroll sideways). */
   curInSight() {
     (/** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('#histbar .tabs'))).forEach((box) => {
-      const cur = box.hidden ? null : box.querySelector('.tab.cur');
+      const cur = /** @type {HTMLElement | null} */ (box.hidden ? null : box.querySelector('.tab.cur'));
       if (!cur) return;
-      const b = box.getBoundingClientRect(), c = cur.getBoundingClientRect();
-      if (c.left < b.left) box.scrollLeft -= b.left - c.left;
-      else if (c.right > b.right) box.scrollLeft += c.right - b.right;
+      const l = cur.offsetLeft - box.offsetLeft, r = l + cur.offsetWidth; // (its place, also while it still glides there)
+      if (l < box.scrollLeft) box.scrollLeft = l;
+      else if (r > box.scrollLeft + box.clientWidth) box.scrollLeft = r - box.clientWidth;
     });
   }
   /** The left side's tabs (or its "+" alone) start just outside the sidebar's edge (Build 37), and since

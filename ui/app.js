@@ -1248,7 +1248,7 @@ class App {
         const to = now(); // (the room once closed)
         q.classList.add('open', 'moving', 'closing'); // (closing: the two lines come back together)
         const room = q.animate([from, to], { duration: SLIDE_CLOSE_MS, easing: GENTLE }); // (gently: Build 62)
-        fan(mark, marks(), true, 14); // (a glass look: the dates' marks run back into the +)
+        fan(mark, marks(), true, 14, () => q.getBoundingClientRect().bottom); // (a glass look: the dates' marks run back into the +)
         const fold = grow(wheel, this.quietSpot(wheel, mark), true, true);
         moving = fold ? [room, fold] : [room];
         room.finished.then(() => {
@@ -1393,11 +1393,13 @@ class App {
     let a = null;
     if (shut) keepPlace(b, () => (a = slide(sec, true, set, seen))); // (the day's head stays put; the day slides shut)
     else a = slide(sec, false, set, seen);
+    if (!a) for (const e of parts) e.dayFade?.cancel(); // (pressed twice before it had moved: its notes would go on fading)
     if (a) { // (the arrow and the fade: as long as the slide. Set on the date alone: on the day itself every row in it would be worked out again)
       const duration = a.effect.getComputedTiming().duration;
       b.closest('.day-head').style.setProperty('--day-ms', `${duration}ms`);
       // (the notes fade by hand, not in app.css: slide measures the day folded, notes not drawn, so a transition had nothing to start from)
-      parts.forEach((e, k) => { e.dayFade?.cancel(); e.dayFade = e.animate({ opacity: [was[k], shut ? 0 : 1] }, { duration, easing: GENTLE }); });
+      // (on the slide's own curve: a glass look's spring makes most of the room early, and it stood empty until the notes came, Dec 26)
+      parts.forEach((e, k) => { e.dayFade?.cancel(); e.dayFade = e.animate({ opacity: [was[k], shut ? 0 : 1] }, { duration, easing: a.effect.getTiming().easing }); });
     }
     // the arrow turns, the notes fade and what's in the day shows or goes while it slides (app.css .shut), not
     // after it; pressed again mid-slide they turn back from where they are
@@ -2888,33 +2890,52 @@ class App {
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && body.classList.contains('side-peek')) shut(); });
     window.addEventListener('resize', () => { if (!can()) shut(); });
   }
-  /** The sidebar is about to open or close in a wide window: what sits in the notes (each side's
+  /** The sidebar is about to open or close in a wide window: it, what sits in the notes (each side's
    *  page, the find bar, the right side's buttons in the strip) is noted where it is now; the
    *  function returned, called once the layout changed, slides each from there to its new place.
    *  Only transforms move (no layout while sliding), so a 3,000-note page slides as smoothly as a short
-   *  one; the sidebar itself slides by CSS (html.sliding, app.css). Not with reduced motion, nor in a
-   *  narrow window (there it's a drawer). */
+   *  one. All in one timing, so that they keep together (a glass look's spring too). Not with reduced
+   *  motion, nor in a narrow window (there it's a drawer). */
   slide() {
     if (matchMedia('(max-width: 860px), (prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'off') return null;
-    const els = [...this.tabs.panes.map((p) => p.el.firstElementChild), $('#findbar'),
+    const side = $('#side'), col = $('#col'), els = [side, ...this.tabs.panes.map((p) => p.el.firstElementChild), $('#findbar'),
       ...document.querySelectorAll('#histbar .hb-nav[data-p="1"] > *, #histbar .tabs[data-p="1"], #histbar .tab-new[data-p="1"]')]
       .filter((el) => el && el.offsetParent);
     const was = els.map((el) => el.getBoundingClientRect().left); // (where they're seen, mid-slide too)
+    // a look that lays the page as a rounded sheet (skins.css --pane-clip): where its left edge is seen now
+    const sheet = getComputedStyle(col).overflowX === 'clip', edge = col.getBoundingClientRect().left + (parseFloat(getComputedStyle(col).clipPath.match(/ ([\d.]+)px(?: round|\))/)?.[1] ?? '') || 0);
     for (const a of this.slideAnims ?? []) a.cancel(); // (opened again while closing: from where it is)
     const root = document.documentElement;
     root.classList.add('sliding');
-    $('#side')?.getBoundingClientRect(); // flush so #side's transition is active before body.side-hidden toggles
+    side.getBoundingClientRect(); // (its shadow and corners change with it: app.css, html.sliding)
     return () => {
+      const reach = (px) => { for (const el of [col, $('#main')]) el.style.setProperty('--pull', `${px}px`); };
+      reach(0);
+      const to = col.getBoundingClientRect().left;
+      const t = lively({ duration: SLIDE_OPEN_MS, easing: GENTLE }, side.offsetWidth); // (the longest way of them all: no bounce is over 4 px)
       const anims = els.flatMap((el, k) => {
         const r = el.getBoundingClientRect(), dx = was[k] - r.left;
         const z = (el.offsetWidth ? r.width / el.offsetWidth : 1) || 1; // (the text size zooms the notes)
         if (Math.abs(dx) < 0.5) return [];
-        const frames = [{ transform: `translateX(${dx / z}px)` }, { transform: 'none' }], t = lively({ duration: SLIDE_OPEN_MS, easing: GENTLE }, dx);
+        const own = el === side ? new DOMMatrix(getComputedStyle(el).transform).m41 : 0; // (hidden, it stands to the left of the window)
+        const seen = el === side && { visibility: 'visible' }; // (and is out of sight only once it's there)
+        const frames = [{ transform: `translateX(${own + dx / z}px)`, ...seen }, { transform: own ? `translateX(${own}px)` : 'none', ...seen }];
         const light = el.parentElement.style.getPropertyValue('--sky-x') ? [el.parentElement.animate(frames, { ...t, pseudoElement: '::before' })] : []; // (a look's light beside the page's name goes with it)
         return [el.animate(frames, t), ...light];
       });
+      // opening, the page reaches back to where its left edge was meanwhile (app.css --pull), or its words were cut off at the new one
+      const pull = Math.max(0, to - edge);
+      reach(pull);
+      if (sheet) { // (a sheet's own edge goes along with the sidebar's)
+        const r = getComputedStyle(col).borderTopLeftRadius, shape = (x) => `inset(0px 0px 0px ${x}px round ${r})`;
+        // (outlineOffset, with no outline to draw: moved by the page, not the graphics side alone, or presses would miss it: dom.js grow)
+        anims.push(col.animate([{ clipPath: shape(Math.max(0, edge - to)), outlineOffset: '0px' }, { clipPath: shape(pull), outlineOffset: '.01px' }], { ...t, fill: 'forwards' }));
+      }
+      const last = anims.at(-1);
+      if (!last) reach(0); // (pressed twice before it had moved: nothing to wait for)
+      last?.finished.then(() => { reach(0); if (sheet) last.cancel(); }, () => {}); // (taken over by another press: that one says)
       clearTimeout(this.slideT);
-      this.slideT = setTimeout(() => root.classList.remove('sliding'), SLIDE_OPEN_MS + 40);
+      this.slideT = setTimeout(() => root.classList.remove('sliding'), t.duration + 40);
       this.slideAnims = anims;
     };
   }

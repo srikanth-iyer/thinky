@@ -385,7 +385,9 @@ write('pages/Phone menu.md', '- a note with kids\n\t- kid one\n\t- kid two\n- ne
     for (const sh of document.styleSheets) { try { walk(sh.cssRules); } catch { /* another site's sheet */ } }
     const cs = getComputedStyle(document.documentElement);
     const of = (sel) => all.filter(([t]) => t === sel).map(([, v]) => v.replace(/var\((--[\w-]+)\)/g, (_, k) => cs.getPropertyValue(k).trim())).filter(Boolean);
-    return { side: of('html.sliding #side'), drawer: of('body.drawer #side') };
+    /** @type {HTMLElement} */ (document.querySelector('#histbar [data-a="side"]')).click(); // (App.slide moves it, with the page)
+    const t = document.querySelector('#side').getAnimations().filter((a) => a.effect.getKeyframes()[0].transform).map((a) => a.effect.getTiming());
+    return { side: t.map((x) => `${+x.duration / 1000}s ${x.easing}`.replace(/^0/, '')), drawer: of('body.drawer #side') };
   });
   const gentle = (v) => /\.5s/.test(v) && /cubic-bezier\(0?\.5, 0?\.05, 0?\.15, 0?\.95\)/.test(v);
   check(rules.side.length > 0 && rules.side.every(gentle), 'the laptop sidebar slides in .5s on the gentle curve', JSON.stringify(rules.side));

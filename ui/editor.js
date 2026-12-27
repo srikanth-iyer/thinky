@@ -8,7 +8,7 @@ import { renderBlock, propsHtml, datesHtml, esc, PROP, MARKERS, hiddenKey, parse
 import { pickDate, caretRect, noteMenu, menu, formBox, confirmBox, slashChoices, pickPage } from './popups.js';
 import { keyOf, keyText } from './keys.js';
 import { hoverSpark, startPolish, startPicture, PICTURE_IN } from './polish.js';
-import { heightOf, keepPlace, motionOn, slide, slideRowList, rowsInMotion, springEase, lively, OPEN_MS, EASE, SLIDE_OPEN_MS, SLIDE_CLOSE_MS, SLIDE_EASE } from './dom.js';
+import { heightOf, keepPlace, motionOn, slide, slideRowList, rowsInMotion, springEase, lively, arrowNow, turnArrow, OPEN_MS, EASE, SLIDE_OPEN_MS, SLIDE_CLOSE_MS, SLIDE_EASE } from './dom.js';
 import { liquidOn, bud, sink, melt, fan, tick, spotFrom, float, drift, settle } from './liquid.js';
 // the clash screen loads when a clash first shows (Build 39: a faster start)
 const openClash = (...a) => import('./clash.js').then((m) => m.openClash(...a));
@@ -2999,14 +2999,15 @@ export class Outline {
     }
     return out;
   }
-  /** A glass look: the dots under a note fall out of its own as it opens, and run back into it as it shuts; its arrow
-   *  swings a little past and settles, and the ring that says "more in here" swells out of the dot or sinks in. */
+  /** A glass look: the dots under a note fall out of its own as it opens, and run back into it as it shuts, and the ring
+   *  that says "more in here" swells out of the dot or sinks in. */
   pourFold(i, kids, back = false) {
-    const dot = this.dotOf(i), arrow = this.divs[i]?.querySelector(':scope > .fold');
+    const dot = this.dotOf(i);
     if (!dot || !motionOn()) return;
-    fan(dot, kids, back);
+    // (shutting: the last of the rows still on their way ends where the next note is by now)
+    const row = this.divs[i], last = back ? this.divs.slice(i + 1, this.subtreeEnd(i)).findLast((d) => d && !d.hidden) : null, foot = (d) => d?.getBoundingClientRect().bottom ?? 0;
+    fan(dot, kids, back, 0, back ? () => Math.max(foot(row), foot(last)) : null);
     const turn = lively({ duration: SLIDE_OPEN_MS, easing: SLIDE_EASE }, 90);
-    arrow?.animate([{ transform: `rotate(${back ? 0 : -90}deg)` }, { transform: `rotate(${back ? -90 : 0}deg)` }], { ...turn, pseudoElement: '::before' });
     const none = '0 0 0 0 var(--bullet-ring)', ring = '0 0 0 4px var(--bullet-ring)';
     dot.animate([{ boxShadow: back ? none : ring }, { boxShadow: back ? ring : none }], { ...turn, delay: back ? 140 : 0, fill: 'backwards', pseudoElement: '::after' });
   }
@@ -3021,19 +3022,30 @@ export class Outline {
     const mine = (a) => { const i = +(/** @type {HTMLElement} */ (a.effect?.target)?.dataset?.i ?? -1); return i >= lo && i < hi; };
     const ours = (this.sliding ?? []).filter(mine);
     this.slidFrom = rowsInMotion(ours);
+    // the arrows on the screen turn along (lo - 1: the note folded by its own arrow): asked before the slide under way ends, which moves them
+    const arrow = (k) => /** @type {HTMLElement | null} */ (this.divs?.[k]?.querySelector(':scope > .fold')), turns = [];
+    if (motionOn()) for (let k = Math.max(this.start, lo - 1); k < hi; k++) {
+      const a = arrow(k), r = a?.getBoundingClientRect();
+      if (r?.height && r.bottom > 0 && r.top < innerHeight) turns.push([k, arrowNow(a)]);
+    }
     for (const a of ours) a.finish(); // (one still sliding: it ends now)
     this.sliding = (this.sliding ?? []).filter((a) => !mine(a) && a.playState === 'running');
     if (!motionOn() || !this.el.animate) { change(); return null; }
     const end = hi;
     // the rows showing now, and their heights (those that are about to go); a row still sliding shut counts
     // as shut, but its own height is kept, in case it is to go on shutting (shutting)
-    const before = new Map(), shutting = new Map();
+    const before = new Map(), shutting = new Map(), rows0 = /** @type {Array<[number, HTMLElement]>} */ ([]);
     for (let k = lo; k < end; k++) {
       const d = this.divs?.[k];
+      if (d) rows0.push([k, d]);
       if (!d || d.hidden || !d.isConnected) continue;
       (d.slidingShut ? shutting : before).set(k, heightOf(d)); // (exact heights: whole pixels added up to a small jump)
     }
     change(); // (folds or unfolds; the rows' hidden marks are set)
+    for (const [k, was] of turns) turnArrow(arrow(k), was);
+    // (Collapse all draws many rows again: what was still sliding goes on in the rows that took over)
+    const { heights } = this.slidFrom ?? {};
+    if (heights) for (const [k, d] of rows0) if (heights.has(d) && this.divs?.[k]) heights.set(this.divs[k], heights.get(d));
     const going = [], coming = []; // [row, height] in order, top to bottom
     for (let k = lo; k < end; k++) {
       const d = this.divs?.[k];

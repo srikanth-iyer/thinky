@@ -363,8 +363,9 @@ export function melt(bul, at, size, again = null) {
   }, [bul, again?.el], again ? 1350 : 900);
 }
 /** A fold opens or shuts: the marks under it (kids: { x, y, el, w? }, from the middle of host) come out of host's own
- *  mark one after another, or run back into it. w: a mark that is a short line this wide. size: host's mark is a "+". */
-export function fan(host, kids, back = false, size = 0) {
+ *  mark one after another, or run back into it. w: a mark that is a short line this wide. size: host's mark is a "+".
+ *  edge(): where on the screen what follows them is by now (it slides up as they shut): no drop is ever past it, on its words. */
+export function fan(host, kids, back = false, size = 0, edge = null) {
   if (!alive() || !host || !kids.length) return;
   const r = size ? 3 : radius(host), n = kids.length, step = Math.min(.05, .2 / n);
   const go = kids.map((k, i) => { const s = back ? { s: .36, z: .99 } : softFor(Math.hypot(k.x, k.y)), late = (back ? n - 1 - i : i) * step; return (t) => springAt(t - late, s); });
@@ -379,6 +380,10 @@ export function fan(host, kids, back = false, size = 0) {
       if (flat) { const w = mix(d.w, k.w, flat), h = mix(d.h, 1, flat); all.push({ x: d.x + (d.w - w) / 2, y: d.y + (d.h - h) / 2, w, h, r: h / 2 }); } else all.push(d);
       all.push(...neck);
     });
+    if (edge) { // (the lowest are swept up with it)
+      const b = host.getBoundingClientRect(), y = (edge() - b.y - b.height / 2) / ((host.offsetWidth ? b.width / host.offsetWidth : 1) || 1);
+      for (const d of all.slice(1)) d.y = Math.min(d.y, y - d.h - 3); // (3: joined, they swell a little)
+    }
     return all;
   }, [host, ...kids.map((k) => k.el)], back ? 760 : 1050);
 }
@@ -411,9 +416,9 @@ export function tick(box) {
   setTimeout(() => box.classList.remove('lq-tick'), 900);
   return true;
 }
-/** The highlight of a row of tabs stretches the way it goes (app.css .set-tabs::before): which way that is. */
-document.addEventListener('click', (e) => {
-  const b = /** @type {HTMLElement} */ (e.target).closest?.('.set-tabs [role="tab"], .look-mode [role="radio"]');
-  const was = b?.parentElement.querySelector('[aria-selected="true"], [aria-checked="true"]');
-  if (was && was !== b) b.parentElement.dataset.go = was.compareDocumentPosition(b) & 4 ? 'right' : 'left';
-}, true);
+/** The highlight of a row of tabs stretches the way it goes (app.css .set-tabs::before): which way that is, told just before
+ *  another one is chosen, by a press or the arrow keys. */
+export function leans(row, to) {
+  const was = row.querySelector('[aria-selected="true"], [aria-checked="true"]');
+  if (was && to && was !== to) row.dataset.go = was.compareDocumentPosition(to) & 4 ? 'right' : 'left';
+}

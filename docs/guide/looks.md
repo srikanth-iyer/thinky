@@ -64,9 +64,9 @@ search `docs/guide/`.
 - Small drops in the page (same looks, end of ui/liquid.js): `drops()` draws them over a mark's middle while the real
   marks wait (`.lq-held`): `bud` (Enter), `sink` (Backspace), `melt` (the "+"s), `fan` (a fold, the quiet days), `tick` (a
   to-do's box, app.css `.lq-tick`). They measure where marks land, so call them once the change is on the page and before
-  anything glides: `Outline.glide` runs `change()`, then moves the rows, and in these looks `reflow` goes through it, with
+  anything glides (what runs back into a folding note is swept up by the edge of what follows, `fan`'s `edge`, never over its words): `Outline.glide` runs `change()`, then moves the rows, and in these looks `reflow` goes through it, with
   what follows the notes on the page (`after()`). `dom.js lively(timing, px)` is the slow spring for anything else that opens
-  or arrives; it gives the timing back unchanged in every other look. `--switch: 1` draws Settings' boxes as switches.
+  or arrives; it gives the timing back unchanged in every other look, unless something is turned back part way (`v0`: a spring in every look). `--switch: 1` draws Settings' boxes as switches.
 - Starling and Starling night (Dec 25, he asked for a look in the manner of Google's Gemini app): the page is a rounded
   white (or near-black) sheet on a tinted window, everything pressed is a pill, light large titles, Google Sans Flex (OFL).
   Its light is a band of colour with a sharp front and a soft tail (`--sky`), seen only through small dots (`--sky-dots`,

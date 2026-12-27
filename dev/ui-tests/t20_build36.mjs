@@ -70,7 +70,7 @@ await page.waitForSelector('.tree-rows li');
 await sleep(200);
 check((await rows()).length === 3, 'stays unfolded after a reload', JSON.stringify(await rows()));
 await page.locator('.ns-fold').first().click();
-await sleep(400);
+await sleep(700);
 check((await rows()).length === 2, 'and folds again', JSON.stringify(await rows()));
 await tree.click();
 

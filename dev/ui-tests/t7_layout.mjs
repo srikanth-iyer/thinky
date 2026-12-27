@@ -158,7 +158,7 @@ const recentFold = page.locator('.side-sec[data-sec="recent"] .side-fold');
 await recentFold.click();
 await sleep(200);
 await page.keyboard.press(' ');
-await sleep(200);
+await sleep(600);
 check(!(await page.locator('#recent').isVisible()), 'after folding Recent with a click, Space doesn’t unfold it again');
 await recentFold.click();
 await sleep(200);

@@ -44,7 +44,8 @@ code, pre { font-family: var(--font-mono); }
 /* a look can lay the page as a rounded sheet on a tinted window (--frame-bg, --pane-r, --pane-gap), with a wash of
    colour and a band of small lit dots at its top (--sky; dom.js arrive moves the light once as a page opens). Both
    scroll away with the page. No such look: nothing is drawn */
-@media (min-width: 861px) { #col { border-radius: var(--pane-r); margin: 0 var(--pane-gap) var(--pane-gap) 0; background: var(--pane-bg); overflow: var(--pane-clip); } body.side-hidden #col { margin-left: var(--pane-gap); } }
+@media (min-width: 861px) { #col { border-radius: var(--pane-r); margin: 0 var(--pane-gap) var(--pane-gap) calc(var(--pull) * -1); padding-left: var(--pull); background: var(--pane-bg); overflow: var(--pane-clip); } /* (--pull: App.slide) */
+  body.side-hidden #col { margin-left: var(--pane-gap); } }
 .pane { position: relative; isolation: var(--pane-iso); }
 .pane::after { content: var(--sky-on); position: absolute; z-index: -2; left: 0; right: 0; top: 0; height: 260px; background: var(--pane-wash); pointer-events: none; }
 .pane::before { content: var(--sky-on); position: absolute; z-index: -1; left: 0; right: 0; top: 0; height: var(--sky-h); pointer-events: none;
@@ -54,10 +55,15 @@ code, pre { font-family: var(--font-mono); }
    It never moves or repaints. On a phone it stands at the screen's foot and steps aside while the toolbar is there */
 #col::after { content: var(--foot-on); position: absolute; z-index: 1; left: 0; right: 0; bottom: 0; box-sizing: content-box; height: var(--foot-h); padding-top: 20px; background: var(--foot); pointer-events: none; }
 @media (min-width: 861px) { #col::after { right: 14px; } /* (beside the scroll bars, never over them) */
-  #col.split::after { --at: calc(var(--split, .5) * (100% + 14px)); -webkit-mask: linear-gradient(90deg, #000 calc(var(--at) - 14px), transparent 0 var(--at), #000 0); mask: linear-gradient(90deg, #000 calc(var(--at) - 14px), transparent 0 var(--at), #000 0); } }
+  #col.split::after { --pull: inherit; --at: calc(var(--pull) + var(--split, .5) * (100% - var(--pull) + 14px)); -webkit-mask: linear-gradient(90deg, #000 calc(var(--at) - 14px), transparent 0 var(--at), #000 0); mask: linear-gradient(90deg, #000 calc(var(--at) - 14px), transparent 0 var(--at), #000 0); } }
 @media (max-width: 860px) { #col::after { position: fixed; height: calc(var(--foot-h) + env(safe-area-inset-bottom, 0px)); transition: opacity var(--open-ms); } html.tb-on #col::after { opacity: 0; } }
 @media print { #col::after { display: none; } }
 #main, #main2 { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 28px 140px; min-width: 0; zoom: var(--text-scale, 1); scroll-padding: 8px 0 60px; }
+/* while the sidebar slides in (App.slide), the left side reaches back under it by --pull, so what glides over from there isn't cut off.
+   (Not inherited: the notes would all be worked out again each time it's set) */
+@property --pull { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@media (min-width: 861px) { #main { margin-left: calc(var(--pull) / var(--text-scale, 1) * -1); padding-left: calc(28px + var(--pull) / var(--text-scale, 1)); }
+  #main::before, #main::after { --pull: inherit; left: calc(var(--pull) / var(--text-scale, 1)); } }
 #main:focus { outline: none; } /* it takes the focus after moving to another page, so the keyboard scrolls it */
 /* the top strip (laptop). Build 41 (he picked it, Nov 9): above the sidebar, each in a spot of its own
    that never moves: the sidebar's button, a thin line, Search (the magnifier: search opens out of it,
@@ -859,7 +865,6 @@ a.tag .hash { display: var(--hash); }
 .ns-parent .pg-name { font-weight: 600; }
 .ns-sub .pg-name:not(.ghost) { color: var(--ink-soft); }
 .ns-n { font-weight: 400; font-size: var(--fs-small); color: var(--ink-faint); background: var(--surface-2); border-radius: var(--r-l); padding: 0 6px; margin-left: 4px; font-variant-numeric: tabular-nums; }
-@media (prefers-reduced-motion: reduce) { .ns-fold::before { transition: none; } }
 /* All pages as a table (views.js pagesView), as Logseq's: the columns' heads sort it (again: the
    other way round); a narrow side or a phone shows only the column it's sorted by */
 .pg-table { container-type: inline-size; --pg-cols: minmax(0, 1fr) 84px 128px 128px; }
@@ -1461,8 +1466,7 @@ body.side-hidden #app { --sw: 0px; }
 @media (min-width: 861px) {
   #side { position: relative; z-index: 8; }
   body.side-hidden #side { transform: translateX(calc(-100% - var(--float))); visibility: hidden; }
-  html.sliding #side { transition: transform var(--slide-ms) var(--slide-ease), box-shadow var(--shut-ms) ease, border-radius var(--shut-ms) ease; } /* (App.slide SLIDE_MS: the same time and curve) */
-  html.sliding body.side-hidden #side { transition: transform var(--slide-ms) var(--slide-ease), box-shadow var(--shut-ms) ease, border-radius var(--shut-ms) ease, visibility 0s linear var(--slide-ms); }
+  html.sliding #side { transition: box-shadow var(--shut-ms) ease, border-radius var(--shut-ms) ease; } /* (App.slide moves it, with the page) */
   html.sliding, html.sliding .pane { overflow-x: hidden; } /* (no scroll bar for what slides in from the side) */
   /* peeking out while the mouse rests on its button (App.peekSidebar): over the notes, nothing moves */
   body.side-hidden.side-peek #side { transform: none; visibility: visible; z-index: 30; box-shadow: var(--side-peek-shadow); border-radius: var(--side-peek-r); }
@@ -1473,7 +1477,7 @@ body.side-hidden #app { --sw: 0px; }
   /* the handles: the sidebar's right edge, and the line between two sides (App.grip) */
   .side-grip { display: block; grid-column: 1; grid-row: 2; justify-self: end; position: relative; z-index: 9; width: 8px; margin-right: -4px; cursor: col-resize; touch-action: none; }
   body.side-hidden .side-grip { display: none; }
-  #col.split > .split-grip { display: block; position: absolute; top: 0; bottom: 0; left: calc(var(--split, .5) * 100% - 4px); width: 8px; z-index: 9; cursor: col-resize; touch-action: none; }
+  #col.split > .split-grip { display: block; position: absolute; top: 0; bottom: 0; --pull: inherit; left: calc(var(--pull) + var(--split, .5) * (100% - var(--pull)) - 4px); width: 8px; z-index: 9; cursor: col-resize; touch-action: none; }
   .side-grip::after, .split-grip::after { content: ""; position: absolute; top: 0; bottom: 0; left: 3px; width: 2px; border-radius: var(--r-line); background: transparent; transition: background .15s .15s; }
   .side-grip:hover::after, .split-grip:hover::after, .side-grip:focus-visible::after, .split-grip:focus-visible::after { background: var(--accent); }
   .side-grip:focus-visible, .split-grip:focus-visible { outline: none; }
@@ -1600,7 +1604,7 @@ body.fav-dragging, body.fav-dragging * { cursor: grabbing !important; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  * { transition: none !important; }
+  *, *::before, *::after { transition: none !important; } /* (every fold arrow is a ::before or ::after, which * leaves out: they still turned, Dec 26) */
 }
 
 /* ---------- printing / save as PDF: just the page ---------- */

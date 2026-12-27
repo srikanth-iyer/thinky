@@ -8,6 +8,7 @@
 import { call, store, nowTime, isApp, isAndroid, isWebDemo, assetUrl, today, own, sameFolder } from './api.js';
 import { esc, PROP_SHOWS, MARK_COLORS, builtinHidden, propsHtmlAs, renderBlock, whenText } from './render.js';
 import { h, ICON, BRAND, plural, SETTINGS_TABS, motionOn, smoothDetails, resize } from './dom.js';
+import { leans } from './liquid.js';
 import { promptBox, confirmBox } from './popups.js';
 import { ownLine } from './own-looks.js';
 import { SKINS, accessCard, lookName, lookState, RUN_ACTIONS } from './app.js';
@@ -70,6 +71,7 @@ export async function settingsView(app, view, want = null) {
   const panels = {};
   const show = async (id) => {
     cur = id;
+    leans(bar, bar.querySelector(`[data-tab="${id}"]`));
     bar.querySelectorAll('[data-tab]').forEach((b) => {
       const on = b.dataset.tab === id;
       b.setAttribute('aria-selected', String(on));
@@ -565,6 +567,7 @@ function lookCard(app) {
     <h3 class="look-h" data-for="night">Night look</h3><div class="skin-cards" data-for="night"></div>`;
   const paint = () => {
     const st = lookState();
+    leans($('.look-mode', sc), sc.querySelector(`[data-mode="${st.mode}"]`));
     sc.querySelectorAll('[data-mode]').forEach((b) => b.setAttribute('aria-checked', b.dataset.mode === st.mode));
     sc.querySelectorAll('[data-for]').forEach((x) => { x.hidden = st.mode !== 'system' && x.dataset.for !== (st.mode === 'dark' ? 'night' : 'day'); });
     sc.querySelectorAll('.skin-card').forEach((b) => b.setAttribute('aria-pressed', b.dataset.skin === (b.dataset.dark ? st.night : st.day)));

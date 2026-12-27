@@ -163,9 +163,10 @@ const lights = new Map();
  *  of the words' column, short of the page's buttons (on a phone, of the top bar's). None on a screen that is a list (a
  *  title of its own, no note under it). Measured again when the pane changes size. Returns where the light rests (--sky-x). */
 function room(el) {
-  const box = el.getBoundingClientRect(), zoom = box.width / el.offsetWidth || 1, name = el.querySelector('.page-title'), row = name?.closest('.title-row, .day-head'), words = document.createRange();
+  const all = el.getBoundingClientRect(), zoom = all.width / el.offsetWidth || 1, name = el.querySelector('.page-title'), row = name?.closest('.title-row, .day-head'), words = document.createRange();
   if (name) words.selectNodeContents(name);
-  // (while the sidebar slides the page is still on its way: measured where it will be, App.slide)
+  // (while the sidebar slides the page is still on its way, and the left side reaches back under it: measured as it will be, App.slide)
+  const pull = el.id === 'main' ? parseFloat(getComputedStyle(el).getPropertyValue('--pull')) || 0 : 0, box = new DOMRect(all.x + pull, all.y, all.width - pull, all.height);
   const moved = new DOMMatrix(getComputedStyle(el.firstElementChild ?? el).transform).m41 * zoom, still = (/** @type {Element | Range} */ e) => { const r = e.getBoundingClientRect(); return new DOMRect(r.x - moved, r.y, r.width, r.height); };
   const b = still(words), at = row && still(row), left = (/** @type {Element} */ e) => e.getBoundingClientRect().left;
   if (!row || !b.width) { el.style.setProperty('--sky-h', '0px'); return 55; }
@@ -279,7 +280,7 @@ export const SPRING_S = 0.42;
  *  moving 300 px/s over a 100 px distance is 3), in steps of 1/60 s. step(x, v) sees each step. */
 function springSteps(v0, step, { s: S, z } = { s: SPRING_S, z: 1 }) {
   const k = (2 * Math.PI / S) ** 2, c = 4 * Math.PI * z / S; // (stiffness and damping, mass 1)
-  let x = 0, v = Math.max(-20, Math.min(20, v0 || 0)), t = 0;
+  let x = 0, v = Math.max(-200, Math.min(200, v0 || 0)), t = 0; // (a fold turned back very early has only a few px to go back: many times its distance a second)
   step(0, v);
   for (let n = 0; n < 60; n++) { // (at most a second)
     for (let s = 0; s < 8; s++) { const a = -k * (x - 1) - c * v; v += a / 480; x += v / 480; } // (8 small steps per frame: steady)
@@ -292,20 +293,26 @@ function springSteps(v0, step, { s: S, z } = { s: SPRING_S, z: 1 }) {
 /** linear() easing (Chrome 113+: WebView2 and the phone's WebView) can draw any curve, a spring too. */
 const LINEAR_OK = typeof CSS !== 'undefined' && !!CSS.supports?.('transition-timing-function', 'linear(0, 1)');
 /** The spring as a Web Animations timing, for a movement that starts at speed v0 (as springSteps).
- *  Where linear() can't be drawn: the gentle slide curve and times instead (fallback). */
+ *  Where linear() can't be drawn: the gentle slide curve and times instead (fallback). path: how far along it is, step by
+ *  step, for what must know how far past either end it goes (slideRowList).
+ *  @returns {{ easing: string, duration: number, path?: number[] }} */
 export function springEase(v0 = 0, fallback = { easing: SLIDE_EASE, duration: SLIDE_OPEN_MS }, spring = undefined) {
   if (!LINEAR_OK) return fallback;
   const xs = [];
-  const t = springSteps(v0, (x) => xs.push(+x.toFixed(4)), spring);
+  const t = springSteps(v0, (x) => xs.push(x), spring);
+  // (it is called at rest 0.2% short of its end, 1.3 px for a day as tall as the screen: spread over the last steps, not left to one, Dec 26)
+  const left = 1 - xs.at(-1), last = Math.min(12, xs.length - 1);
+  for (let k = 1; k <= last; k++) xs[xs.length - 1 - last + k] += left * k / (last + 1);
   xs.push(1);
-  return { easing: `linear(${xs.join(', ')})`, duration: Math.round(t * 1000) };
+  return { easing: `linear(${xs.map((x) => +x.toFixed(4)).join(', ')})`, duration: Math.round(t * 1000), path: xs };
 }
 /** A movement's timing as it is; in a glass look, a slow spring that goes a little past the end and settles (px: how
- *  far it goes, so the bounce stays small: liquid.js softFor). For what opens, arrives or moves; what shuts keeps its own. */
-export const lively = (timing, px = 0, longer = 1) => {
-  if (!liquidOn()) return timing;
+ *  far it goes, so the bounce stays small: liquid.js softFor). For what opens, arrives or moves; what shuts keeps its own.
+ *  v0: its speed as it starts, when it is turned back part way (as springEase; then every look gets a spring). */
+export const lively = (timing, px = 0, longer = 1, v0 = 0) => {
+  if (!liquidOn()) return v0 ? springEase(v0, timing) : timing;
   const soft = softFor(px);
-  return springEase(0, timing, { s: soft.s * (1 + longer) / 2, z: soft.z }); // (half of longer, slide's: a spring is the slower one already, and springSteps stops at a second)
+  return springEase(v0, timing, { s: soft.s * (1 + longer) / 2, z: soft.z }); // (half of longer, slide's: a spring is the slower one already, and springSteps stops at a second)
 };
 /** A spring driven frame by frame, for what follows a finger and must be catchable again mid-way (the
  *  phone's menu): from `from` to `to` (any unit) at speed v (units per second); frame(x) draws each step,
@@ -348,6 +355,24 @@ export function rowsInMotion(anims) {
   let a = 0, b = 0;
   for (const [el, y] of m.now) { a += y; b += m.was.get(el) ?? y; }
   return { heights: m.now, v: (a - b) / m.dt };
+}
+
+/** Which way a fold arrow (its ::before) points, in degrees: 0 down (open), -90 to the right (folded), or on its way. */
+const angleOf = (arrow) => { const m = new DOMMatrix(getComputedStyle(arrow, '::before').transform); return Math.atan2(m.b, m.a) * 180 / Math.PI; };
+/** Where a fold arrow is, and how fast it turns (degrees a second): read before its row is drawn again, for turnArrow. */
+export function arrowNow(arrow) {
+  const m = inMotion([arrow.turning], angleOf), at = m ? m.now.get(arrow) : angleOf(arrow);
+  return { at, v: m ? (at - m.was.get(arrow)) / m.dt : 0 };
+}
+/** A note's fold arrow turns along with its notes. (Its row is drawn again as it folds, so a transition in app.css has
+ *  nothing to start from, and the arrow snapped round in one frame in every look but the glass ones, Dec 26.) from: arrowNow
+ *  of the arrow it takes over from; one turned back part way goes on from where it was, at its speed. */
+export function turnArrow(arrow, from) {
+  if (!motionOn() || !arrow?.animate) return;
+  const to = angleOf(arrow), way = to - from.at;
+  if (Math.abs(way) < 1) return;
+  const timing = lively({ duration: to && !liquidOn() ? SLIDE_CLOSE_MS : SLIDE_OPEN_MS, easing: SLIDE_EASE }, 90, 1, from.v / way);
+  arrow.turning = arrow.animate([{ transform: `rotate(${from.at}deg)` }, { transform: `rotate(${to}deg)` }], { duration: timing.duration, easing: timing.easing, pseudoElement: '::before' });
 }
 
 /** The parts of a box around its words that a slide grows from nothing, or shrinks to nothing. */
@@ -594,14 +619,21 @@ export function slideRowList(rows, closing, hiddenAfter = (_row) => true, from =
   // Dec 21: turned back while the block was still sliding (from: rowsInMotion, taken before the old
   // slide was ended): the block starts at the height it had then (Y0) and at its speed, and a spring
   // takes it to its end; each row keeps its share (the moving edge still passes over the rows in order)
-  let Y0 = closing ? H : 0, timing = { duration: closing ? SLIDE_CLOSE_MS : SLIDE_OPEN_MS, easing: SLIDE_EASE };
+  /** @type {{ easing: string, duration: number, path?: number[] }} */
+  let timing = { duration: closing ? SLIDE_CLOSE_MS : SLIDE_OPEN_MS, easing: SLIDE_EASE };
+  let Y0 = closing ? H : 0;
   if (from && rows.some(([d]) => from.heights.has(d))) {
-    Y0 = rows.reduce((t, [d, hgt]) => t + Math.min(hgt, from.heights.get(d) ?? (closing ? hgt : 0)), 0);
+    Y0 = rows.reduce((t, [d, hgt], k) => { const h = from.heights.get(d) ?? (closing ? hgt : 0); return t + (k < rows.length - 1 ? Math.min(hgt, h) : h); }, 0); // (the last one may be past its height, bouncing)
     const dist = (closing ? 0 : H) - Y0;
     timing = Math.abs(dist) >= 1 ? springEase(from.v / dist, timing) : { duration: 1, easing: 'linear' }; // (already there, near enough: at once, from where it is)
   }
   else if (!closing) timing = lively(timing, H); // (a glass look: the last row carries the bounce, the others stop at their own height)
   const Y1 = closing ? 0 : H, span = Y1 - Y0;
+  // a spring goes past its ends: turned back early, the block first goes on the way it was going, over rows further up or
+  // down. The keyframes cover all of that way (lo … hi, 0 and 1 being its ends), or only the row at the edge would move, to
+  // nothing or to its whole height, and the block stood still until the spring came back (0.1 s, Dec 26)
+  const lo = Math.min(0, ...timing.path ?? []), hi = Math.max(1, ...timing.path ?? []), part = (p) => (p - lo) / (hi - lo);
+  if (timing.path) timing = { duration: timing.duration, easing: `linear(${timing.path.map((x) => +part(x).toFixed(4)).join(', ')})` };
   const out = [];
   let o = 0; // how far down the block this row starts
   for (const [d, hgt] of rows) {
@@ -609,11 +641,12 @@ export function slideRowList(rows, closing, hiddenAfter = (_row) => true, from =
     o += hgt;
     // the block's edge at Y: this row is closed until the edge reaches it, then grows to its height
     // (closing: the same backwards, the bottom row going first). Keyframes where the edge crosses it.
-    const at = (Y) => Math.max(0, Math.min(hgt, Y - top));
-    const ps = [0, 1, (top - Y0) / span, (top + hgt - Y0) / span].filter((p) => p >= 0 && p <= 1).sort((p, q) => p - q);
+    // (the last one has the room past the block's end, where a glass look's bounce goes)
+    const at = (Y) => Math.max(0, d === rows.at(-1)[0] ? Y - top : Math.min(hgt, Y - top));
+    const ps = [lo, hi, (top - Y0) / span, (top + hgt - Y0) / span].filter((p) => p >= lo && p <= hi).sort((p, q) => p - q);
     // (a heading's room above it, app.css --room, goes with its height: a row is never shorter than its padding)
     const room = d.style.getPropertyValue('--room') ? parseFloat(getComputedStyle(d).getPropertyValue('--room')) || 0 : 0;
-    const frames = [...new Set(ps)].map((p) => { const y = at(Y0 + span * p); return { height: `${y}px`, opacity: hgt ? y / hgt : (closing ? 1 - p : p), offset: p, ...(room && { '--room': `${room * y / hgt}px` }) }; });
+    const frames = [...new Set(ps)].map((p) => { const y = at(Y0 + span * p); return { height: `${y}px`, opacity: hgt ? Math.min(1, y / hgt) : (closing ? 1 - part(p) : part(p)), offset: part(p), ...(room && { '--room': `${room * Math.min(1, y / hgt)}px` }) }; });
     if (closing) d.hidden = false; // (shown while it slides shut)
     const mark = /** @type {any} */ (d); // (its own marks: slidingShut, rowAnim)
     mark.slidingShut = closing; // (shown, but on its way out: a fold pressed again counts it as shut, Dec 21)

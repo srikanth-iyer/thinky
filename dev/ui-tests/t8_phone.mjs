@@ -79,7 +79,7 @@ check(Math.abs(geo.belowDot - 8) <= 1, 'the line under a note starts a small gap
 check(geo.textClear >= 4, 'the text of a note with children stops short of its arrow', JSON.stringify(geo));
 await page.screenshot({ path: SHOTS + '/phone-lines.png' });
 await page.locator('.blk', { has: page.locator(':scope > .bc', { hasText: /^plain parent$/ }) }).locator(':scope > .fold').tap();
-await sleep(400);
+await sleep(700);
 check(await page.locator('.blk.collapsed').count() === 1 && await page.locator('.blk > .bc', { hasText: /^kid$/ }).isHidden(), 'tapping the arrow folds the note');
 
 console.log('phone: a page without properties: its notes right under the title; ⋯ → Add properties');

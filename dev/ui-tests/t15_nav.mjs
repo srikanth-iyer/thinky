@@ -67,13 +67,13 @@ const mid0 = await box('#main .view');
 await page.locator('#histbar [data-a="side"]').click();
 const during = await page.evaluate(() => ({
   sliding: document.documentElement.classList.contains('sliding'),
-  side: getComputedStyle(document.querySelector('#side')).transitionProperty,
+  side: document.querySelector('#side').getAnimations().map((a) => a.effect.getKeyframes()[0].transform ?? '').join(),
   anims: document.getAnimations().filter((a) => a.effect?.target?.closest?.('#main')).length,
 }));
 await sleep(800);
 const xs1 = await stripXs();
 const mid1 = await box('#main .view');
-check(during.sliding && /transform/.test(during.side) && during.anims === 1, 'it slides (the sidebar, and the page by a transform)', JSON.stringify(during));
+check(during.sliding && /translateX/.test(during.side) && during.anims === 1, 'it slides (the sidebar, and the page by a transform)', JSON.stringify(during));
 check(nums(xs1).join() === nums(xs0).join(), 'every button in the strip stays exactly where it was', xs1);
 check(mid1.x < mid0.x && Math.abs((mid0.x - mid1.x) - 126) <= 2 && await page.evaluate(() => getComputedStyle(document.querySelector('#side')).visibility) === 'hidden', 'the page is centred in the whole width now; the sidebar is out of sight (and of the Tab key)', JSON.stringify({ mid0, mid1 }));
 check(await page.locator('#histbar [data-a="side"]').getAttribute('aria-expanded') === 'false' && !(await page.evaluate(() => document.documentElement.classList.contains('sliding'))), 'the button says the sidebar is closed; the slide is over');

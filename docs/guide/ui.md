@@ -133,10 +133,12 @@ search `docs/guide/`.
 - Navigation and layout (Build 29; app.js `sideExtras`/`grip`/`slide`, tabs.js `linkMenu`; t15_nav):
   - The top strip runs across the window (`#app` grid: row 1 `#histbar`, row 2 `#side` | `#col`); nothing in
     it moves when the sidebar opens or closes. Hiding (`toggleSidebar`): `--sw` (the sidebar's column)
-    goes to 0 at once and the sidebar slides off by a CSS transform (`html.sliding`, in the look's
-    slide time and curve, `--slide-ms`, `--slide-ease`); `App.slide` slides what moved (each side's `.view`, the find bar, the right
-    side's strip buttons) from where it was by WAAPI transforms (FLIP): one layout, no layout per frame,
-    so 3,000-note pages slide smoothly; none with reduced motion or in narrow windows. A hidden sidebar
+    goes to 0 at once; `App.slide` slides the sidebar and what moved (each side's `.view`, the find bar, the right
+    side's strip buttons) from where they were by WAAPI transforms (FLIP), all in one timing (the look's slide time and
+    curve, or a glass look's spring), so they keep together, turned back part way too: one layout, no layout per frame,
+    so 3,000-note pages slide smoothly. In a look whose page is a rounded sheet (`--pane-clip`, Starling) a clip on `#col` takes
+    the sheet's edge along. Opening, `#col` and `#main` reach back to where they started by `--pull` (not inherited, or every
+    note is restyled), so nothing is cut off on its way; what is placed in them counts it in (`.split-grip`, `#col::after`); none with reduced motion or in narrow windows. A hidden sidebar
     is `visibility: hidden` (out of the Tab order).
   - Handles (`App.grip`, role separator, ←/→, double-click resets): `.side-grip` on the sidebar's edge
     sets `--side-w` (200–480 px, at most half the window; `--side-now` caps it), `.split-grip` on the
