@@ -136,7 +136,7 @@
   /* glass (the Dew looks): what floats over the notes (menus, search, dialogs, the phone's bars) can be
      see-through with a blur (--glass), float clear of the edges (--float) and lie over a still picture
      (--backdrop). These are the plain looks' values: solid, no blur, nothing floating */
-  --glass: none; --float: 0px; --switch: 0; --backdrop: none; --backdrop-on: none; --backdrop-show: 1; --pill-on: none; --bar-pill: none; --press: 1;
+  --glass: none; --float: 0px; --switch: 0; --backdrop: none; --backdrop-on: none; --backdrop-show: 1; --foot-on: none; --pill-on: none; --bar-pill: none; --press: 1;
   --pop-bg: var(--surface); --pop-head-bg: var(--surface); --pop-border: 1px solid var(--line); --pop-r: var(--r-xl); --pop-shadow: 0 16px 40px -14px rgba(0,0,0,.4);
   --menu-r: var(--r-l); --menu-line: var(--line-soft); --menu-shadow: 0 6px 22px -10px rgba(0,0,0,.32), 0 0 0 .5px rgba(0,0,0,.04);
   --ac-shadow: 0 12px 30px -12px rgba(0,0,0,.35); --fb-shadow: 0 8px 22px -14px rgba(0,0,0,.4);
@@ -608,6 +608,10 @@ html[data-clear="off"][data-skin="dewnight"] { --glass: none; --backdrop: #0F161
   --bg: #FFFFFF; --frame-bg: #EEF3FB; --drawer-bg: #F3F7FD; --bar-lift: #F5F8FE; --find-wash: #FFFFFF; --surface: #FFFFFF; --surface-2: rgba(25, 103, 210, .07);
   --pane-wash: none; /* (the pages white, the blue around them only: he asked, Dec 26) */
   --sky: linear-gradient(100deg, transparent 30%, rgba(172, 135, 235, .5) 46.5%, rgba(49, 134, 255, .8) 61.5%, rgba(8, 137, 160, .8) 69.8%, rgba(255, 110, 72, .85) 73.5%, transparent 75.6%);
+  /* the window's foot: dots again, lit in soft colour from both corners as Dew's glass is ("White page but with the dots also in the bottom", Dec 26).
+     Each dot is a hole in a white tile, so nothing needs a mask; the notes fade out above them, so no word is ever behind a dot (app.css #col::after) */
+  --foot-on: ""; --foot-h: 40px; --foot-veil: rgba(255, 255, 255, .86); --foot: linear-gradient(transparent, var(--bg)) 0 0 / 100% 20px no-repeat border-box, radial-gradient(circle, transparent .9px, var(--foot-veil) 1.3px) 0 100% / 8px 8px content-box,
+    radial-gradient(42% 100% at 0 100%, rgba(255, 110, 72, .9), rgba(172, 135, 235, .65) 50%, transparent) content-box, radial-gradient(var(--foot-w, 25%) 100% at var(--foot-x, 75%) 100%, rgba(8, 137, 160, .85), rgba(49, 134, 255, .75) 45%, transparent) content-box, var(--bg) content-box;
   --ink: #1F1F1F; --ink-soft: #45474D; --ink-faint: #5B6067;
   --line: #DDE4EE; --line-soft: #E8EDF5;
   --accent: #1967D2; --accent-ink: #FFFFFF; --accent-tint: #D7E6FF;
@@ -654,10 +658,11 @@ html[data-clear="off"][data-skin="dewnight"] { --glass: none; --backdrop: #0F161
 }
 /* a phone: the page is the whole screen, so no sheet */
 @media (max-width: 860px) { [data-skin="starling"], [data-skin="starlingnight"] { --pane-r: 0px; --pane-gap: 0px; --frame-bg: var(--bg); --drawer-r: 0 28px 28px 0; --list-top: 6px;
+  --foot-x: 56%; --foot-w: 27%; /* (short of the + button) */
   --sky-fade: linear-gradient(transparent 0, #000 22px, rgba(0,0,0,.8) 55%, transparent 92%); } }
 /* more contrast, or the system's own colours: no light, plain words, firm edges */
 @media (prefers-contrast: more), (forced-colors: active) {
-  [data-skin="starling"], [data-skin="starlingnight"] { --sky-on: none; --pane-wash: none; --today-fill: currentcolor; --today-ink: none; --ink-soft: var(--ink); --ink-faint: var(--ink); --line: var(--ink-soft); --pop-border: 1px solid var(--ink-soft); --dlg-border: 1px solid var(--ink-soft); --btn-border: 1px solid var(--ink-soft); }
+  [data-skin="starling"], [data-skin="starlingnight"] { --sky-on: none; --foot-on: none; --pane-wash: none; --today-fill: currentcolor; --today-ink: none; --ink-soft: var(--ink); --ink-faint: var(--ink); --line: var(--ink-soft); --pop-border: 1px solid var(--ink-soft); --dlg-border: 1px solid var(--ink-soft); --btn-border: 1px solid var(--ink-soft); }
 }
 
 /* Settings → Look → Page links (this device only; App.applyTextStyle and boot.js set html[data-links]):

@@ -165,7 +165,7 @@ export class Attachments {
       if (div?.hidden) { div.hidden = false; this.shown.push([x.o, i]); }
       if (div) {
         const r = div.getBoundingClientRect();
-        if (r.top < this.app.find.viewTop() || r.bottom > window.innerHeight - 40) div.scrollIntoView({ block: 'center' });
+        if (r.top < this.app.find.viewTop() || r.bottom > window.innerHeight - 70) div.scrollIntoView({ block: 'center' });
       }
     }
     for (const o of new Set(this.hits.map((h) => h.o))) this.paint(o);

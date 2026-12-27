@@ -78,6 +78,10 @@ search `docs/guide/`.
   `--pill-on` are off (0s, none, 1) in every other look. No name, logo, spark or artwork of Google's, and none of its code.
   By day the pages are white and only what surrounds them is blue: no wash at the top (`--pane-wash`, still there at night), the boxes and the
   note being written a plain light grey ("too blue throughout … the main pages should be whiter", Dec 26).
+  By day the window also ends in a strip of lit dots (`--foot-on`, `--foot`, `--foot-h`; app.css `#col::after`): "White page but with the dots also in the
+  bottom? Like the gradient style you use in the dew version" (Dec 26). It is over the notes, which fade out into it, so no word is behind a dot; still, never
+  over a scroll bar, short of the phone's +, and away while the phone's toolbar is there. `--foot-veil` is how much soft colour shows between the dots (#FFFFFF: none).
+  Its 60px are the panes' `scroll-padding` at the foot, so the note being written stops above it; Find and Attachments keep 70.
   Tested by t50_starling.
 - Looks of the user's own (0.7.1, he asked Dec 22, "make sure it doesn't clutter up the settings page"): small text
   files `<own folder>/looks/*.txt` in the notes folder (core `app/own_looks.rs`: `own_looks` reads at most 12 of 8 KB,
