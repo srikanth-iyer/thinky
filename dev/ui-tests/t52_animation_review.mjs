@@ -224,8 +224,77 @@ for (const look of ['dew', 'starling']) {
   check(r.open === 0, `${look}: a tab opened: the "+" starts where it was`, JSON.stringify(r));
 }
 
+console.log('13. what the joining of the patches turned up (Dec 27)');
+for (const look of ['calm', 'dew']) {
+  await wear(page, look); await go(page, '#/page/Folding');
+  const r = await page.evaluate(async () => {
+    const T = /** @type {any} */ (window).leanApp.tabs, strip = /** @type {HTMLElement} */ (document.querySelector('#histbar .tabs[data-p="1"]')), out = {};
+    const pull = () => [document.querySelector('#col'), document.querySelector('#main')].map((e) => parseFloat(getComputedStyle(e).getPropertyValue('--pull')) || 0).join();
+    T.open('#/page/Tasks', 'side'); T.open('#/page/Maths'); T.open('#/page/Branches'); end(); await wait(100);
+    // the sidebar hidden while the "+" glides, then more tabs than there is room for: the strip scrolls again, the shown one in sight
+    T.close(1, 1); at(40); on(); side(); strip.nextElementSibling.getAnimations()[0].finish(); await wait(20); end(); await wait(100); // (the glide ends first)
+    for (let k = 0; k < 7; k++) T.open('#/page/' + ['Tasks', 'Maths'][k % 2]);
+    end(); await wait(100); const c = strip.querySelector('.tab.cur').getBoundingClientRect(), b = strip.getBoundingClientRect();
+    out.strip = [strip.scrollWidth > strip.clientWidth, getComputedStyle(strip).overflowX, c.left >= b.left - 1 && c.right <= b.right + 1].join();
+    for (let k = 0; k < 2; k++) { side(); await wait(50); end(); await wait(100); const c2 = strip.querySelector('.tab.cur').getBoundingClientRect(), b2 = strip.getBoundingClientRect(); out.strip += ',' + (c2.right <= b2.right + 1 && c2.left >= b2.left - 1); }
+    strip.scrollLeft = 0; document.body.classList.add('x'); await wait(50); document.body.classList.remove('x'); await wait(50); out.strip += ',' + (strip.scrollLeft === 0); T.curInSight(); // (scrolled by hand)
+    // a tab opened there: it stays in sight as it widens, and nothing is left for one step at the end
+    T.open('#/page/Branches'); const tab = /** @type {HTMLElement} */ (strip.querySelector('.tab.cur')), a = tab.getAnimations()[0], T1 = +a.effect.getComputedTiming().duration; let last = 0, most = 0;
+    for (let t = 0; t <= T1; t += T1 / 60) { at(Math.min(t, T1 - .01)); T.curInSight(); const w = tab.offsetWidth; most = Math.max(most, Math.abs(w - last)); last = w; }
+    end(); await wait(50); out.wide = Math.abs(tab.offsetWidth - last); out.most = most;
+    while (T.panes[1].tabs.length > 2) T.close(1, 0); end(); await wait(50);
+    // a tab closed while the sidebar comes back: the page doesn't stay reached back under it
+    side(); at(40); on(); T.close(1, 1); end(); await wait(100); out.pull = pull();
+    await T.closePane(1); end(); await wait(100);
+    return out;
+  });
+  check(r.strip === 'true,auto,true,true,true,true', `${look}: a tab closed as the sidebar goes: the strip still scrolls afterwards, the shown tab in sight as the sidebar comes and goes; scrolled by hand it stays`, JSON.stringify(r));
+  check(r.wide <= 1 && r.most < 20, `${look}: a new tab has its whole width as it ends widening`, JSON.stringify(r));
+  check(r.pull === '0,0', `${look}: a tab closed as the sidebar comes: the page is back in its place`, JSON.stringify(r));
+}
+/** Go to date, closed while it still opens: how big it was, and its copy that folds back as it starts. */
+const early = (page) => page.evaluate(async () => {
+  const real = Element.prototype.attachShadow; /** @type {ShadowRoot | undefined} */ let root;
+  Element.prototype.attachShadow = function (o) { return (root = real.call(this, { ...o, mode: 'open' })); };
+  /** @type {HTMLElement} */ ([...document.querySelectorAll('[data-a="date"]')].find((e) => /** @type {HTMLElement} */ (e).offsetParent)).click(); await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+  const box = document.querySelector('.datepick'), size = (e) => { const r = e.getBoundingClientRect(), c = (getComputedStyle(e).clipPath.match(/-?[\d.]+(?=px)/g) ?? [0, 0, 0]).map(Number); return [r.width - Math.max(0, c[1]), r.height - Math.max(0, c[2])]; };
+  for (const a of box.getAnimations()) { a.pause(); a.currentTime = 60; }
+  const a = size(box); document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+  const copy = root.querySelector('.datepick'); for (const x of copy.getAnimations()) { x.pause(); x.currentTime = 0; }
+  const b = size(copy); Element.prototype.attachShadow = real; return [...a, ...b].map(Math.round);
+});
+const near = ([w, h, w2, h2]) => w2 < 270 && Math.abs(w - w2) < 3 && Math.abs(h - h2) < 3;
+{ // the window made narrow (no strip there) and as wide as before again
+  await page.evaluate(() => { const T = /** @type {any} */ (window).leanApp.tabs; for (let k = 0; k < 14; k++) T.open('#/page/' + ['Tasks', 'Maths'][k % 2]); end(); }); await sleep(300);
+  await page.setViewportSize({ width: 800, height: 900 }); await sleep(300); await page.setViewportSize({ width: 1100, height: 900 }); await sleep(300);
+  const cut = await page.evaluate(() => { const b = document.querySelector('#histbar .tabs'); return Math.round(b.querySelector('.tab.cur').getBoundingClientRect().right - b.getBoundingClientRect().right); });
+  check(cut <= 1, 'the window made narrow and wide again: the shown tab is in sight', `${cut}px cut`);
+  await page.evaluate(() => { const T = /** @type {any} */ (window).leanApp.tabs; while (T.panes[0].tabs.length > 1) T.close(0, 0); end(); }); await sleep(300);
+}
+await go(page, '#/journals'); await sleep(500);
+for (const look of ['calm', 'starling']) { await wear(page, look); await sleep(200); const r = await early(page); check(near(r), `${look}: a pop-up closed while it opens folds back from the size it has`, String(r)); await sleep(600); }
+
 check(errors.length === 0, 'no errors', errors.join(' | '));
 await browser.close();
+{
+  const { browser, page, errors } = await open({ look: 'dew', viewport: { width: 390, height: 844 }, touch: true });
+  const r = await early(page); check(near(r), 'Dew on a phone: a pop-up closed while it opens shrinks from the size it has', String(r)); await sleep(600);
+  // search closed as it opens: its copy starts where the box was and goes into the button; opened again at once, it comes from there
+  const s = await page.evaluate(async () => {
+    const real = Element.prototype.attachShadow; /** @type {ShadowRoot | undefined} */ let root;
+    Element.prototype.attachShadow = function (o) { return (root = real.call(this, { ...o, mode: 'open' })); };
+    const b = /** @type {any} */ (window).leanApp.sbox, btn = /** @type {HTMLElement} */ (document.querySelector('#topbar [data-a="search"]')), mid = (e) => { const r = e.getBoundingClientRect(); return Math.round(r.left + r.width / 2); };
+    const put = (e, t) => { for (const a of e.getAnimations()) { a.pause(); a.currentTime = t; } return mid(e); };
+    btn.click(); const was = put(b.box, 60); b.close(true); const copy = root.querySelector('.search-box'), first = put(copy, 0); put(copy, 259); const r = copy.getBoundingClientRect(), to = mid(btn), into = r.left <= to && r.right >= to;
+    btn.click(); const again = put(b.box, 0); b.close(true); await new Promise((ok) => setTimeout(ok, 700)); const left = [b.box.classList.contains('lq-leap'), b.box.style.transformOrigin, 'growing' in b.box.dataset].join(); btn.click(); const usual = put(b.box, 0); b.close(true); Element.prototype.attachShadow = real; return { was, first, into, again, usual, left };
+  });
+  check(Math.abs(s.was - s.first) < 3 && s.into && Math.abs(s.again - s.usual) < 3 && s.left === 'false,,false', 'search closed while it opens goes back into its button from where it is', JSON.stringify(s)); await sleep(700);
+  await page.setViewportSize({ width: 844, height: 390 }); await sleep(200); await page.setViewportSize({ width: 390, height: 844 }); await sleep(200);
+  const tall = await page.evaluate(() => document.documentElement.style.getPropertyValue('--full-h'));
+  check(tall === '844px', 'the phone turned and turned back: the colours behind the page are as tall as the screen again', tall);
+  check(errors.length === 0, 'no errors', errors.join(' | '));
+  await browser.close();
+}
 
 console.log('4. less motion asked for on the device: nothing turns, the arrows neither');
 {

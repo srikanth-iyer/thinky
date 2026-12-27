@@ -397,6 +397,8 @@ check(read(todayFile) === todayText, '“t o” leaves the folded day alone');
 await page.keyboard.press('t');
 await page.keyboard.press('o');
 await sleep(1300);
+await page.evaluate(() => document.querySelector('.sheet.day.today').scrollIntoView({ block: 'center' }));
+await sleep(300); // (the day was out of sight: scrolled there and pressed at once, on a busy machine the press landed beside its arrow)
 await page.locator('.sheet.day.today .day-fold').click({ force: true });
 await sleep(1000);
 await page.locator('.sheet.day.today .outline .bc', { hasText: 'cold-proving' }).click({ position: { x: 4, y: 6 } });

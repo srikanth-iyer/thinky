@@ -2921,7 +2921,7 @@ class App {
         const seen = el === side && { visibility: 'visible' }; // (and is out of sight only once it's there)
         const frames = [{ transform: `translateX(${own + dx / z}px)`, ...seen }, { transform: own ? `translateX(${own}px)` : 'none', ...seen }];
         const light = el.parentElement.style.getPropertyValue('--sky-x') ? [el.parentElement.animate(frames, { ...t, pseudoElement: '::before' })] : []; // (a look's light beside the page's name goes with it)
-        return [el.animate(frames, t), ...light];
+        return [el.animate(frames, el.matches('.tab-new') ? { ...t, composite: 'add' } : t), ...light]; // (a "+" may still glide after a tab closed: tabs.js paint)
       });
       // opening, the page reaches back to where its left edge was meanwhile (app.css --pull), or its words were cut off at the new one
       const pull = Math.max(0, to - edge);
@@ -3155,7 +3155,7 @@ class App {
     // carry it decides), and a finger can catch it again mid-way. Apple, WWDC18 "Designing Fluid
     // Interfaces": one-to-one tracking, about 10px before a swipe counts, momentum, catchable mid-way;
     // the Appllama app-design skill: "if a finger was involved, it's a spring". While the finger has it,
-    // body.drawer-drag draws it at --drawer-x and the dimming at --drawer-p (app.css). Reduced motion: as
+    // drawAt puts it there and body.drawer-drag dims the page by --drawer-p (app.css). Reduced motion: as
     // before, it opens or shuts at once after a 50px swipe.
     let sw = null, settle = null, settleOpen = false;
     const body = document.body, menuSide = $('#side');

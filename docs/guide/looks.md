@@ -51,16 +51,18 @@ search `docs/guide/`.
   `contrast()` and `brightness()` that draw what's behind together, so words stay readable over a black, white, red or
   striped picture (worst spot measured 4.53:1; measure again after any change to `--glass`, `--pop-bg` or the inks).
   The light behind the page is one fixed layer (`--backdrop` on `body::before`); the sidebar has only that behind it, so it
-  needs no blur. A fading parent drops the blur of what's inside it, so these looks fade the dimming by its colour
-  (`--dim-in/-out`). `html[data-clear="off"]`, `prefers-reduced-transparency` and `prefers-contrast: more` make them solid;
+  needs no blur. A fading parent drops the blur of what's inside it, so these looks draw the dimming as a layer
+  of its own (`::before`) that fades beside it. `html[data-clear="off"]`, `prefers-reduced-transparency` and `prefers-contrast: more` make them solid;
   `forced-colors` gives edges back as lines. Every other look has the plain values at the top of skins.css, and must look
   exactly as before.
 - The glass looks are liquid (`--liquid: 1`, ui/liquid.js): drops within 15 px of each other join into one outline, and what
   opens uses one spring (0.55 s, bounce 0.3: `SOFT` there, `--soft` for what the stylesheet moves; change both together).
-  One sheet of glass is cut to the joined outline each frame, because two blurred sheets show a seam and an SVG "goo" filter
+  With a mouse one sheet of glass is cut to the joined outline each frame, because two blurred sheets show a seam and an SVG "goo" filter
   on their parent switches the blur off. While a sheet is there the pop-up (`.lq-own`), the drawer and the bar
   (`body.lq-drawer`, `.lq-joined`) have no glass of their own. Less motion: the joined shape only, at once. More contrast and
-  forced colours: `--liquid: 0`, plain boxes. The other looks never make a sheet (t50_liquid.mjs).
+  forced colours: `--liquid: 0`, plain boxes.
+  On a touch screen (`whole()`) cutting it each frame is too much work and flickered: the phone's menu is cut once and slides in whole
+  (`DrawerSheet.draw`), and pop-ups swell by their size alone (`leap`, bounce of about 14 px), then join a bar they touch. The other looks never make a sheet (t50_liquid.mjs).
 - Small drops in the page (same looks, end of ui/liquid.js): `drops()` draws them over a mark's middle while the real
   marks wait (`.lq-held`): `bud` (Enter), `sink` (Backspace), `melt` (the "+"s), `fan` (a fold, the quiet days), `tick` (a
   to-do's box, app.css `.lq-tick`). They measure where marks land, so call them once the change is on the page and before

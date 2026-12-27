@@ -87,7 +87,8 @@ const menu = (page) => page.evaluate(() => /** @type {HTMLElement} */ (document.
   await page.setViewportSize({ width: size.width, height: size.height - 300 }); await sleep(300); // (the keyboard comes)
   check(await back() === tall, 'the colours behind the page stay as the keyboard comes', `${tall} ${await back()}`);
   await page.keyboard.press('Escape'); await page.setViewportSize(size); await sleep(500);
-  check([m, d, s].every((x) => x.px >= 5 && x.px <= 24), 'the menu, the calendar and search go a little too far and settle', JSON.stringify({ m, d, s }));
+  // (the menu's glass is as wide as the bar, so its end goes 24 to 26 px too far on this phone: the bounce he tried and liked, Dec 27)
+  check([m, d, s].every((x) => x.px >= 5 && x.px <= (x === m ? 28 : 24)), 'the menu, the calendar and search go a little too far and settle', JSON.stringify({ m, d, s }));
   check(s.bare === 0, "search's glass is whole all the way", JSON.stringify(s));
   // Android's own text size makes every letter bigger: the calendar grows with them, and its four buttons stay in it
   const out = await page.evaluate(async () => {

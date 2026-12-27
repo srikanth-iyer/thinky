@@ -6,7 +6,7 @@
  *  distances is the joined shape, traced once a frame into a mask for ONE sheet of glass, because two
  *  sheets with a blur each always show a seam where they overlap. (A mask, not a clip-path: inside a frame with
  *  round corners Chrome doesn't clip the blur.) */
-import { motionOn, springTo } from './dom.js';
+import { motionOn, springTo, growing } from './dom.js';
 
 export const REACH = 30; // px: drops start to join when half of this apart (Apple's "spacing" does the same job)
 export const SOFT = { s: 0.55, z: 0.70 }; // 0.55 s with a bounce of 0.3 (z is 1 less the bounce): 5% too far, then back; dom.js SPRING_S has none
@@ -214,7 +214,8 @@ export function leap(el, from, back = false) {
   const W = el.offsetWidth, H = el.offsetHeight, w0 = Math.min(.6, Math.max(.2, from.w / W)), h0 = Math.min(.6, Math.max(.2, from.h / H)), icon = el.querySelector('.pop-hic');
   const soft = (s, px, p0) => { const l = Math.log(Math.min(.09, 14 / px) / (1 - p0)); return { s, z: -l / Math.hypot(Math.PI, l) }; }; // (its edge goes 14 px too far at most, so it stays on the screen)
   const size = [], held = [], add = (x, y) => { size.push({ scale: `${x.toFixed(4)} ${y.toFixed(4)}` }); held.push({ scale: `${(1 / x).toFixed(4)} ${(1 / y).toFixed(4)}` }); };
-  if (back) for (let p = 1; p >= -.001; p -= .05) add(mix(w0, 1, p), mix(h0, 1, p));
+  const [x1, y1 = x1] = (parseFloat(el.now?.scale) ? el.now.scale.split(' ') : [1]).map(Number); // (closed while it still opens: from there, dom.js fadeAway)
+  if (back) for (let p = 1; p >= -.001; p -= .05) add(mix(w0, x1, p), mix(h0, y1, p));
   else for (let t = 0; t < .9; t += 1 / 60) add(mix(w0, 1, springAt(t, soft(.5, W, w0))), mix(h0, 1, springAt(t, soft(.6, H, h0))));
   if (!back) add(1, 1);
   el.style.transformOrigin = `${from.x + from.w / 2}px ${from.y + from.h / 2}px`;
@@ -223,7 +224,7 @@ export function leap(el, from, back = false) {
   const a = el.animate(size, time);
   if (icon) { icon.style.transformOrigin = '50% 50%'; icon.animate(held, time); } // (the button's own icon stays as it is)
   el.classList.toggle('lq-leap', !back);
-  if (!back) a.finished.then(() => { el.style.transformOrigin = ''; el.classList.remove('lq-leap'); join(el, from); }, () => {});
+  if (!back) growing(el, a), a.finished.then(() => { el.style.transformOrigin = ''; el.classList.remove('lq-leap'); join(el, from); }, () => { if (el.growing === a) { el.style.transformOrigin = ''; el.classList.remove('lq-leap'); } }); // (closed meanwhile: used again, it starts clean)
   return a;
 }
 /** A pop-up that opened whole (leap) is there: if it touches a bar, the two are one shape from now on. */

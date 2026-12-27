@@ -379,7 +379,7 @@ export class Tabs {
       (/** @type {NodeListOf<TabEl>} */ (box.querySelectorAll('.tab'))).forEach((el) => {
         if (!p?.tabs.includes(el.tab)) return;
         was.set(el.tab, el.getBoundingClientRect().left);
-        if (el.getAnimations().some((a) => a.id === 'widen' && a.playState === 'running')) { const { paddingLeft, paddingRight, marginLeft, opacity } = getComputedStyle(el); wide.set(el.tab, { maxWidth: `${el.getBoundingClientRect().width}px`, minWidth: '0px', paddingLeft, paddingRight, marginLeft, opacity }); } // (still widening: it goes on from there)
+        if (el.getAnimations().some((a) => a.id === 'widen' && a.playState === 'running')) { const { paddingLeft, paddingRight, marginLeft, opacity } = getComputedStyle(el); wide.set(el.tab, { maxWidth: `${el.getBoundingClientRect().width}px`, minWidth: `${el.getBoundingClientRect().width}px`, paddingLeft, paddingRight, marginLeft, opacity }); } // (still widening: it goes on from there)
       }); // (by the tab, not its place: one closed before it, every tab after it widened from nothing, Dec 26)
       was.set(box, box.nextElementSibling.getBoundingClientRect().left); // (and its "+")
     }
@@ -401,17 +401,19 @@ export class Tabs {
     });
     if (had && !had.isConnected) /** @type {HTMLElement} */ (document.querySelector(`#histbar .tabs[data-p="${this.act}"] .tab.cur`))?.focus({ preventScroll: true });
     this.alignStrip();
+    for (const box of document.querySelectorAll('#histbar .tabs.spill')) if (box.scrollWidth > box.clientWidth) box.classList.remove('spill'); // (too many again while the "+" glides: it has to scroll)
     this.curInSight(); // (scrolled now if it has to be, before anything is measured: scrolled later, they all began with a jump)
     const whole = [...document.querySelectorAll('#histbar .tabs')].filter((box) => box.scrollWidth <= box.clientWidth); // (all its tabs fit)
     if (moving) for (const el of /** @type {NodeListOf<TabEl>} */ (document.querySelectorAll('#histbar .tab'))) {
       const from = was.get(el.tab);
       if (from === undefined || wide.has(el.tab)) {
-        // (a strip of many tabs that scrolls: once it has its width, the shown tab is brought into sight again)
         // (from no room at all: its own padding and the gap beside it too, or what follows it began with a step of 15px)
         const gap = getComputedStyle(el.parentElement).columnGap;
-        const a = el.animate([wide.get(el.tab) ?? { maxWidth: '0px', minWidth: '0px', paddingLeft: '0px', paddingRight: '0px', marginLeft: `-${gap}`, opacity: 0 }, { maxWidth: `${el.offsetWidth}px`, minWidth: '0px', opacity: 1 }], lively({ duration: OPEN_MS, easing: EASE }, 90));
+        const a = el.animate([wide.get(el.tab) ?? { maxWidth: '0px', minWidth: '0px', paddingLeft: '0px', paddingRight: '0px', marginLeft: `-${gap}`, opacity: 0 }, { maxWidth: `${el.offsetWidth}px`, minWidth: `${el.offsetWidth}px`, opacity: 1 }], lively({ duration: OPEN_MS, easing: EASE }, 90));
         a.id = 'widen';
-        a.finished.then(() => this.curInSight(), () => {});
+        // (a strip of many tabs that scrolls: the shown tab stays in sight as it widens, not brought there in one step at the end)
+        const follow = () => { if (!el.isConnected) return; this.curInSight(); if (a.playState === 'running') requestAnimationFrame(follow); };
+        requestAnimationFrame(follow);
       }
     }
     // (only now, with all of them begun: a tab that widens makes its strip shorter, and one scrolled to its end moves)
@@ -421,15 +423,15 @@ export class Tabs {
     }
     // the "+" glides over with them (beside a tab that widens it is pushed along already)
     if (moving) for (const box of /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('#histbar .tabs'))) {
-      const plus = /** @type {HTMLElement} */ (box.nextElementSibling), from = was.get(box);
+      const plus = /** @type {HTMLElement & { glide?: Animation }} */ (box.nextElementSibling), from = was.get(box);
       if (!from || plus.hidden || [...box.querySelectorAll('.tab')].some((el) => !was.has(/** @type {TabEl} */ (el).tab))) continue;
-      for (const x of plus.getAnimations()) if (!(x instanceof CSSTransition)) x.cancel(); // (still gliding after another closed: on from where it is, to its new place)
+      plus.glide?.cancel(); // (still gliding after another closed: on from where it is, to its new place. Only this one: the sidebar may be moving it too, App.slide)
       const now = plus.getBoundingClientRect().left;
       if (Math.abs(from - now) <= 0.5) continue;
-      const a = plus.animate([{ transform: `translateX(${from - now}px)` }, { transform: 'none' }], lively({ duration: CLOSE_MS, easing: EASE }, from - now));
+      const a = plus.glide = plus.animate([{ transform: `translateX(${from - now}px)` }, { transform: 'none' }], { ...lively({ duration: CLOSE_MS, easing: EASE }, from - now), composite: 'add' }); // (added to the sidebar's movement)
       if (!whole.includes(box)) continue;
-      box.style.overflow = 'visible'; // (they come from past its new end, where it would cut them off)
-      a.finished.catch(() => {}).then(() => { if (!plus.getAnimations().some((x) => !(x instanceof CSSTransition))) box.style.overflow = ''; });
+      box.classList.add('spill'); // (app.css: they come from past its new end, where it would cut them off)
+      a.finished.catch(() => {}).then(() => { if (plus.glide === a) box.classList.remove('spill'); }); // (else a later one is on its way, and says)
     }
     // (the strip may have moved right with the sidebar's edge: the shown tab is kept in sight again)
     this.curInSight();
@@ -439,7 +441,7 @@ export class Tabs {
     (/** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('#histbar .tabs'))).forEach((box) => {
       const cur = /** @type {HTMLElement | null} */ (box.hidden ? null : box.querySelector('.tab.cur'));
       if (!cur) return;
-      const l = cur.offsetLeft - box.offsetLeft, r = l + cur.offsetWidth; // (its place, also while it still glides there)
+      const l = cur.offsetLeft - (cur.offsetParent === box ? 0 : box.offsetLeft), r = l + cur.offsetWidth; // (its place, also while it still glides there. While the strip itself moves, App.slide, it is counted from the strip)
       if (l < box.scrollLeft) box.scrollLeft = l;
       else if (r > box.scrollLeft + box.clientWidth) box.scrollLeft = r - box.clientWidth;
     });
@@ -454,11 +456,15 @@ export class Tabs {
     for (const el of [box, plus]) if (el !== first) el.style.marginLeft = '';
     if (!first) return;
     const side = document.getElementById('side'), app = document.getElementById('app');
+    const strips = /** @type {HTMLElement[]} */ ([...document.querySelectorAll('#histbar .tabs')]), at = strips.map((b) => b.scrollLeft);
     first.style.marginLeft = '';
-    if (!side || !app || !this.on || document.documentElement.classList.contains('welcome')) return;
+    if (!side || !app || !this.on || document.documentElement.classList.contains('welcome')) { this.wide = ''; return; } // (no strip now: back as wide as before, it is looked at again)
     const edge = app.getBoundingClientRect().left + side.offsetWidth, left = first.getBoundingClientRect().left;
     const base = parseFloat(getComputedStyle(first).marginLeft) || 0;
     if (left < edge + 6) first.style.marginLeft = `${base + edge + 6 - left}px`;
+    strips.forEach((b, k) => { b.scrollLeft = at[k]; }); // (measured without its margin a strip was wider for a moment, and lost its scroll)
+    const wide = strips.map((b) => b.clientWidth).join(); // (only a strip that got wider or narrower: one scrolled by hand stays where it is)
+    if (wide !== this.wide) { this.wide = wide; this.curInSight(); }
   }
   /** A page's name (as the page writes it), its icon:: emoji or a small picture, for a tab. */
   label(place) {

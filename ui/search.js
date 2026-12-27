@@ -130,12 +130,15 @@ function markedName(name, marks = []) {
 /** The window's height while nothing is being typed in (so no on-screen keyboard), last seen, for each
  *  way the phone is held (turned, the other one's height means nothing). */
 const tallest = {};
+let seen = 0;
 // (the screen's way round, not the window's: an on-screen keyboard can make a window wider than tall)
 const held = () => ((screen.orientation?.type || (screen.width > screen.height ? 'landscape' : 'portrait')).startsWith('landscape') ? 'wide' : 'tall');
 const typing = () => document.activeElement?.matches?.('input, textarea, [contenteditable]');
 const noteHeight = () => {
-  if (typing() || tallest[held()] === window.innerHeight) return;
+  if (typing()) return;
   tallest[held()] = window.innerHeight;
+  if (seen === window.innerHeight) return;
+  seen = window.innerHeight; // (whichever way it is held: turned and turned back, it is another height again)
   // (a glass look's still picture behind the page keeps its size as the phone's keyboard comes: its colours jumped, app.css body::before)
   if (whole()) { document.documentElement.style.setProperty('--full-h', `${innerHeight}px`); document.documentElement.style.setProperty('--vm', `${Math.max(innerWidth, innerHeight) / 100}px`); }
 };
@@ -251,9 +254,10 @@ export class SearchBox {
   /** cancel: closed without picking (Esc, a click outside): the note that was being edited is again. */
   close(cancel = false) {
     if (!this.isOpen) return;
-    const inplace = this.inplace, b = this.from && this.button(), from = b && spotIn(this.box, b.getBoundingClientRect());
+    const inplace = this.inplace, b = this.from && this.button(), from = b && ('growing' in this.box.dataset ? this.from : spotIn(this.box, b.getBoundingClientRect())); // (still opening: measured now, its size on the way would count)
     fadeAway(this.el, 'search-ghost', inplace || from ? (g) => { const b = g.querySelector('.search-box'); return b && grow(b, from ?? this.spot(b), true); } : null);
     this.el.hidden = true;
+    /** @type {any} */ (this.box).growing?.cancel(); // (used again: the next time it opens from its button, not from part way)
     this.setInPlace(false);
     this.input.blur(); // so the next keys (e.g. "t l") reach the app straight away
     clearTimeout(this.t);

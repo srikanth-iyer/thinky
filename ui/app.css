@@ -1698,6 +1698,7 @@ body.fav-dragging, body.fav-dragging * { cursor: grabbing !important; }
 #histbar button { flex: none; } /* (very many tabs: they scroll sideways, the buttons keep their size) */
 #histbar .tabs { display: flex; align-items: center; gap: 2px; flex: 0 1 auto; min-width: 0; margin: 0 2px 0 8px; overflow-x: auto; scrollbar-width: none; align-self: center; }
 #histbar .tabs::-webkit-scrollbar { display: none; }
+#histbar .tabs.spill { overflow: visible; clip-path: inset(-9px -9999px -9px 0); } /* (one closed: the others come from past its new end, never from before its start) */
 .tab { position: relative; flex: 0 1 auto; min-width: 96px; max-width: 210px; height: 32px; display: flex; align-items: center; gap: 6px; padding: 0 3px 0 10px;
   border-radius: var(--r-l); color: var(--ink-soft); font: var(--fs-sub)/1.2 var(--font-ui); white-space: nowrap; cursor: default; user-select: none; }
 .tab:hover { background: var(--surface-2); color: var(--ink); }

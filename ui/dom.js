@@ -242,7 +242,7 @@ export function grow(el, from, back = false, slow = false) {
   const small = `inset(${from.y}px ${Math.max(0, W - from.x - from.w)}px ${Math.max(0, H - from.y - from.h)}px ${from.x}px round ${r}px)`;
   const big = 'inset(-32px -32px -56px -32px round 22px)'; // (the shadow too: nothing of it appears at the end)
   const frames = back
-    ? [{ clipPath: big, opacity: 1 }, { clipPath: small, opacity: 1, offset: 0.85 }, { clipPath: small, opacity: 0 }]
+    ? [{ clipPath: el.now?.clipPath ?? big, opacity: 1 }, { clipPath: small, opacity: 1, offset: 0.85 }, { clipPath: small, opacity: 0 }]
     // (outlineOffset: drawn by the page itself, not handed to the graphics side, where a press went through what
     // already showed until the whole movement had ended: 0.4 s, Dec 26. It has no outline, so nothing is drawn)
     : [{ clipPath: small, outlineOffset: '0px' }, { clipPath: big, outlineOffset: '.01px' }];
@@ -251,8 +251,13 @@ export function grow(el, from, back = false, slow = false) {
     ? { duration: back ? SLIDE_CLOSE_MS : SLIDE_OPEN_MS, easing: SLIDE_EASE }
     : { duration: back ? CLOSE_MS : OPEN_MS, easing: back ? CLOSE_EASE : EASE };
   const a = el.animate(frames, opts);
-  if (!back) a.finished.then(() => { el.style.clipPath = ''; }, () => {});
+  if (!back) { a.finished.then(() => { el.style.clipPath = ''; }, () => {}); growing(el, a); }
   return a;
+}
+/** Marks a pop-up while it opens (a), so that one closed meanwhile starts from the size it has (fadeAway). */
+export function growing(el, a) {
+  el.dataset.growing = ''; el.growing = a;
+  a.finished.catch(() => {}).then(() => { if (el.growing === a) delete el.dataset.growing; });
 }
 /** A press (pointerdown) closed something lying over its button: the click this press makes, if it makes
  *  one, isn't passed on (it would open it again). Unlike waiting a while for a click, nothing is left
@@ -797,7 +802,9 @@ export function fadeAway(el, cls = '', anim = null) {
     host.className = 'fade-host';
     const root = host.attachShadow({ mode: 'closed' });
     root.adoptedStyleSheets = sheets;
+    const open = '[data-growing]', part = (/** @type {any} */ e) => (e.matches(open) ? e : e.querySelector(open)), mid = part(el); // (closed while it still opens, grow)
     const g = el.cloneNode(true);
+    if (mid) { const { clipPath, scale } = getComputedStyle(mid); part(g).now = { clipPath, scale }; } // (the copy folds back from the size it has now: it jumped to its whole size first)
     g.removeAttribute('id');
     for (const x of g.querySelectorAll('[id]')) x.removeAttribute('id');
     g.classList.add('fading');
