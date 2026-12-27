@@ -191,4 +191,20 @@ const menu = (page) => page.evaluate(() => /** @type {HTMLElement} */ (document.
   check((await drops()).now === 0, 'reduced motion: none');
   await browser.close();
 }
+{
+  console.log('the highlight as the menu opens (Dec 27: it blinked once: two of them lay on each other for 0.1 s as the menu landed)');
+  for (const look of ['dew', 'dewnight']) {
+    const { browser, page, errors } = await open({ ...PHONE, look }); await sleep(400);
+    const lit = () => page.evaluate(async () => { // how strongly the row it is on is lit in each frame: its own colour and the one that glides, together
+      const seen = [], alpha = (c) => (c === 'transparent' ? 0 : +(c.match(/[\d.]+/g)?.[3] ?? 1)), row = document.querySelector('.nav a[aria-current="page"]'), nav = row.closest('.nav'), t0 = performance.now();
+      /** @type {HTMLElement} */ (document.querySelector('#topbar [data-a="menu"]')).click();
+      while (performance.now() - t0 < 1700) { await new Promise((ok) => requestAnimationFrame(ok)); const p = getComputedStyle(nav, '::before'); seen.push(+(alpha(getComputedStyle(row).backgroundColor) + (p.display === 'none' ? 0 : alpha(p.backgroundColor) * +p.opacity)).toFixed(3)); }
+      return { low: Math.min(...seen), high: Math.max(...seen), rest: seen.at(-1), frames: seen.length };
+    });
+    const first = await lit(); await menu(page); await sleep(900); const again = await lit();
+    for (const [s, n] of /** @type {const} */ ([[first, 'opened'], [again, 'opened again']])) check(s.rest > .05 && s.low === s.rest && s.high === s.rest, `${look}, ${n}: one highlight, equally strong in every frame`, JSON.stringify(s));
+    check(errors.length === 0, 'no errors', errors.join(' | '));
+    await browser.close();
+  }
+}
 if (failures()) process.exit(1);

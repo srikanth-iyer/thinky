@@ -1,6 +1,6 @@
 // Starling and Starling night (Dec 25): the light at the top of a page runs once as a page opens and rests beside the
 // page's name; a tick opens a ring. With movement off nothing moves, and no other look has any of it.
-import { open, editBlock, check, failures, sleep, go, write } from './lib.mjs';
+import { open, check, failures, sleep, go, write } from './lib.mjs';
 write('pages/Lit two.md', '- a line\n');
 const light = (page) => page.evaluate(() => { const el = [...document.querySelectorAll('.pane')].find((e) => e.offsetWidth); const cs = getComputedStyle(el, '::before');
   return { drawn: cs.content !== 'none', runs: el.getAnimations({ subtree: true }).filter((a) => a.effect.pseudoElement === '::before' && a.effect.target === el).map((a) => a.effect.getTiming().duration), rest: el.style.getPropertyValue('--sky-x') }; });
@@ -56,26 +56,58 @@ for (const look of ['starling', 'starlingnight']) {
   check(l.drawn && !l.runs.length && await tick(page) === 0, 'less movement asked for: the light is there and still, no ring', JSON.stringify(l));
   await browser.close();
 }
-// the strip of dots at the window's foot (Dec 26): never over the note being written, away with the phone's toolbar, only by day
-const foot = (page) => page.evaluate(() => { const cs = getComputedStyle(document.querySelector('#col'), '::after'), end = innerWidth > 860 ? document.querySelector('#col').getBoundingClientRect().bottom : innerHeight; return { on: cs.content !== 'none', shown: +cs.opacity, top: end - parseFloat(cs.height) - parseFloat(cs.paddingTop) }; });
-write('pages/Long foot.md', Array.from({ length: 60 }, (_, i) => `- line ${i}\n`).join(''));
-for (const touch of [false, true]) {
-  const { browser, page, errors } = await open({ look: 'starling', viewport: touch ? { width: 390, height: 844 } : { width: 1366, height: 768 }, touch }), at = touch ? 'phone' : 'laptop';
-  await go(page, '#/page/Long foot'); await page.waitForSelector('.outline .blk');
-  const f = await foot(page);
-  check(f.on && f.shown === 1, `${at}: dots at the window's foot`, JSON.stringify(f));
-  await editBlock(page, 'line 5'); await sleep(600);
-  if (touch) check((await foot(page)).shown === 0, 'phone: away while the toolbar is there');
-  for (let i = 0; i < 25; i++) await page.keyboard.press('ArrowDown');
-  await sleep(300);
-  const low = await page.evaluate(() => document.activeElement.getBoundingClientRect().bottom);
-  if (!touch) check(low > 400 && low <= f.top + 1, 'laptop: the note being written stops above them', `${low} ${f.top}`);
-  await page.keyboard.press('Escape');
-  await page.evaluate(() => { for (const e of [document.scrollingElement, document.querySelector('#main')]) e.scrollTo(0, 1e6); }); await sleep(300);
-  const last = await page.evaluate(() => [...document.querySelectorAll('.outline .bc')].pop().getBoundingClientRect().bottom);
-  check(last < f.top, `${at}: the last note scrolls clear of them`, `${last} ${f.top}`);
+// scrolling (Dec 27, "the top part of the graphics show some discoloration when scrolling down"): the phone's bar and the pinned
+// parents have the very colour of the page they lie on, wherever the page is, and the light scrolls away uncovered. No dots at the foot
+write('pages/Long lit.md', '- the parent of them all\n' + Array.from({ length: 60 }, (_, i) => `\t- line ${i}\n`).join(''));
+for (const [look, touch, scale] of /** @type {const} */ ([['starling', true, 1], ['starlingnight', true, 1], ['starlingnight', true, 1.25], ['starlingnight', false, 1]])) {
+  const { browser, page, errors } = await open({ look, viewport: touch ? { width: 390, height: 844 } : { width: 1366, height: 768 }, touch }), at = `${look}, ${touch ? 'phone' : 'laptop'}${scale === 1 ? '' : ', larger notes'}`, eye = await browser.newPage();
+  await page.evaluate((s) => document.documentElement.style.setProperty('--text-scale', String(s)), scale);
+  await go(page, '#/page/Long lit'); await page.waitForSelector('.outline .blk'); await still(page);
+  check(await page.evaluate(() => getComputedStyle(document.querySelector('#col'), '::after').content) === 'none', `${at}: nothing at the window's foot`);
+  const x = await page.evaluate(() => Math.round(innerWidth > 860 ? document.querySelector('.sheet').getBoundingClientRect().left + 1 : document.querySelector('#topbar [data-a="search"]').getBoundingClientRect().left)); // (a column with no word, dot or button in it that crosses the bar and the pinned parents)
+  const column = async () => { const d = (await page.screenshot({ clip: { x, y: 0, width: 1, height: 130 } })).toString('base64'); return eye.evaluate(async (d) => { const i = new Image(); i.src = `data:image/png;base64,${d}`; await i.decode(); const g = new OffscreenCanvas(1, 130).getContext('2d'); g.drawImage(i, 0, 0); return [...g.getImageData(0, 0, 1, 130).data]; }, d); };
+  await page.addStyleTag({ content: '.sheet, .pane::before { visibility: hidden !important; } .pins { visibility: visible; }' }); // (colours only: the words and dots that pass under are left out)
+  const off = [];
+  for (const y of [15, 40, 100, 150, 190, 250, 600]) {
+    await page.evaluate((v) => { (innerWidth > 860 ? document.querySelector('#main') : document.scrollingElement).scrollTop = v; }, y); await sleep(500);
+    if (touch && y === 15) check(!await page.evaluate(() => document.querySelector('#topbar').classList.contains('lifted')), `${at}: the light scrolls a little and is not covered`);
+    const seen = await column(), hide = await page.addStyleTag({ content: '#topbar, .pins { visibility: hidden !important; transition: none !important; }' }), page0 = await column();
+    await hide.evaluate((e) => /** @type {Element} */ (e).remove());
+    off.push(Math.max(...seen.map((v, i) => Math.abs(v - page0[i]))));
+  }
+  check(await page.evaluate(() => [...document.querySelectorAll('.pins')].some((e) => !(/** @type {HTMLElement} */ (e).hidden))) && off.every((n) => n <= 3), `${at}: scrolled, what is held at the top has the page's own colour`, off.join(' '));
+  if (touch) { // the bar gone up under a finger, and back: still
+    await page.evaluate(() => { scrollTo(0, 90); document.querySelector('#topbar').classList.add('away'); }); await sleep(700);
+    const seen = await column(), hide = await page.addStyleTag({ content: '#topbar { visibility: hidden !important; }' }), page0 = await column(); await hide.evaluate((e) => /** @type {Element} */ (e).remove());
+    check(seen.every((v, i) => Math.abs(v - page0[i]) <= 3), `${at}: and its soft edge, with the bar out of sight`);
+  }
   check(errors.length === 0, `${at}: no errors`, errors.join(' | '));
   await browser.close();
 }
-for (const look of ['starlingnight', 'thinky', 'dew']) { const { browser, page } = await open({ look }); check(!(await foot(page)).on, `${look}: none`); await browser.close(); }
+// the bar covers the page before any words are under it: the day's name and a page's path stand above the page's name
+write('pages/Lit___in___Deep.md', Array.from({ length: 60 }, (_, i) => `- line ${i}\n`).join(''));
+{
+  const { browser, page } = await open({ look: 'starling', viewport: { width: 390, height: 844 }, touch: true });
+  for (const [hash, first] of [['#/journals', '.weekday'], ['#/page/Lit%2Fin%2FDeep', '.ns-path'], ['#/page/Lit two', '.page-title']]) {
+    if (hash.includes('two')) write('pages/Lit two.md', Array.from({ length: 60 }, (_, i) => `- line ${i}\n`).join(''));
+    await go(page, hash); await page.waitForSelector(first); await still(page);
+    const bad = await page.evaluate(async (first) => { const bar = document.querySelector('#topbar'), out = []; let covered = 0;
+      for (let y = 0; y <= 80; y += 4) { scrollTo(0, y); await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))); const under = document.querySelector(first).getBoundingClientRect().top <= bar.offsetHeight, on = bar.classList.contains('lifted'); covered += +on; if (under !== on && y > 4) out.push(y); }
+      return [covered, ...out]; }, first);
+    check(bad.length === 1 && bad[0] > 3, `phone, ${hash}: the bar is there as the first words come under it, not before`, bad.join(' '));
+  }
+  // another look put on while the page is scrolled (night falls): the bar has the page's colour at once
+  await page.evaluate(() => { window.leanApp.showSkin('thinky'); }); await sleep(300); await page.evaluate(() => scrollTo(0, 300)); await sleep(300);
+  await page.evaluate(() => { window.leanApp.showSkin('starlingnight'); }); await sleep(300);
+  check(await page.evaluate(() => document.querySelector('#topbar').style.getPropertyValue('--bar-y')) === '300px', 'Starling night put on while the page is scrolled: the bar knows where it lies');
+  // Find's strip moves the page down: the wash still has no edge across the bar
+  await page.evaluate(() => { scrollTo(0, 0); window.leanApp.find.open(); }); const eye = await browser.newPage(), steps = [];
+  for (const y of [0, 10, 25, 40, 120]) {
+    await page.evaluate((v) => scrollTo(0, v), y); await sleep(450);
+    const d = (await page.screenshot({ clip: { x: 3, y: 0, width: 1, height: 130 } })).toString('base64');
+    steps.push(await eye.evaluate(async (d) => { const i = new Image(); i.src = `data:image/png;base64,${d}`; await i.decode(); const g = new OffscreenCanvas(1, 130).getContext('2d'); g.drawImage(i, 0, 0); const a = g.getImageData(0, 0, 1, 130).data; return Math.max(...a.slice(4).map((v, k) => Math.abs(v - a[k]))); }, d));
+  }
+  check(steps.every((n) => n <= 4), 'Starling night with Find open: no edge of colour across the bar as the page scrolls', steps.join(' '));
+  await browser.close();
+}
 if (failures()) process.exit(1);

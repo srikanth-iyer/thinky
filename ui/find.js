@@ -222,7 +222,7 @@ export class Find {
       if (div) {
         const r = div.getBoundingClientRect();
         const top = this.viewTop();
-        if (r.top < top || r.bottom > window.innerHeight - 70) div.scrollIntoView({ block: 'center' });
+        if (r.top < top || r.bottom > window.innerHeight - 40) div.scrollIntoView({ block: 'center' });
       }
     }
     this.paint();
