@@ -605,8 +605,8 @@ html[data-clear="off"][data-skin="dewnight"] { --glass: none; --backdrop: #0F161
   --today-fill: transparent;
 }
 [data-skin="starling"] {
-  --bg: #FFFFFF; --frame-bg: #EEF3FB; --drawer-bg: #F3F7FD; --bar-lift: #E9F0FC; --find-wash: #DFE9FB; --surface: #FFFFFF; --surface-2: rgba(25, 103, 210, .07);
-  --pane-wash: linear-gradient(#DFE9FB, rgba(223, 233, 251, 0));
+  --bg: #FFFFFF; --frame-bg: #EEF3FB; --drawer-bg: #F3F7FD; --bar-lift: #F5F8FE; --find-wash: #FFFFFF; --surface: #FFFFFF; --surface-2: rgba(25, 103, 210, .07);
+  --pane-wash: none; /* (the pages white, the blue around them only: he asked, Dec 26) */
   --sky: linear-gradient(100deg, transparent 30%, rgba(172, 135, 235, .5) 46.5%, rgba(49, 134, 255, .8) 61.5%, rgba(8, 137, 160, .8) 69.8%, rgba(255, 110, 72, .85) 73.5%, transparent 75.6%);
   --ink: #1F1F1F; --ink-soft: #45474D; --ink-faint: #5B6067;
   --line: #DDE4EE; --line-soft: #E8EDF5;
@@ -615,11 +615,11 @@ html[data-clear="off"][data-skin="dewnight"] { --glass: none; --backdrop: #0F161
   --tag-bg: #E9E5FF; --tag-ink: #41288F;
   --c-note: #1F5FC4; --c-tip: #0F7A4C; --c-important: #6D3FCB; --c-warning: #9C5200; --c-caution: #B3261E;
   --mark-bg: #FBF3A6; --danger: #B3261E; --danger-tint: #FCE8E6;
-  --edit-bg: #F0F4FA; --guide-ink: #E1E6EC; --bullet-ink: #6E7A8A; --bullet-live: var(--accent); --bullet-ring: #D7E6FF;
+  --edit-bg: #F5F6F8; --guide-ink: #E1E6EC; --bullet-ink: #6E7A8A; --bullet-live: var(--accent); --bullet-ring: #D7E6FF;
   --quote-bar: #A9C7FA; --icon-ink: #45474D;
   --btn-bg: #E4EDFB; --btn-border: 1px solid transparent; --btn-shadow: none;
   --check-border: 1.5px solid #7A8496; --pick-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%2345474D' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); --tick-img: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.4 5 8.8 9.6 3.6' fill='none' stroke='%23FFFFFF' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-  --box-bg: #F3F6FB; --refgrp-bg: #F3F6FB; --refgrp-line: 1px solid #E1E8F2; --props-bg: rgba(25, 103, 210, .055);
+  --box-bg: #F6F7F9; --refgrp-bg: #F6F7F9; --refgrp-line: 1px solid #E5E8ED; --props-bg: rgba(60, 64, 72, .045);
   --pop-shadow: 0 2px 6px rgba(20, 45, 90, .08), 0 14px 40px -10px rgba(20, 45, 90, .22);
   --halo-a: rgba(49, 134, 255, .36); --halo-b: rgba(172, 135, 235, .33); --halo-c: rgba(255, 110, 72, .28); --halo-rest: 0 0 0 1px rgba(25, 103, 210, .10), 0 18px 50px -14px rgba(20, 45, 90, .30);
   --fab-bg: #D7E6FF; --fab-ink: #14315F; --fab-shadow: 0 6px 18px -6px rgba(20, 45, 90, .35);
