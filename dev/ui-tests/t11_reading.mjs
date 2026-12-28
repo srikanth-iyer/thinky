@@ -484,5 +484,25 @@ for (const [name, opts] of /** @type {const} */ ([['phone', { viewport: { width:
   allErrors.push(...errors);
   await browser.close();
 }
+{
+  const { browser, page, errors } = await open({ viewport: { width: 393, height: 851 }, touch: true });
+  console.log('phone: what is pinned as the page scrolls');
+  write('pages/One below another.md', '- the top\n' + Array.from({ length: 24 }, (_, i) => `\t- row ${i}\n${i % 8 === 3 ? `\t\t- in ${i}\n\t\t\t- in that, ${i}\n` : ''}`).join('') + Array.from({ length: 40 }, (_, i) => `- after ${i}\n`).join(''));
+  await go(page, '#/page/One%20below%20another');
+  await sleep(500);
+  const back = await page.evaluate(async () => { // (Dec 28: past the last rows of a deep note one went, came back and went again)
+    const gone = new Set(), back = []; let now = [];
+    for (let y = 0; y < document.documentElement.scrollHeight - innerHeight; y += 3) {
+      window.scrollTo(0, y); await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+      const pins = [...document.querySelectorAll('.pins:not([hidden]) .pin')].map((e) => e.textContent);
+      for (const p of now) if (!pins.includes(p)) gone.add(p);
+      back.push(...pins.filter((p) => gone.has(p) && !now.includes(p))); now = pins;
+    }
+    return [gone.size, back.join()];
+  });
+  check(back[0] === 7 && !back[1], 'scrolled down the page, each stays until its last note is by, and none comes back', back.join(': '));
+  allErrors.push(...errors);
+  await browser.close();
+}
 check(!allErrors.length, 'no script errors', allErrors.join(' | '));
 process.exit(failures() ? 1 : 0);

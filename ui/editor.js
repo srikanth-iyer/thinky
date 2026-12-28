@@ -3255,27 +3255,18 @@ export class Outline {
     if (this.embed) hide = true; // (a note in a reference: its path is shown above it already)
     const r = this.el.getBoundingClientRect();
     const rowH = PIN_H * zoomOf(this.el, r);
-    let pins = [];
+    const pins = [];
     if (!hide && r.top < top && r.bottom > top + 2 * rowH) {
-      const x = r.left + r.width / 2;
-      for (let n = 0; n < 8; n++) { // the rows found cover notes, which may have parents too: again
-        const y = top + pins.length * rowH + 1;
-        const blk = this.rowAt(y);
+      // place by place, down from the top: the note there has a parent that is out of sight. (Looked for under all the
+      // rows at once, the last rows of a deep note took a pinned row away and gave it back as they went by, Dec 28)
+      for (let k = 0; ; k++) {
+        const y = top + k * rowH, blk = this.rowAt(y + 1);
         if (!blk) break;
-        const i = +blk.dataset.i;
-        const chain = [];
+        const i = +blk.dataset.i, chain = this.hasKids(i) && !this.isCollapsed(i) && wordsTop(blk) < y + 1 - rowH / 2 ? [i] : []; // (itself too, if its first line is out of sight and its children are showing)
         for (let a = this.parentOf(i); a >= this.start; a = this.parentOf(a)) chain.unshift(a);
-        // the note there too, if its first line is out of sight and its children are showing
-        if (this.hasKids(i) && !this.isCollapsed(i) && wordsTop(blk) < y - rowH / 2) chain.push(i);
-        const next = [];
-        for (let k = 0; k < chain.length; k++) {
-          const d = this.blockDiv(chain[k]);
-          if (!d || wordsTop(d) >= top + k * rowH - 1) break; // still in sight
-          next.push(chain[k]);
-        }
-        const same = next.length === pins.length;
-        pins = next;
-        if (same) break;
+        const d = chain.length > k && pins.every((p, n) => p === chain[n]) && this.blockDiv(chain[k]);
+        if (!d || wordsTop(d) >= y - 1) break; // still in sight
+        pins.push(chain[k]);
       }
     }
     if (this.pinStick !== stick) { this.pinStick = stick; this.pins.style.top = stick + 'px'; }
