@@ -545,6 +545,8 @@ html.has-update #topbar [data-a="menu"]::after { position: absolute; top: 9px; r
 .blk.marker-done > .bc .h { text-decoration: inherit; }
 .blk.marker-done > .bc > .props { display: inline-block; width: 100%; vertical-align: top; }
 .blk.hit > .bc { background: var(--accent-tint); transition: background 1.2s ease; }
+/* phones: a row that goes past the screen's right edge would make the page wider and taller, and the "+" and the messages at the bottom would move off their place (Dec 28) */
+html.swiping #app { overflow-x: clip; }
 /* phones: a note swiped far enough to move in or out a level (editor.js) */
 .blk.swipe-in > .bc, .blk.swipe-out > .bc { background: var(--accent-tint); }
 

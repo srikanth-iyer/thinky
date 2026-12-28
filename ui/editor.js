@@ -912,14 +912,15 @@ export class Outline {
         if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { sw = null; return; } // scrolling
         if (sw.typing && Date.now() - sw.t0 > 350) { sw = null; return; } // (held first: choosing words in the box)
         if (Math.abs(dx) < 14 || Math.abs(dx) < Math.abs(dy) * 1.6) return;
-        sw.on = true;
+        sw.on = true; sw.from = Math.abs(dx);
+        clearTimeout(this.swipeT); document.documentElement.classList.add('swiping');
       }
       sw.dx = dx; sw.dy = dy;
       if (Math.abs(dy) > 24) { swipeEnd(true); return; } // the finger went on up or down: scrolling after all
       // (Dec 21: it follows the finger, growing heavier the further it's pulled, with no hard stop: Apple's
       // "rubber-banding", WWDC18 "Designing Fluid Interfaces"; it was half the finger's way, stopping dead at 40px.
-      // Dec 28: from where the swipe began to count, 14px on: it jumped 12px there)
-      sw.blk.style.translate = `${Math.sign(dx) * 64 * (1 - Math.exp(-Math.max(0, Math.abs(dx) - 14) / 70))}px 0`;
+      // Dec 28: from where the swipe began to count, 14px on or more: it jumped 12px there)
+      sw.blk.style.translate = `${Math.sign(dx) * 64 * (1 - Math.exp(-Math.max(0, Math.abs(dx) - sw.from) / 70))}px 0`;
       sw.blk.classList.toggle('swipe-in', dx >= SWIPE);
       sw.blk.classList.toggle('swipe-out', dx <= -SWIPE);
     }, { passive: true });
@@ -937,6 +938,7 @@ export class Outline {
         if (Math.abs(tx) >= 0.5 && motionOn() && blk.animate) /** @type {any} */ (blk).springBack = blk.animate([{ translate: `${tx}px 0` }, { translate: '0px 0' }], springEase(0, { duration: 150, easing: 'ease' }));
       };
       if (!on) { back(); return; }
+      this.swipeT = setTimeout(() => document.documentElement.classList.remove('swiping'), 1500); // (once the row is in its place)
       this.swipedAt = Date.now(); // the touch that ends a swipe doesn't start editing
       const scrolled = Math.abs(scrollY + (this.el.closest('.pane')?.scrollTop ?? 0) - sy) > 4;
       this.glidePrep = () => { blk.style.translate = ''; }; // (a move below: glide() undoes the translate after measuring)
