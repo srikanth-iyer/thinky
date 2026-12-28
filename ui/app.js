@@ -1092,7 +1092,7 @@ class App {
     p.obs = p.watch = p.anchor = null;
     const view = h('div', 'view');
     view.dataset.kind = kind; // (wide mode leaves Settings at its reading width)
-    p.arriving = () => { if (seq === p.seq && p.arrived !== placeOf(t)) { p.arrived = placeOf(t); arrive(p.el); } };
+    const place = placeOf(t), arriving = p.arriving = () => { if (seq === p.seq && p.arrived !== place) { p.arrived = place; arrive(p.el); } };
     p.el.replaceChildren(view);
     if (active) window.scrollTo(0, 0); // phones and narrow windows scroll the whole page,
     p.el.scrollTop = 0; // wide windows just the pane under the top strip
@@ -1114,7 +1114,7 @@ class App {
       call('log', { msg: `view ${kind}: ${e?.stack || e}` }).catch(() => {});
     }
     if (restore && seq === p.seq) T.scrollBack(p, t);
-    p.arriving();
+    arriving();
     if (seq === p.seq) this.unsplash();
   }
 
