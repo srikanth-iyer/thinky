@@ -469,6 +469,18 @@ for (const [name, opts] of /** @type {const} */ ([['phone', { viewport: { width:
     return { was, now: y(), bar: Math.round(document.querySelector('#findbar').getBoundingClientRect().bottom), n: document.querySelector('.fb-n').textContent };
   });
   check(near.n === '40 of 89' && near.now >= near.bar && near.now < near.bar + 40, `${name}: a word selected at the very top: its own place, just clear of the bar`, JSON.stringify(near));
+  // the same words three times in one note longer than the screen, the third selected: that one, and nothing moves
+  await page.keyboard.press('Escape'); write('pages/Tall.md', `- first\n- ${Array.from({ length: 70 }, (_, i) => `line ${i}${[3, 30, 34].includes(i) ? ' beans' : ''}`).join('\n  ')}\n- last\n`);
+  await page.evaluate(() => window.leanApp.rescan()); await go(page, '#/page/Tall');
+  const tall = await page.evaluate(async () => {
+    const app = window.leanApp, d = [...document.querySelectorAll('.sheet .outline .blk')][1], s = app.scroller(), wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+    s.by(500); await wait(300);
+    const w = document.createTreeWalker(d.querySelector('.bc'), NodeFilter.SHOW_TEXT), all = []; for (let t; (t = /** @type {Text} */ (w.nextNode()));) for (const m of t.data.matchAll(/beans/g)) all.push([t, m.index]);
+    const [t, at] = all[2], g = new Range(); g.setStart(t, at); g.setEnd(t, at + 5); getSelection().removeAllRanges(); getSelection().addRange(g);
+    const y = () => Math.round(d.getBoundingClientRect().top), was = y(); app.find.open(); await wait(500);
+    return { was, now: y(), n: document.querySelector('.fb-n').textContent };
+  });
+  check(Math.abs(tall.now - tall.was) <= 1 && tall.n === '3 of 3', `${name}: a word selected in a note taller than the screen: that very one, and the note stays put`, JSON.stringify(tall));
   allErrors.push(...errors);
   await browser.close();
 }

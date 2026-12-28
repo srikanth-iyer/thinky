@@ -572,29 +572,32 @@ class App {
    *  keyboard leaves little room. */
   pinSoon() {
     if (this.pinF) return;
-    this.pinF = requestAnimationFrame(() => {
-      this.pinF = 0;
-      const fb = $('#findbar');
-      for (const p of this.tabs.panes) { // each side has its own (a hidden one, in a narrow window, none)
-        if (!p.outlines.length || !p.el.offsetParent) continue;
-        const cs = getComputedStyle(p.el);
-        const narrow = cs.overflowY === 'visible';
-        const top = (narrow ? $('#topbar').getBoundingClientRect().bottom : p.el.getBoundingClientRect().top) + (narrow && !fb.hidden ? fb.getBoundingClientRect().height : 0);
-        const typing = narrow && p.outlines.some((o) => o.cur !== null);
-        // sticky rows stop at the scrolling part's padding: in a wide window that's the pane's, so they
-        // go up by as much to sit right under the top strip
-        const z = (p.el.offsetWidth ? p.el.getBoundingClientRect().width / p.el.offsetWidth : 1) || 1; // text size zooms the pane, not the top bar
-        const stick = narrow ? top / z : -parseFloat(cs.paddingTop);
-        for (const o of p.outlines) o.pinParents(top, stick, typing);
-        if (narrow) document.documentElement.classList.toggle('has-pins', p.outlines.some((o) => !o.pins.hidden)); // (the bar's fade goes under them)
-        // a wide window: scrolling a note into view (typing, find) keeps it below the pinned rows
-        if (!narrow) {
-          const rows = Math.max(0, ...p.outlines.map((o) => (o.pins.hidden ? 0 : o.pins.firstChild.childElementCount)));
-          const pad = rows ? `${8 + rows * PIN_H}px` : '';
-          if (p.el.style.scrollPaddingTop !== pad) p.el.style.scrollPaddingTop = pad;
-        }
+    this.pinF = requestAnimationFrame(() => this.pinNow());
+  }
+  /** The same, at once. */
+  pinNow() {
+    cancelAnimationFrame(this.pinF);
+    this.pinF = 0;
+    const fb = $('#findbar');
+    for (const p of this.tabs.panes) { // each side has its own (a hidden one, in a narrow window, none)
+      if (!p.outlines.length || !p.el.offsetParent) continue;
+      const cs = getComputedStyle(p.el);
+      const narrow = cs.overflowY === 'visible';
+      const top = (narrow ? $('#topbar').getBoundingClientRect().bottom : p.el.getBoundingClientRect().top) + (narrow && !fb.hidden ? fb.getBoundingClientRect().height : 0);
+      const typing = narrow && p.outlines.some((o) => o.cur !== null);
+      // sticky rows stop at the scrolling part's padding: in a wide window that's the pane's, so they
+      // go up by as much to sit right under the top strip
+      const z = (p.el.offsetWidth ? p.el.getBoundingClientRect().width / p.el.offsetWidth : 1) || 1; // text size zooms the pane, not the top bar
+      const stick = narrow ? top / z : -parseFloat(cs.paddingTop);
+      for (const o of p.outlines) o.pinParents(top, stick, typing);
+      if (narrow) document.documentElement.classList.toggle('has-pins', p.outlines.some((o) => !o.pins.hidden)); // (the bar's fade goes under them)
+      // a wide window: scrolling a note into view (typing, find) keeps it below the pinned rows
+      if (!narrow) {
+        const rows = Math.max(0, ...p.outlines.map((o) => (o.pins.hidden ? 0 : o.pins.firstChild.childElementCount)));
+        const pad = rows ? `${8 + rows * PIN_H}px` : '';
+        if (p.el.style.scrollPaddingTop !== pad) p.el.style.scrollPaddingTop = pad;
       }
-    });
+    }
   }
   selecting(outline, on) {
     if (on) { this.active = outline; this.outlines.forEach((o) => o !== outline && o.clearSel()); }

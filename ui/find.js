@@ -129,9 +129,14 @@ export class Find {
     const o = this.app.pane.outlines.find((x) => x.ta && x.cur !== null);
     let sel = o && o.ta.selectionStart !== o.ta.selectionEnd ? o.ta.value.slice(o.ta.selectionStart, o.ta.selectionEnd) : String(window.getSelection() || '');
     if (sel.includes('\n') || sel.length > 120) sel = '';
-    // the note those words are selected in, and where in it: that place is the current one, not the first below this bar
-    const row = !o && sel ? /** @type {HTMLElement | null} */ (window.getSelection().anchorNode?.parentElement?.closest('.blk')) : null;
-    const on = sel && o ? { o, i: o.cur, at: o.ta.selectionStart } : row ? { o: this.app.pane.outlines.find((x) => x.el.contains(row)), i: +row.dataset.i, at: 0 } : null;
+    // the note those words are selected in, and how many times they stand before that in it: that place is the current one, not the first below this bar
+    let on = null, before = '';
+    if (sel && o) { on = { o, i: o.cur, nth: 0 }; before = o.ta.value.slice(0, o.ta.selectionStart); }
+    else if (sel && window.getSelection().rangeCount) {
+      const r = window.getSelection().getRangeAt(0), bc = /** @type {HTMLElement | null} */ (r.startContainer.parentElement?.closest('.blk > .bc')), x = bc && this.app.pane.outlines.find((y) => y.el.contains(bc));
+      if (x) { on = { o: x, i: +bc.parentElement.dataset.i, nth: 0 }; const f = new Range(); f.setStart(bc, 0); f.setEnd(r.startContainer, r.startOffset); before = f.toString(); }
+    }
+    if (on) on.nth = before.toLowerCase().split(sel.toLowerCase()).length - 1;
     o?.stopEdit(); // what was being edited shows as text again, so it can be highlighted
     this.still(() => {
       this.el.hidden = false;
@@ -141,10 +146,10 @@ export class Find {
     if (sel) this.q.value = sel;
     this.q.focus();
     this.q.select();
-    const under = (on?.o?.blockDiv(on.i)?.getBoundingClientRect().top ?? Infinity) - this.viewTop();
-    if (under < 0) this.app.scroller().by(under - 8); // (this bar came over them: only as far as shows them again)
-    if (this.q.value) this.fresh(!sel, on); else this.count(); // (words left from last time: he hasn't asked to go to them yet)
-    this.app.pinSoon(); // on a phone the notes now start below the bar
+    this.app.pinNow(); // (the pinned rows are where they will be: on a phone below this bar, and back after typing)
+    const at = on?.o.blockDiv(on.i)?.getBoundingClientRect(), top = this.viewTop(), tall = !!at && at.height > innerHeight - 40 - top; // (tall: a note longer than the screen stays as it is)
+    if (at && at.top < top && !tall) this.app.scroller().by(at.top - top - 8); // (this bar came over it: only as far as shows it again)
+    if (this.q.value) this.fresh(!sel || tall, on); else this.count(); // (words left from last time: he hasn't asked to go to them yet)
   }
   close() {
     if (!this.isOpen) return;
@@ -197,7 +202,7 @@ export class Find {
   }
 
   /** The words changed: look again, starting from the first place at or below the top of the screen. stay: the page isn't
-   *  scrolled to it; Enter goes there. on: { o, i, at }, where to start instead. */
+   *  scrolled to it; Enter goes there. on: { o, i, nth }, where to start instead. */
   fresh(stay = false, on = null) {
     this.search();
     const top = this.viewTop();
@@ -208,11 +213,16 @@ export class Find {
     let k = below('top'); // (one half under the bar would scroll the page, with others in full sight)
     const m = this.matches[k];
     if (!m || m.o.blockDiv(m.i).getBoundingClientRect().bottom > innerHeight - 40) k = below('bottom');
-    const own = on ? this.matches.findIndex((x) => x.o === on.o && x.i === on.i && x.at >= on.at) : -1;
+    const own = on ? this.matches.indexOf(this.matches.filter((x) => x.o === on.o && x.i === on.i)[on.nth]) : -1;
     k = this.matches.length ? (own >= 0 ? own : Math.max(0, k)) : -1;
-    const at = this.matches[k], d = at && at.o.drawn > at.i ? at.o.blockDiv(at.i) : null, b = d && !d.hidden ? d.getBoundingClientRect() : null;
-    this.away = stay && k >= 0 && !(b && b.top >= top && b.bottom <= innerHeight - 40);
+    this.away = stay && k >= 0 && !this.inSight(k);
     if (this.away) { this.k = k; this.paint(); this.count(); } else this.show(k);
+  }
+
+  /** Is match k's note on the screen, clear of what lies over the notes? */
+  inSight(k) {
+    const m = this.matches[k], d = m && m.o.drawn > m.i ? m.o.blockDiv(m.i) : null, r = d && !d.hidden ? d.getBoundingClientRect() : null;
+    return !!r && r.top >= this.viewTop() && r.bottom <= window.innerHeight - 40;
   }
 
   /** Where the notes show from on screen: below the top bar, this bar and any pinned parents. */
@@ -309,7 +319,7 @@ export class Find {
   /** Replace the current place, then go to the next one. */
   replaceOne() {
     if (!this.q.value) return;
-    if (this.away && this.matches[this.k]) { this.show(this.k); return; } // (out of sight still: shown first, changed by the next press)
+    if (this.away && this.matches[this.k] && !this.inSight(this.k)) { this.show(this.k); return; } // (out of sight still: shown first, changed by the next press)
     let m = this.matches[this.k];
     if (!m) { this.step(1); m = this.matches[this.k]; if (!m) return; }
     const { o, n, i, at } = m;
