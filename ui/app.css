@@ -2094,6 +2094,7 @@ html[data-motion="off"] .fading { display: none !important; }
 .lq-lift, .lq-glass, .lq-edge { position: fixed; pointer-events: none; }
 .lq-cut { position: fixed; width: 0; height: 0; }
 .lq-lift > i { position: absolute; box-shadow: var(--glass-lift); }
+:is(#search, .search-ghost) .lq-lift > i { box-shadow: var(--glass-lift-far); } /* (search's own, --sb-shadow and --dlg-shadow: at rest its shadow was suddenly twice as deep) */
 .lq svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; fill: none; }
 .lq-lift path { stroke: var(--lq-rim); stroke-width: 2; }
 .lq-glass { background: var(--pop-bg); -webkit-backdrop-filter: var(--glass); backdrop-filter: var(--glass); }
