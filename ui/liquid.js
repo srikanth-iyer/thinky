@@ -276,6 +276,11 @@ const springAt = (t, { s, z } = SOFT) => {
   const w = 2 * Math.PI / s, d = w * Math.sqrt(1 - z * z);
   return 1 - Math.exp(-z * w * t) * (Math.cos(d * t) + z * w / d * Math.sin(d * t));
 };
+/** A spring { s, z } let go a from its rest, at speed v: [how far from it, how fast], t seconds later. */
+const swing = ({ s, z }, a, v) => {
+  const k = z * 2 * Math.PI / s, w = 2 * Math.PI / s * Math.sqrt(1 - z * z), b = (v + k * a) / w;
+  return (t) => { const e = Math.exp(-k * t), c = Math.cos(w * t), n = Math.sin(w * t); return [e * (a * c + b * n), e * ((b * w - k * a) * c - (a * w + k * b) * n)]; };
+};
 /** Something swells at once (1 at `at` seconds) and eases off. */
 const swell = (t, at = .12) => (t <= 0 ? 0 : (t / at) * Math.exp(1 - t / at));
 const NEAR = 10; // px: REACH for drops this small
@@ -297,22 +302,28 @@ const plus = (x, y, size, r, p) => {
 
 const falls = []; // the ones running, oldest first: how to end each
 /** Draws drops over the middle of `host` for ms: shapes(t) gives them each frame, in px from there. The real marks
- *  (hide) are left out meanwhile and fade back in at the end, where the drops came to rest. */
+ *  (hide) are left out meanwhile and come back at the end, where the drops came to rest. Returns what ends it. */
 function drops(host, shapes, hide, ms = 1000) {
   if (falls.length > 3) falls[0](); // (Enter held down: only the last few still move)
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
   svg.setAttribute('class', 'lq-drops');
   svg.setAttribute('aria-hidden', 'true');
   svg.append(path);
-  const held = hide.filter(Boolean);
+  const held = hide.filter(Boolean), dots = held.every((e) => e.matches('.bul')); // (dots: drop and mark are the same there, and see-through: both at once was a darker flash)
   const show = () => { for (const e of held.splice(0)) { e.lqHeld--; if (!e.lqHeld) e.classList.remove('lq-held'); } };
   for (const e of held) { e.lqHeld = (e.lqHeld || 0) + 1; e.classList.add('lq-held'); }
   const end = () => { const k = falls.indexOf(end); if (k >= 0) falls.splice(k, 1); show(); svg.remove(); };
   const draw = (t) => {
-    const all = shapes(t).filter((d) => d.w > .2 && d.h > .2), parts = all.flatMap((d) => (d.arm ? [d, d.arm] : [d]));
+    const all = shapes(t).filter((d) => d.w > .2 && d.h > .2);
+    if (!all.length) { path.setAttribute('d', ''); return; }
+    const parts = all.flatMap((d) => (d.arm ? [d, d.arm] : [d]));
     const x = Math.floor(Math.min(...parts.map((d) => d.x))) - 4, y = Math.floor(Math.min(...parts.map((d) => d.y))) - 4;
     const box = { x, y, w: Math.max(...parts.map((d) => d.x + d.w)) + 4 - x, h: Math.max(...parts.map((d) => d.y + d.h)) + 4 - y };
-    path.setAttribute('d', outline((px, py) => joined(all, px, py, NEAR, .55), box, box.h > 160 ? 1.2 : .7));
+    let line = NaN, near = all; // (only the drops near this line of the picture count: a long list has a hundred of them)
+    path.setAttribute('d', outline((px, py) => {
+      if (py !== line) { line = py; near = all.filter((d) => d.arm || (d.y - NEAR < py && d.y + d.h + NEAR > py)); }
+      return joined(near, px, py, NEAR, .55);
+    }, box, box.h > 160 ? 1.2 : .7));
     path.setAttribute('transform', `translate(${x} ${y})`);
   };
   draw(0);
@@ -324,10 +335,11 @@ function drops(host, shapes, hide, ms = 1000) {
     const t = Math.max(0, now - t0);
     if (t >= ms || !svg.isConnected) return end();
     draw(t / 1000);
-    if (t > ms - 160) { show(); svg.style.opacity = String((ms - t) / 160); }
+    if (!dots && t > ms - 160) { show(); svg.style.opacity = String((ms - t) / 160); }
     requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);
+  return end;
 }
 const alive = () => liquidOn() && motionOn();
 /** Where the middle of `el` is, from the middle of `host`, in the page's own pixels (Settings' text size zooms notes). */
@@ -336,7 +348,8 @@ export function spotFrom(host, el) {
   return { x: (b.x + b.width / 2 - a.x - a.width / 2) / z, y: (b.y + b.height / 2 - a.y - a.height / 2) / z };
 }
 const radius = (bul) => (parseFloat(getComputedStyle(bul).getPropertyValue('--bullet-w')) || 6) / 2;
-const far = (p) => Math.hypot(p.x, p.y) > 170; // (a drop that would cross half the screen: too much, and nobody sees where it came from)
+const FAR = 170;
+const far = (p, q = { x: 0, y: 0 }) => Math.hypot(p.x - q.x, p.y - q.y) > FAR; // (a drop that would cross half the screen: too much, and nobody sees where it came from)
 
 /** A new note's dot (bul) comes out of the dot at `from` (its spot from bul): that one swells, a drop leaves it, the
  *  neck stretches and lets go, and it settles in its place. src: that dot itself, if it's still there. */
@@ -363,31 +376,85 @@ export function melt(bul, at, size, again = null) {
     return [...all, ...(o > .02 ? plus(again.x, mix(0, again.y, springAt(t - .2, next)), size, r * .9, 1 - o) : falling({ x: 0, y: 0 }, again, r * (.4 + .5 * Math.min(1, 2.5 * springAt(t - .2, next))), t - .2, (u) => springAt(u, next)))];
   }, [bul, again?.el], again ? 1350 : 900);
 }
-/** A fold opens or shuts: the marks under it (kids: { x, y, el, w? }, from the middle of host) come out of host's own
+/** A fold opens or shuts: the marks under it (kids: { x, y, el, w?, ring? }, from the middle of host; ring: its shadow now, if it comes and goes with it) come out of host's own
  *  mark one after another, or run back into it. w: a mark that is a short line this wide. size: host's mark is a "+".
- *  edge(): where on the screen what follows them is by now (it slides up as they shut): no drop is ever past it, on its words. */
+ *  edge(): where on the screen what follows them is by now (it slides as they open and shut): no drop is ever past it, on its words. */
 export function fan(host, kids, back = false, size = 0, edge = null) {
-  if (!alive() || !host || !kids.length) return;
-  const r = size ? 3 : radius(host), n = kids.length, step = Math.min(.05, .2 / n);
-  const go = kids.map((k, i) => { const s = back ? { s: .36, z: .99 } : softFor(Math.hypot(k.x, k.y)), late = (back ? n - 1 - i : i) * step; return (t) => springAt(t - late, s); });
-  drops(host, (t) => {
+  if (!alive() || !host || (!kids.length && !(fanned.get(host)?.until > performance.now()))) return; // (none, but its own dot may still be on its way: coming)
+  const r = size ? 3 : radius(host), n = kids.length, step = Math.min(.05, .2 / n), ms = back ? 900 : 1050;
+  const o = { x: 0, y: 0 };
+  // where each comes from: the note it is under, or, further down a long list, a neighbour above it that is near enough
+  const from = kids.map((k, i) => {
+    let at = null, under = false;
+    for (let j = i - 1; j >= 0 && !under; j--) {
+      const q = kids[j];
+      if (q.x > k.x + 1) continue; // (deeper: another note's)
+      if (at && far(k, q)) break;
+      at = q;
+      under = q.x < k.x - 1; // (the note it is under)
+    }
+    if (!at || (!under && !far(k))) at = o;
+    return far(k, at) ? { x: at.x, y: k.y - FAR } : at; // (nothing near: a long note between them)
+  });
+  const lateOf = (i) => (back ? n - 1 - i : i) * step, to = back ? 0 : 1, t0 = performance.now(), me = { kids, end: null }, olds = new Set();
+  // how far each is from there to its own place (0 to 1), and how fast it goes; turned back part way, from where it is
+  const go = kids.map((k, i) => {
+    const was = fanned.get(k.el), s = back ? { s: .36, z: .99 } : softFor(Math.hypot(k.x - from[i].x, k.y - from[i].y));
+    let [q, v] = was && was.back !== back && t0 < was.until ? was.at((t0 - was.t0) / 1000) : [1 - to, 0], late = 0;
+    if (was) olds.add(was.fan);
+    if (Math.abs(q - 1 + to) < .02) { q = 1 - to; v = 0; late = lateOf(i); }
+    const run = swing(s, q - to, v);
+    return (t) => { const [x, u] = run(Math.max(0, t - late)); return [to + x, u]; };
+  });
+  const rings = kids.map((k) => fanned.get(k.el)?.ring);
+  // host's own drop may still be on its way in another fold (the note above it opens): drawn there until it lands, then here
+  const coming = () => {
+    const f = fanned.get(host), now = performance.now();
+    if (!f || f.fan === me || now >= f.until || f.back) return false;
+    if (Math.abs(f.at((now - f.t0) / 1000)[0] - 1) > .03) return true;
+    f.fan = me;
+    return false;
+  };
+  kids.forEach((k, i) => fanned.set(k.el, { at: go[i], back, t0, until: t0 + ms, fan: me, ring: null }));
+  me.end = drops(host, (t) => {
     const big = back ? 2 * swell(t - .17, .14) : 1.6 * swell(t, .1);
-    const all = size ? plus(0, 0, size, r + big, .9 * swell(back ? t - .1 : t, .16)) : [round(0, 0, r + big)];
+    const all = size ? plus(0, 0, size, r + big, .9 * swell(back ? t - .1 : t, .16)) : [round(0, 0, coming() ? 0 : r + big)];
     kids.forEach((k, i) => {
-      const p = go[i](t), o = { x: 0, y: 0 }, q = back ? 1 - p : p;
-      if (back ? p > .985 : p <= 0) return;
+      if (fanned.get(k.el)?.fan !== me) return; // (another fold took it over)
+      const q = go[i](t)[0], born = from[i] === o ? 1 : Math.min(1, q * 3); // (in the middle of the list it grows from nothing, and is gone as it gets there)
+      if (q <= (back ? .015 : 0)) return;
       const flat = k.w ? Math.max(0, Math.min(1, (q - .72) / .28)) : 0; // (a line's drop spreads out as it lands)
-      const [d, ...neck] = back ? falling(k, o, r * Math.max(.2, 1 - .6 * p), t, go[i]) : falling(o, k, r * Math.min(1, .5 + p * .5), t, go[i]);
+      const at = all.length;
+      const [d, ...neck] = back ? falling(k, from[i], r * born * Math.max(.2, .4 + .6 * q), t, (u) => 1 - go[i](u)[0]) : falling(from[i], k, r * born * Math.min(1, .5 + q * .5), t, (u) => go[i](u)[0]);
       if (flat) { const w = mix(d.w, k.w, flat), h = mix(d.h, 1, flat); all.push({ x: d.x + (d.w - w) / 2, y: d.y + (d.h - h) / 2, w, h, r: h / 2 }); } else all.push(d);
       all.push(...neck);
+      if (from[i] !== o) for (const e of all.slice(at)) e.sinks = true;
     });
     if (edge) { // (the lowest are swept up with it)
       const b = host.getBoundingClientRect(), y = (edge() - b.y - b.height / 2) / ((host.offsetWidth ? b.width / host.offsetWidth : 1) || 1);
-      for (const d of all.slice(1)) d.y = Math.min(d.y, y - d.h - 3); // (3: joined, they swell a little)
+      for (const d of all.slice(1)) {
+        const over = d.y - (y - d.h - 3); // (3: joined, they swell a little)
+        if (over <= 0) continue;
+        const f = d.sinks ? Math.max(0, 1 - over / 20) : 1; // (one that only goes to a neighbour melts away there: a long list would pile up)
+        d.x += d.w * (1 - f) / 2; d.w *= f; d.h *= f; d.y = y - d.h - 3;
+      }
     }
     return all;
-  }, [host, ...kids.map((k) => k.el)], back ? 760 : 1050);
+  }, [host, ...kids.map((k) => k.el)], ms);
+  for (const f of olds) if (!f.kids.some((k) => fanned.get(k.el)?.fan === f)) f.end?.(); // (turned back: all of its marks are in this one now)
+  kids.forEach((k, i) => {
+    // the ring round a folded one swells as its drop has landed, and sinks in as it leaves
+    const old = rings[i], none = '0 0 0 0 transparent', at = Math.min(.65, (lateOf(i) * 1000 + (back ? 0 : 450)) / ms);
+    const first = (back || old?.playState === 'running') && k.ring !== 'none' ? k.ring : none;
+    old?.cancel();
+    const own = getComputedStyle(k.el, '::after').boxShadow, last = back ? none : own;
+    const ring = !k.ring || own === 'none' ? null : k.el.animate([{ boxShadow: first }, { boxShadow: first, offset: at, easing: 'ease-out' }, { boxShadow: last, offset: at + (back ? .2 : .3) }, { boxShadow: last }], { duration: ms, pseudoElement: '::after' });
+    fanned.get(k.el).ring = ring;
+  });
 }
+/** A note's dot was drawn again (now): it goes on as the one before it. */
+export const sameDot = (was, now) => { const f = fanned.get(was); if (f && now) fanned.set(now, f); };
+const fanned = new WeakMap(); // the marks a fold moves, or moved last: how, and since when
 const floats = new WeakMap(); // what still drifts to its place: how, and its animation
 /** How far el is from its own place now, and how fast it goes there (in the page's own pixels, per second). */
 export function drift(el) {
@@ -402,9 +469,7 @@ export function float(el, dx, dy, was = el) {
   const d = drift(was), x = d.x + dx, y = d.y + dy;
   settle(was); settle(el);
   if (!el.animate || (Math.abs(x) < .3 && Math.abs(y) < .3 && Math.abs(d.vx) < 5 && Math.abs(d.vy) < 5)) return;
-  const { s, z } = softFor(Math.hypot(x, y)), k = z * 2 * Math.PI / s, w = 2 * Math.PI / s * Math.sqrt(1 - z * z);
-  const one = (a, v) => (t) => { const b = (v + k * a) / w, e = Math.exp(-k * t), c = Math.cos(w * t), n = Math.sin(w * t); return [e * (a * c + b * n), e * ((b * w - k * a) * c - (a * w + k * b) * n)]; };
-  const fx = one(x, d.vx), fy = one(y, d.vy), at = (t) => { const [px, vx] = fx(t), [py, vy] = fy(t); return { x: px, y: py, vx, vy }; };
+  const soft = softFor(Math.hypot(x, y)), fx = swing(soft, x, d.vx), fy = swing(soft, y, d.vy), at = (t) => { const [px, vx] = fx(t), [py, vy] = fy(t); return { x: px, y: py, vx, vy }; };
   const frames = Array.from({ length: 41 }, (_, i) => { const p = i < 40 ? at(i / 40) : { x: 0, y: 0 }; return { transform: `translate(${p.x.toFixed(2)}px, ${p.y.toFixed(2)}px)` }; });
   floats.set(el, { at, run: el.animate(frames, 1000) });
 }

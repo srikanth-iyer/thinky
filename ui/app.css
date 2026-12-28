@@ -2170,7 +2170,8 @@ html[data-motion="off"] .fading { display: none !important; }
 /* a glass look's small drops (liquid.js drops): drawn from the middle of a dot or a "+", while the real marks wait */
 .lq-drops { position: absolute; left: 50%; top: 50%; width: 1px; height: 1px; overflow: visible; pointer-events: none; fill: var(--bullet); }
 .q-mark > .lq-drops { fill: currentColor; }
-.bul.lq-held::after, .lq-held > svg:not(.lq-drops), .q-mark.lq-held::before, .q-mark.lq-held > i, i.lq-held { opacity: 0 !important; transition: none !important; }
+.bul.lq-held::after { background: none !important; } /* (only the dot: its ring stays) */
+.lq-held > svg:not(.lq-drops), .q-mark.lq-held::before, .q-mark.lq-held > i, i.lq-held { opacity: 0 !important; transition: none !important; }
 /* a box ticked: it gives a little, a drop fills it from the middle, and the tick is drawn; unticked, the drop drains */
 @media (prefers-reduced-motion: no-preference) {
   .todo.lq-tick { position: relative; overflow: hidden; animation: lq-give .85s var(--soft, ease); }

@@ -207,4 +207,63 @@ const menu = (page) => page.evaluate(() => /** @type {HTMLElement} */ (document.
     await browser.close();
   }
 }
+{
+  console.log('a fold moves every dot that shows (Dec 28: only the first 8 right under it did, and a turned one jumped)');
+  for (const [name, at, look] of /** @type {const} */ ([['laptop', {}, 'dew'], ['phone', PHONE, 'dewnight']])) {
+    write('pages/Folds.md', '- top\n' + Array.from({ length: 14 }, (_, i) => `\t- row ${i}\n${i % 3 ? '' : i === 6 ? '\t\t- deep a\n\t\t\t- deeper\n\t\t- deep b\n' : '\t  collapsed:: true\n\t\t- hidden\n'}`).join('') + '- after\n');
+    const { browser, page, errors } = await open({ ...at, look });
+    await page.evaluate(() => window.leanApp.rescan()); await go(page, '#/page/Folds'); await sleep(500);
+    const film = () => page.evaluate(async () => { // the page's first note folded or opened, frame by frame
+      const o = document.querySelector('.sheet .outline'), kids = () => [...o.querySelectorAll('.blk')].filter((d) => !(/** @type {HTMLElement} */ (d).hidden) && !/^(top|after)/.test(/** @type {HTMLElement} */ (d).innerText.trim()));
+      const ringed = () => kids().map((d) => d.querySelector('.bul')).filter((b) => b.parentElement.matches('.collapsed')), ring = (b) => parseFloat(getComputedStyle(b, '::after').boxShadow.match(/([\d.e+-]+)px$/)?.[1] ?? '0');
+      const shut = kids().length > 0, rings = [];
+      /** @type {HTMLElement} */ (o.querySelector('.has-kids > .fold')).click();
+      const all = kids().map((d) => d.querySelector('.bul')), held = all.filter((b) => b.matches('.lq-held')).length, t0 = performance.now();
+      const next = [...o.querySelectorAll('.blk')].find((d) => /^after/.test(/** @type {HTMLElement} */ (d).innerText.trim()));
+      let foot = 0, both = 0, over = -99;
+      while (performance.now() - t0 < 1500) {
+        await new Promise((ok) => requestAnimationFrame(ok)); const p = document.querySelector('.lq-drops path'); rings.push(ring(ringed()[0] ?? all[0]));
+        if (p) { const b = p.getBoundingClientRect().bottom; foot = Math.max(foot, b); over = Math.max(over, Math.round(b - next.getBoundingClientRect().top)); if (!document.querySelector('.lq-held')) both++; }
+      }
+      return { shut, dots: all.length, held, foot: Math.round(foot), over, last: Math.round(all.at(-1).getBoundingClientRect().bottom), both, first: rings[0], hop: Math.max(...rings.slice(1).map((r, i) => Math.abs(r - rings[i]))) };
+    });
+    const shut = await film(), opened = await film();
+    check(shut.shut && !opened.shut && shut.dots === 17 && shut.held === 17 && opened.held === 17, `${name}: all 17 dots take part, the deeper ones too, shutting and opening`, JSON.stringify([shut, opened]));
+    check(Math.abs(opened.foot - opened.last) < 14 && opened.over < 4 && shut.over < 4, `${name}: a drop comes down to the last of them, and in no frame onto the next note`, JSON.stringify([shut, opened]));
+    check(shut.first > 3 && opened.first < 1 && opened.hop < 2, `${name}: the ring round a folded one goes and comes with it, never at once`, JSON.stringify([shut, opened]));
+    check(!shut.both && !opened.both, `${name}: never a drop and the dot itself together (a darker flash)`, JSON.stringify([shut, opened]));
+    const turn = (second, wait) => page.evaluate(async ([second, wait]) => { // folds or opens the first note, then presses second on its way: how much of the drops' picture was somewhere else a frame later
+      const press = (q) => /** @type {HTMLElement} */ (document.querySelector(`.sheet .outline ${q} > .fold`)).click(), frame = () => new Promise((ok) => requestAnimationFrame(ok));
+      const ink = () => { // the heights on the screen where there is a drop, every 4 px
+        const at = new Set();
+        for (const p of document.querySelectorAll('.lq-drops path')) for (const d of p.getAttribute('d').split('M').slice(1)) { // (each closed curve of it)
+          const m = /** @type {any} */ (p).getScreenCTM(), ys = [...d.matchAll(/-?[\d.]+ (-?[\d.]+)/g)].map((n) => +n[1] * m.d + m.f);
+          for (let y = Math.min(...ys); y <= Math.max(...ys); y += 4) at.add(Math.round(y));
+        }
+        return [...at];
+      };
+      press('.has-kids'); await new Promise((ok) => setTimeout(ok, wait)); await frame();
+      const a = ink(), t = performance.now(); press(second); await frame(); const b = ink(), near = 30 + 1.8 * (performance.now() - t);
+      const lost = (x, y) => x.filter((v) => !y.some((w) => Math.abs(v - w) <= near)).length;
+      return { had: a.length, gone: lost(a, b), come: lost(b, a) };
+    }, [second, wait]);
+    for (const way of ['shutting', 'opening']) { // pressed again part way: every drop goes on from where it is
+      const s = await turn('.has-kids', 190);
+      check(s.had > 5 && s.gone + s.come === 0, `${name}: turned back while ${way}, every drop goes on from where it is`, JSON.stringify(s));
+      await sleep(1500);
+      if (way === 'shutting') await film();
+    }
+    // a note in it folded while the first still opens: the other dots go on to their places
+    await film();
+    const s = await turn('.has-kids ~ .has-kids', 200);
+    check(s.had > 5 && s.gone + s.come === 0, `${name}: a note in it folded meanwhile: the others' drops go on, and its own dot isn't there before its drop`, JSON.stringify(s));
+    await sleep(1500);
+    const left = await page.evaluate(() => [document.querySelectorAll('.lq-drops').length, document.querySelectorAll('.lq-held').length]);
+    check(!left[0] && !left[1] && errors.length === 0, `${name}: nothing left of it, no errors`, JSON.stringify([left, errors]));
+    await wear(page, 'thinky');
+    await page.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('.sheet .outline .has-kids > .fold')).click()); await sleep(60);
+    check(await page.evaluate(() => !document.querySelector('.lq-drops, .lq-held')), `${name}: another look: no drops`);
+    await browser.close();
+  }
+}
 if (failures()) process.exit(1);

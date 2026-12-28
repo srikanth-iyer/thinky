@@ -9,7 +9,7 @@ import { pickDate, caretRect, noteMenu, menu, formBox, confirmBox, slashChoices,
 import { keyOf, keyText } from './keys.js';
 import { hoverSpark, startPolish, startPicture, PICTURE_IN } from './polish.js';
 import { heightOf, keepPlace, motionOn, slide, slideRowList, rowsInMotion, springEase, lively, arrowNow, turnArrow, OPEN_MS, EASE, SLIDE_OPEN_MS, SLIDE_CLOSE_MS, SLIDE_EASE } from './dom.js';
-import { liquidOn, bud, sink, melt, fan, tick, spotFrom, float, drift, settle } from './liquid.js';
+import { liquidOn, bud, sink, melt, fan, tick, spotFrom, float, drift, settle, sameDot } from './liquid.js';
 // the clash screen loads when a clash first shows (Build 39: a faster start)
 const openClash = (...a) => import('./clash.js').then((m) => m.openClash(...a));
 
@@ -51,6 +51,8 @@ const easeRoom = (/** @type {RowEl} */ div, /** @type {string | undefined} */ ha
 };
 /** The room above a row right now: part way, while it still opens or closes. */
 const roomNow = (/** @type {RowEl} */ div) => (div.easing?.playState === 'running' ? getComputedStyle(div).getPropertyValue('--room') : div.room);
+/** The ring round a folded note's dot as it is now (it may be on its way): its shadow, or none. */
+const ringOf = (dot) => (dot ? getComputedStyle(dot, '::after').boxShadow : 'none');
 const folded = (t) => t.replace(/\ncollapsed:: false(?=\n|$)/, '') + '\ncollapsed:: true';
 const unfolded = (t) => t.replace(COLLAPSED_RE, '');
 // Logseq's note colours, named as it writes them (background-color:: yellow; "gray", not "grey")
@@ -2971,10 +2973,10 @@ export class Outline {
     this.stopEdit();
     // folding near the end of a page: the page stays where it is on the screen (dom.js keepPlace);
     // either way the notes under it slide open or shut (slideFold)
-    const shut = this.isCollapsed(i), kids = shut ? this.kidDots(i) : null;
+    const shut = this.isCollapsed(i), kids = shut ? this.kidDots(i) : null, dot = this.dotOf(i), was = liquidOn() ? ringOf(dot) : 'none';
     if (shut) keepPlace(this.el, () => this.slideFold(i, () => this.render()));
-    else this.slideFold(i, () => { this.render(); if (liquidOn()) this.pourFold(i, this.kidDots(i)); });
-    if (shut && liquidOn()) this.pourFold(i, kids, true);
+    else this.slideFold(i, () => { this.render(); if (liquidOn()) { sameDot(dot, this.dotOf(i)); this.pourFold(i, this.kidDots(i), was); } });
+    if (shut && liquidOn()) { sameDot(dot, this.dotOf(i)); this.pourFold(i, kids, was, true); }
     this.markDirty();
     this.keepSelShown();
     if (editing !== null && !this.hiddenSet().has(editing)) this.edit(editing);
@@ -2990,26 +2992,29 @@ export class Outline {
     return this.slideRows(i + 1, this.subtreeEnd(i), change); // the notes under i: i+1 … end-1
   }
 
-  /** The dots of the notes right under i that are on the screen, and where they are from its own (a glass look). */
+  /** The dots of all the notes showing under i, however deep, down to the screen's bottom edge, and where they are from its
+   *  own (a glass look). */
   kidDots(i) {
     const dot = liquidOn() ? this.dotOf(i) : null, out = [];
-    for (let j = i + 1, z = this.subtreeEnd(i); dot && j < z && out.length < 8; j++) {
-      const el = this.blocks[j].depth === this.blocks[i].depth + 1 ? this.dotOf(j) : null;
-      if (el && el.getBoundingClientRect().top < innerHeight) out.push({ ...spotFrom(dot, el), el });
+    for (let j = i + 1, z = this.subtreeEnd(i); dot && j < z; j++) {
+      const el = this.dotOf(j);
+      if (!el) continue; // (folded away, or a number)
+      if (el.getBoundingClientRect().top >= innerHeight) break; // (the rest is further down still)
+      out.push({ ...spotFrom(dot, el), el, ring: ringOf(el) });
     }
     return out;
   }
   /** A glass look: the dots under a note fall out of its own as it opens, and run back into it as it shuts, and the ring
-   *  that says "more in here" swells out of the dot or sinks in. */
-  pourFold(i, kids, back = false) {
+   *  that says "more in here" swells out of the dot or sinks in (was: as it is now, ringOf). */
+  pourFold(i, kids, was, back = false) {
     const dot = this.dotOf(i);
     if (!dot || !motionOn()) return;
     // (shutting: the last of the rows still on their way ends where the next note is by now)
-    const row = this.divs[i], last = back ? this.divs.slice(i + 1, this.subtreeEnd(i)).findLast((d) => d && !d.hidden) : null, foot = (d) => d?.getBoundingClientRect().bottom ?? 0;
-    fan(dot, kids, back, 0, back ? () => Math.max(foot(row), foot(last)) : null);
+    const row = this.divs[i], last = this.divs.slice(i + 1, this.subtreeEnd(i)).findLast((d) => d && !d.hidden), foot = (d) => d?.getBoundingClientRect().bottom ?? 0;
+    fan(dot, kids, back, 0, () => Math.max(foot(row), foot(last)));
     const turn = lively({ duration: SLIDE_OPEN_MS, easing: SLIDE_EASE }, 90);
     const none = '0 0 0 0 var(--bullet-ring)', ring = '0 0 0 4px var(--bullet-ring)';
-    dot.animate([{ boxShadow: back ? none : ring }, { boxShadow: back ? ring : none }], { ...turn, delay: back ? 140 : 0, fill: 'backwards', pseudoElement: '::after' });
+    dot.animate([{ boxShadow: was === 'none' ? none : was }, { boxShadow: back ? ring : none }], { ...turn, delay: back ? 140 : 0, fill: 'backwards', pseudoElement: '::after' });
   }
 
   /** The rows of notes lo … hi-1 that change() hides or shows slide shut or open, together, as one
