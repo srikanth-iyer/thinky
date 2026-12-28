@@ -91,7 +91,7 @@ Prefer hand-written, small code over dependencies. Current size (Build 31, agree
 - Page: `node dev/ui-tests/unit.mjs`, `npm run typecheck`, and `dev/ui-tests/run.sh [test…]` in a real browser (all of them
   after a change to `ui/`; `CONTRIBUTING.md` says what to install).
 - Phone rules, without a phone: `bash android/test/run.sh`, `python3 android/test/overlay_test.py`.
-- Every change of behaviour gets a test. A new browser test goes in `run.sh`'s list **and** in one of the six
+- Every change of behaviour gets a test. A new browser test goes in `run.sh`'s list **and** in one of the first six
   groups in `.github/workflows/build.yml`.
 
 ## Releases

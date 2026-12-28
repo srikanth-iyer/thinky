@@ -388,12 +388,12 @@ jobs:
           echo "::notice title=Rename check::Build 31 (open) → thinky as a one-click update (/P /R /UPDATE): one app in $newDir, restarted, the app data kept, the old entry, folder and shortcuts gone, the Start-menu$(if ($hadDesk) { ' and desktop' }) shortcut, links and shortcut key moved over; uninstalling leaves nothing"
 
   # The browser tests (dev/ui-tests: the app clicked through in Chromium against the dev server, a
-  # fresh sample notes folder for each test), in four groups on four machines at once. main signs only
-  # after all four pass. Read-only token, no secrets; nothing from here reaches `sign`.
+  # fresh sample notes folder for each test), in ten groups on ten machines at once. main signs only
+  # after all of them pass. Read-only token, no secrets; nothing from here reaches `sign`.
   ui-tests:
     runs-on: ubuntu-latest
     strategy:
-      # six groups of about 4.5 minutes of tests each (timed on GitHub, Nov 6), so they finish with the
+      # groups of about 4.5 minutes of tests each (timed on GitHub, Nov 6), so they finish with the
       # Windows build; every test runs and reports, even after a failure (his choice, Nov 6); t5_long,
       # the test most often hit by GitHub's slower machines, runs first in its group
       fail-fast: false
@@ -405,6 +405,10 @@ jobs:
           - t14_blockmenu t11_reading t15_pages t12_pictures t13_update t19_build34 t6_looks t16_find t26_build44 t36_audit t39_menu_move t44_dec21_springs t48_new_user t49_dec22_again t50_starling t51_relaxed_pace
           - t5_long t8_phone t15_nav t15_looks t15_search t10_safety t10_shortcuts t16_settings t34_review t40_build62 t42_dec1_motion t52_animation_review
           - t4_sync t13_tabs t3_pages t21_build37 t14_refs t1_editing t17_refedit t18_security t29_build48 t30_build50 t31_build51 t32_build52 t33_build54
+          - t53_sweep_phone # (the glitch sweep uses every processor of its machine: alone on it)
+          - t53_sweep_phone2
+          - t53_sweep_laptop
+          - t53_sweep_laptop2
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }

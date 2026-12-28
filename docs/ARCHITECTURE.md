@@ -224,7 +224,8 @@ locked keys themselves are secrets, never files in the repo).
 ### `dev/` — testing without Tauri
 `devserver` (`dev/src/main.rs`, hand-written HTTP) serves `ui/` and `POST /api/<cmd>` → the same
 `dispatch`. `cargo run -p devserver -- <vault> [port]` (default 8765). `dev/ui-tests/`: Playwright tests
-(smoke, then t1 onward, named after what they check), `run.sh` runs them all.
+(smoke, then t1 onward, named after what they check), `run.sh` runs them all. `film.mjs` and `glitch_sweep.mjs`: every look's
+movements filmed frame by frame and checked for glitches, and its screens compared with `approved/` (`docs/guide/build-and-release.md`).
 
 ### `web/` and `site/` — the website
 `site/` is the website as it is. `web/` builds its "Try thinky" demo: the real `ui/` with the core compiled to

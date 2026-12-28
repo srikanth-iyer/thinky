@@ -14,10 +14,10 @@ search `docs/guide/`.
   footer/placing/wheel, links between copies, size limits, which address an AI key may go to) have tests
   that need no Windows or Tauri: `sh src-tauri/pure_tests.sh` (`cargo test -p shell_pure_tests`, a small package in src-tauri/pure that builds those files as tests against outline_core alone; since audit finding 13, Nov 23, 2026, also `watch.rs`, whose inotify tests are the phone's file watcher's, run on Linux, and `android_capture.rs`); on Windows
   `cargo test -p lean-outliner` runs them with the rest.
-  CI (build.yml `ui-tests`, from Build 37): all of them on every build, in six groups on six machines (every group runs to the end, `fail-fast: false`; t5_long first in its group)
-  (Playwright 1.63.0 installed into /opt/npm-tools there, Pillow from pip); main signs only after all six
+  CI (build.yml `ui-tests`, from Build 37): all of them on every build, in ten groups on ten machines (every group runs to the end, `fail-fast: false`; t5_long first in its group)
+  (Playwright 1.63.0 installed into /opt/npm-tools there, Pillow from pip); main signs only after all ten
   pass, then it signs and publishes at once (the `release` environment has no reviewer since Nov 5, 2026 and
-  no wait since Nov 15, 2026, Build 49, he asked, and he confirmed it Nov 23: a push to main that passes is a release). A new test goes into run.sh's list AND one of the six groups.
+  no wait since Nov 15, 2026, Build 49, he asked, and he confirmed it Nov 23: a push to main that passes is a release). A new test goes into run.sh's list AND one of the first six groups (the last four are the glitch sweep's, alone on their machines).
   Page modules that load on their own (math.js, render.js; ai.js as on the phone, in a process of its own):
   `node dev/ui-tests/unit.mjs` (plain Node, no server; CI's `test` job and pr.yml).
   Type check of the page's JavaScript (since the outside review's item 1, Nov 21, 2026): `npm run typecheck`
@@ -30,6 +30,14 @@ search `docs/guide/`.
   (where an AI key may go), tests/last_vault.rs (where quick capture adds notes).
   UI: `dev/ui-tests/run.sh [test…]` (Playwright against the dev server, fresh sample vault per test,
   screenshots in `$UI_TEST_DIR/shots`; Playwright found by lib.mjs: the `PLAYWRIGHT` folder, else the project's own, else `/opt/npm-tools`).
+  The glitch sweep (`t53_sweep_phone`, `_phone2`, `_laptop` and `_laptop2`, all `glitch_sweep.mjs`; Dec 28, 2026, he asked): every look films its
+  folds, menus, search, Find, writing, tabs, pages, scrolling, the phone's menu by finger and a change of look on made-up notes, one drawn frame at a time on a
+  clock that stands still in between (`film.mjs`), and fails on jumps, blinks, dots that don't take part, a page edge that changes
+  colour and marks left behind. Its resting screens are compared with the pictures he approved (`approved/`, shrunk). A look or a
+  sample screen changed on purpose: `SWEEP=thatlook SWEEP_APPROVE=1 dev/ui-tests/run.sh t53_sweep_{phone,phone2,laptop,laptop2}`, show him
+  the new full-size ones (`$UI_TEST_DIR/shots`), and commit `approved/` only after his yes. What it allows and what it can't see is at
+  the top of `glitch_sweep.mjs`. A new movement in what it already does is covered as it is; a new
+  screen or action needs a line in `sweep()`.
   Run them all after UI changes; they catch CSP blocks too. Two copies of the project (git worktrees)
   can test at once with their own `UI_TEST_PORT` and `UI_TEST_DIR`. run.sh gives the dev server a fresh
   `LEAN_DATA_DIR` per test (safety copies). Pictures/safety: `tests/pictures.rs`, `tests/safety.rs`,
