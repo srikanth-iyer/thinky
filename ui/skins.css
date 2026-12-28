@@ -152,9 +152,9 @@
   --slide-ms: .5s; --shut-ms: .4s; --slide-ease: cubic-bezier(.5, .05, .15, .95);
   --arrive-ms: 0s; --arrive-ease: ease; --title-ms: 0s; --ring-ms: 0s; --halo: none;
   /* the window behind the page, the page's own sheet, and a light at its top (Starling); none in the others */
-  --font-ui: "IBM Plex Sans", system-ui, sans-serif; --frame-bg: var(--bg); --pane-bg: transparent; --pane-r: 0px; --pane-gap: 0px; --pane-iso: auto; --pane-clip: visible; --pane-wash: none;
+  --font-ui: "IBM Plex Sans", system-ui, sans-serif; --frame-bg: var(--bg); --pane-bg: transparent; --pane-r: 0px; --pane-gap: 0px; --pane-iso: auto; --pane-clip: visible;
   --sky-on: none; --sky-h: 0px; --sky: none; --sky-dots: none; --sky-fade: none; --today-ink: none; --today-fill: currentcolor; --bullet-live: var(--bullet);
-  --row-pad: 4px 8px; --icon-w: 1.8; --bar-lift: var(--bar-bg); --bar-fade: var(--bg); --bar-page: 0; --find-wash: transparent; --drawer-r: var(--side-r);
+  --row-pad: 4px 8px; --icon-w: 1.8; --bar-lift: var(--bar-bg); --bar-fade: var(--bg); --bar-page: 0; --drawer-r: var(--side-r);
   --field-hint: #757575; --btn-give: 1; --pins-line: 1px solid var(--line-soft); --pins-shadow: 0 8px 14px -12px rgba(0,0,0,.4); --sel-bar: 2px; --sel-r: var(--r-m); --cur-ring: 0 0 transparent; --callout-bar: 4px;
   --tbl-lines: collapse; --tbl-edge: 0; --tbl-r: 0; --tbl-clip: visible; --tbl-cell: 1px; --tbl-last: 1px; --tbl-pad: 4px 10px; --row-r: 0px; --row-out: 0px; --tick-gap: 2px;
   --seg-pad: 0px; --seg-r: 0px; --seg-line: 1px solid var(--line); --tab-line: 2px; --tab-on: var(--surface); --list-top: 0px; --title-ring-r: 0px; --title-ring-off: 2px; --ghost-gap: 0px; --note-pad: 4px 8px;
@@ -605,8 +605,7 @@ html[data-clear="off"][data-skin="dewnight"] { --glass: none; --backdrop: #0F161
   --today-fill: transparent;
 }
 [data-skin="starling"] {
-  --bg: #FFFFFF; --frame-bg: #EEF3FB; --drawer-bg: #F3F7FD; --find-wash: #FFFFFF; --surface: #FFFFFF; --surface-2: rgba(25, 103, 210, .07);
-  --pane-wash: none; /* (the pages white, the blue around them only: he asked, Dec 26) */
+  --bg: #FFFFFF; --frame-bg: #EEF3FB; --drawer-bg: #F3F7FD; --surface: #FFFFFF; --surface-2: rgba(25, 103, 210, .07);
   --sky: linear-gradient(100deg, transparent 30%, rgba(172, 135, 235, .5) 46.5%, rgba(49, 134, 255, .8) 61.5%, rgba(8, 137, 160, .8) 69.8%, rgba(255, 110, 72, .85) 73.5%, transparent 75.6%);
   --ink: #1F1F1F; --ink-soft: #45474D; --ink-faint: #5B6067;
   --line: #DDE4EE; --line-soft: #E8EDF5;
@@ -631,8 +630,7 @@ html[data-clear="off"][data-skin="dewnight"] { --glass: none; --backdrop: #0F161
   color-scheme: dark;
   --c-note: #8AB4F8; --c-tip: #6CC79A; --c-important: #C3A6F5; --c-warning: #E8A65C; --c-caution: #F08A80; --callout-tint: 14%;
   --hl-yellow: #FACC15; --hl-red: #F87171; --hl-pink: #F472B6; --hl-green: #4ADE80; --hl-blue: #60A5FA; --hl-purple: #C084FC; --hl-gray: #9CA3AF; --hl-tint: 24%;
-  --bg: #0D0E12; --frame-bg: #17181D; --drawer-bg: #17181D; --find-wash: #101C3A; --surface: #1F2025; --surface-2: rgba(174, 203, 250, .09);
-  --pane-wash: linear-gradient(#101C3A, rgba(16, 28, 58, 0));
+  --bg: #0D0E12; --frame-bg: #17181D; --drawer-bg: #17181D; --surface: #1F2025; --surface-2: rgba(174, 203, 250, .09);
   --sky: linear-gradient(100deg, transparent 30%, rgba(172, 135, 235, .4) 46.5%, rgba(78, 140, 255, .65) 61.5%, rgba(24, 178, 178, .65) 69.8%, rgba(255, 126, 92, .7) 73.5%, transparent 75.6%);
   --ink: #E7E6EA; --ink-soft: #B9BFC9; --ink-faint: #9BA2AD;
   --line: #2F3138; --line-soft: #23252B;
@@ -657,7 +655,7 @@ html[data-clear="off"][data-skin="dewnight"] { --glass: none; --backdrop: #0F161
   --sky-fade: linear-gradient(transparent 0, #000 22px, rgba(0,0,0,.8) 55%, transparent 92%); } }
 /* more contrast, or the system's own colours: no light, plain words, firm edges */
 @media (prefers-contrast: more), (forced-colors: active) {
-  [data-skin="starling"], [data-skin="starlingnight"] { --sky-on: none; --pane-wash: none; --find-wash: var(--bg); --today-fill: currentcolor; --today-ink: none; --ink-soft: var(--ink); --ink-faint: var(--ink); --line: var(--ink-soft); --pop-border: 1px solid var(--ink-soft); --dlg-border: 1px solid var(--ink-soft); --btn-border: 1px solid var(--ink-soft); }
+  [data-skin="starling"], [data-skin="starlingnight"] { --sky-on: none; --today-fill: currentcolor; --today-ink: none; --ink-soft: var(--ink); --ink-faint: var(--ink); --line: var(--ink-soft); --pop-border: 1px solid var(--ink-soft); --dlg-border: 1px solid var(--ink-soft); --btn-border: 1px solid var(--ink-soft); }
 }
 
 /* Settings → Look → Page links (this device only; App.applyTextStyle and boot.js set html[data-links]):

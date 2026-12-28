@@ -67,6 +67,9 @@ for (const [look, touch, scale] of /** @type {const} */ ([['starling', true, 1],
   const x = await page.evaluate(() => Math.round(innerWidth > 860 ? document.querySelector('.sheet').getBoundingClientRect().left + 1 : document.querySelector('#topbar [data-a="search"]').getBoundingClientRect().left)); // (a column with no word, dot or button in it that crosses the bar and the pinned parents)
   const column = async () => { const d = (await page.screenshot({ clip: { x, y: 0, width: 1, height: 130 } })).toString('base64'); return eye.evaluate(async (d) => { const i = new Image(); i.src = `data:image/png;base64,${d}`; await i.decode(); const g = new OffscreenCanvas(1, 130).getContext('2d'); g.drawImage(i, 0, 0); return [...g.getImageData(0, 0, 1, 130).data]; }, d); };
   await page.addStyleTag({ content: '.sheet, .pane::before { visibility: hidden !important; } .pins { visibility: visible; }' }); // (colours only: the words and dots that pass under are left out)
+  const top = await column(), plain = await page.evaluate(() => { const c = document.createElement('i'); c.style.color = 'var(--bg)'; document.body.append(c); const v = getComputedStyle(c).color.match(/\d+/g).map(Number); c.remove(); return v; });
+  const tint = Math.max(...Array.from({ length: 130 - (touch ? 0 : 60) }, (_, i) => (touch ? i : i + 60)).flatMap((y) => plain.map((v, k) => Math.abs(top[y * 4 + k] - v)))); // (a laptop: from under the window's own strip)
+  check(tint <= 1, `${at}: at the top only the dots, no tint (Dec 28: "remove it and just leave the dots")`, String(tint));
   const off = [];
   for (const y of [15, 40, 100, 150, 190, 250, 600]) {
     await page.evaluate((v) => { (innerWidth > 860 ? document.querySelector('#main') : document.scrollingElement).scrollTop = v; }, y); await sleep(500);
@@ -96,11 +99,11 @@ write('pages/Lit___in___Deep.md', Array.from({ length: 60 }, (_, i) => `- line $
       return [covered, ...out]; }, first);
     check(bad.length === 1 && bad[0] > 3, `phone, ${hash}: the bar is there as the first words come under it, not before`, bad.join(' '));
   }
-  // another look put on while the page is scrolled (night falls): the bar has the page's colour at once
+  // another look put on while the page is scrolled (night falls): the bar is there at once
   await page.evaluate(() => { window.leanApp.showSkin('thinky'); }); await sleep(300); await page.evaluate(() => scrollTo(0, 300)); await sleep(300);
   await page.evaluate(() => { window.leanApp.showSkin('starlingnight'); }); await sleep(300);
-  check(await page.evaluate(() => document.querySelector('#topbar').style.getPropertyValue('--bar-y')) === '300px', 'Starling night put on while the page is scrolled: the bar knows where it lies');
-  // Find's strip moves the page down: the wash still has no edge across the bar
+  check(await page.evaluate(() => document.querySelector('#topbar').classList.contains('lifted')), 'Starling night put on while the page is scrolled: the bar covers the words under it');
+  // Find's strip moves the page down: no edge across the bar
   await page.evaluate(() => { scrollTo(0, 0); window.leanApp.find.open(); }); const eye = await browser.newPage(), steps = [];
   for (const y of [0, 10, 25, 40, 120]) {
     await page.evaluate((v) => scrollTo(0, v), y); await sleep(450);

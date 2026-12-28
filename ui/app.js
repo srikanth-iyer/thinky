@@ -586,10 +586,6 @@ class App {
         const z = (p.el.offsetWidth ? p.el.getBoundingClientRect().width / p.el.offsetWidth : 1) || 1; // text size zooms the pane, not the top bar
         const stick = narrow ? top / z : -parseFloat(cs.paddingTop);
         for (const o of p.outlines) o.pinParents(top, stick, typing);
-        if (cs.getPropertyValue('--bar-page').trim() === '1') { // (Starling: they are the piece of page they lie on, app.css)
-          const at = (top - p.el.getBoundingClientRect().top) / z + (narrow ? $('#topbar').offsetHeight : p.el.scrollTop); // how far below the top of the page's wash
-          for (const o of p.outlines) if (!o.pins.hidden) o.pins.style.setProperty('--wash-at', `${-Math.min(at, 300)}px`);
-        }
         if (narrow) document.documentElement.classList.toggle('has-pins', p.outlines.some((o) => !o.pins.hidden)); // (the bar's fade goes under them)
         // a wide window: scrolling a note into view (typing, find) keeps it below the pinned rows
         if (!narrow) {
@@ -645,7 +641,6 @@ class App {
     const lit = !!pane.style.getPropertyValue('--sky-x') && parseFloat(pane.style.getPropertyValue('--sky-h')) > 0;
     const lifted = y > 4 && !(lit && head && head.getBoundingClientRect().top > top.offsetHeight);
     if (top.classList.contains('lifted') !== lifted) top.classList.toggle('lifted', lifted);
-    if (pane.style.getPropertyValue('--sky-x')) top.style.setProperty('--bar-y', `${Math.min(y, 600) - $('#findbar').offsetHeight}px`); // (the piece of the page's wash it lies on, app.css --wash-at; Find's strip moves the page down)
     const titled = !!title && title.getBoundingClientRect().bottom < top.offsetHeight;
     if (top.classList.contains('titled') !== titled) top.classList.toggle('titled', titled);
     const end = y + innerHeight >= document.documentElement.scrollHeight - 4;
@@ -2715,7 +2710,7 @@ class App {
     this.skinShown = true;
     wearMotion();
     relight();
-    if (this.started) { this.barScroll(); this.pinSoon(); } // (Starling's bar and pinned parents: which piece of the page they lie on)
+    if (this.started) { this.barScroll(); this.pinSoon(); } // (Starling's bar covers its light only once words come up to it)
     // the Android home-screen widgets and the "Add a note" pop-up follow the look (at every start and
     // look change; as #rrggbb, the colours as seen, which Android always reads: a look may use any
     // CSS colour, e.g. rgb() or color-mix(), and Android would fall back to its defaults for those)
