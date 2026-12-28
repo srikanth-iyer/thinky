@@ -591,6 +591,7 @@ a.tag .hash { display: var(--hash); }
 .todo {
   appearance: none; width: 16px; height: 16px; border: var(--check-border); border-radius: var(--check-radius);
   vertical-align: -2px; margin: 0 6px 0 0; cursor: pointer; display: inline-grid; place-content: center; background: var(--surface);
+  contain: layout; /* (it stands on the line by its own edge: ticked, it stood on its tick, and dropped 5px at once, Dec 28) */
 }
 .todo:checked { background: var(--check-on-bg); border-color: var(--accent); }
 .todo:checked::after { content: ""; width: 8px; height: 4px; border-left: 2px solid var(--check-tick); border-bottom: 2px solid var(--check-tick); transform: rotate(-45deg) translate(1px, -1px); }
@@ -2208,8 +2209,9 @@ html[data-motion="off"] .fading { display: none !important; }
   .set-tabs::before, .look-mode::before { content: ""; position: absolute; z-index: -1; position-anchor: --tab; left: anchor(left, 0px); right: anchor(right, 0px); top: anchor(top, 0px); bottom: anchor(bottom, 0px); border-radius: var(--r-pill); background: var(--accent); }
   .look-mode::before { border-radius: var(--r-l); background: var(--surface); box-shadow: 0 1px 2px rgba(0,0,0,.15); }
   @media (prefers-reduced-motion: no-preference) {
-    .set-tabs::before, .look-mode::before { transition: left var(--lag-l, .5s) var(--soft, ease), right var(--lag-r, .5s) var(--soft, ease); }
-    .set-tabs > .chip { transition: color .16s ease .05s; } .set-tabs > [aria-selected="true"] { transition: color .14s ease .05s; } /* (its words change as the highlight reaches them) */
+    /* ([data-go]: once another is picked. As Settings opened, it lay over the whole row and shrank to its tab, Dec 28) */
+    .set-tabs[data-go]::before, .look-mode[data-go]::before { transition: left var(--lag-l, .5s) var(--soft, ease), right var(--lag-r, .5s) var(--soft, ease); }
+    .set-tabs[data-go] > .chip { transition: color .16s ease .05s; } .set-tabs[data-go] > [aria-selected="true"] { transition: color .14s ease .05s; } /* (its words change as the highlight reaches them) */
     [data-go="right"] { --lag-l: .8s; } [data-go="left"] { --lag-r: .8s; }
   }
 } }
