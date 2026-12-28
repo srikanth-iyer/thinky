@@ -583,7 +583,7 @@ Build 71 (0.8.2, he asked Dec 27): Dew night's corner (`--backdrop`, #17383D to 
 t50_liquid); Starling without the foot strip (`#col::after`, `--foot*` are gone), and with `--bar-page` for what is held at the top (looks.md, t50_starling).
 Build 72 (0.8.3, he asked Dec 28): every dot in a fold (`kidDots`, liquid.js `fan`, `fanned`; looks.md, t50_liquid); Find keeps the page still (`Find.still`, `fresh(stay)`,
 `away`; ui.md, t11_reading); Starling night's `--pane-wash` is gone, and with it `--wash-at`, `--bar-y`, `--bar-off` and `--find-wash` (looks.md, t50_starling).
-After Build 72 (Dec 28): the glitch sweep (dev/ui-tests/glitch_sweep.mjs, film.mjs; build-and-release.md), and what it found: Dew's search cast a lighter shadow as it
+Also in Build 72 (he asked, Dec 28: "Release them together"): the glitch sweep (dev/ui-tests/glitch_sweep.mjs, film.mjs; build-and-release.md), and what it found: Dew's search cast a lighter shadow as it
 opened than at rest, so its shadow was suddenly deeper (app.css `.lq-lift > i`); on a phone the dimming behind the side menu was gone at once as the menu shut
 (app.css `body::after`, which now stays and fades both ways; the class `drawer-still` is gone); and past the last
 rows of a deep note a pinned parent went, came back and went again (editor.js `pinParents`, now place by place; t11_reading). Seen in its pictures: on a phone, slices of a note
@@ -592,4 +592,5 @@ Then (he asked, Dec 28: "Add them, then push") a to-do ticked, notes moved and m
 open one, so it dropped as it was ticked (app.css `.todo`, `contain: layout`); "Show older days" showed at the top of the empty page on the way to Journals and jumped down twice
 (app.js `journalsView`); a note swiped sideways jumped 12px as the swipe began to count (editor.js); in Starling the first day's date in Journals came, went and faded in again
 (app.js `arriving`); in Dew, as Settings opened, the tabs' highlight lay over the whole row
-and shrank to its tab (app.css `[data-go]`).
+and shrank to its tab (app.css `[data-go]`); and a swiped note that went past the screen's right edge made a phone's page wider and taller, so the "+" moved off its corner
+until the finger let go (`html.swiping`, editor.js and app.css).
