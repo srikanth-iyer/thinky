@@ -22,6 +22,11 @@ went up. Builds 35 to 40 still update to it (each release keeps a signature file
 - Find: opening it leaves the page where you were reading. On a phone the page went to its top, and each letter typed there moved it again. Opened again
   with the words of last time in it, it waits for Enter before it goes to them.
 - Starling night: no blue tint at the top of a page, only the small dots (he asked, Dec 28).
+- Fifteen glitches gone, found by a new test that films every look frame by frame (he asked, Dec 28: "Build the glitch sweep"):
+  - Every look: a box stays where it is as you tick it (it dropped 5 px); a note held at the top of a page no longer goes and comes back as you scroll past its last lines; "Show older days" no longer shows for a moment on the way to Journals; Find's bar, and what is held at the top under it, glide in and out instead of jumping; the mark on the note a menu is about fades; and the pages under Favourites and Recent glide to their new places.
+  - Every look, on a phone: a note you swipe follows your finger from the start (it jumped 12 px), the "+" stays in its corner meanwhile and as you drop one, and the page behind the side menu brightens softly as the menu closes. A day's arrow looks the same after a tap.
+  - Dew and Dew night: search opens with the shadow it keeps, and Settings opens with only its own tab lit. No line shows above the notes held at the top, or on a phone between the top bar and Find's.
+  - Starling and Starling night: the date on Journals fades in once, and on a phone Find's bar covers what is behind it.
 
 ## Build 71 · version 0.8.2 (December 2026)
 
