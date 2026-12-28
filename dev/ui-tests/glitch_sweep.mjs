@@ -1,6 +1,6 @@
 // The glitch sweep (Dec 28, he asked: "Build the glitch sweep", because he kept finding glitches that every test passed).
-// Every look, on a phone and a laptop, does what he does all day on a long page: folds notes, opens menus, uses Find, writes,
-// changes pages and tabs, scrolls. Each movement is filmed frame by frame (film.mjs), and the film is checked for what no
+// Every look, and one with colours of his own, on a phone and a laptop, does what he does all day on a long page: folds notes, opens
+// menus, uses Find, writes, moves notes and moves them in, ticks a to-do, opens Settings, changes pages and tabs, scrolls. Each movement is filmed frame by frame (film.mjs), and the film is checked for what no
 // look should ever do, so a new glitch is caught without a test of its own:
 //   jumps    something is suddenly somewhere else: one step far longer than those before and after it, or there and back in a few
 //            frames, or it stops half way and goes on; much of the screen changes in one frame (a list that shuts with no movement);
@@ -16,12 +16,13 @@
 // Allowed, as he asked for them or as they are meant: another page is there at once, after 4 empty frames at most (then what was on
 // the screen before may be anywhere, what is new may not), and so is what search finds; so are Find's bar and the rows held at the
 // top as it comes, notes that are marked, room for one line as he types, and a new look's colours; a glass look swells a fifth too
-// far, at most, and settles.
+// far, at most, and settles, and a drop fills the box that is ticked in it.
 // Not seen: glass on its own (its colour is only looked at behind the words of a menu or of search), shifts of 3 px and less,
 // marks fainter than a hair line, what lies under glass or a closing menu, a wrong colour on something that then leaves the screen,
-// what is there at once in a wrong colour and then turns right, the star that says a page is saved, dropped frames, a real phone's or
-// graphics card's own drawing, anything later than 0.9 s after all came to rest, and screens and actions not in sweep().
-// (Next, if it is to do more: Tab, ticking a to-do, moving or swiping a note, Settings, the page's own menu.)
+// what is there at once in a wrong colour and then turns right (a row as search goes from over it, too), one that isn't in a menu and
+// is far out of place in its last two frames, near an edge, a pulse so faint that a square changes by 5 of 255 or less, the star that
+// says a page is saved, dropped frames, a real phone's or graphics card's own drawing, the phone's keyboard, anything later than 0.9 s
+// after all came to rest, and screens and actions not in sweep(). (Next, if it is to do more: Settings' other tabs, the page's own menu.)
 // t53_sweep_phone, _phone2, _laptop and _laptop2 run it (the 2s: the looks the others leave), 3 to 4 minutes each.
 //   A look was changed on purpose: SWEEP=thatlook SWEEP_APPROVE=1 dev/ui-tests/run.sh t53_sweep_{phone,phone2,laptop,laptop2} makes its
 //   pictures again (full size in $UI_TEST_DIR/shots). They are his to approve: show him the full-size ones first.
@@ -38,6 +39,8 @@ const HERE = path.dirname(fileURLToPath(import.meta.url)), APPROVED = HERE + '/a
 
 // ---- the made-up notes: a long page, a page to go to, and three days
 function notes(vault) {
+  fs.mkdirSync(vault + '/logseq/looks'); // (the sample's folder for thinky's own things has that name)
+  fs.writeFileSync(vault + '/logseq/looks/plum.txt', 'name: Plum\nkind: day\nbackground: #FFF6F9\nmenu: #F7E1EA\nwords: #3A1730\nfaint words: #7F5870\nlines: #E9CBD8\nbuttons: #A3195B\nlinks: #6A1B9A\ntags: #EBD9F5\ntag words: #4F1C75\nhighlight: #FFE08A\n');
   const write = (rel, text) => fs.writeFileSync(`${vault}/${rel}`, text);
   fs.rmSync(vault + '/Diary', { recursive: true }); fs.mkdirSync(vault + '/Diary'); // (the sample's days are around the real today; the films' day is film.mjs DAY)
   write('Diary/June 17th, 2026.md', '- Reading [[The Patient Baker]] #reading\n\t- cold-proving is the key idea\n\t- a second sub-note\n- TODO email Rosa about the spice order\n- DONE submit market order\n');
@@ -70,9 +73,9 @@ const look = () => {
     const r = el.getBoundingClientRect();
     if (r.width < 3 || r.height < 3 || r.bottom <= 0 || r.right <= 0 || r.top >= H || r.left >= W) continue;
     // its name: its words, as a redrawn note is a new element with the same words; a mark's own number if it has none
-    const text = (words ? el.textContent : dot ? el.closest('.blk')?.textContent ?? '' : el.matches('textarea') ? 'the box written in' : '').trim().slice(0, 40);
+    const text = (words ? el.textContent : dot || el.matches('.todo') ? el.closest('.blk')?.textContent ?? '' : el.matches('textarea') ? 'the box written in' : '').trim().slice(0, 40);
     if (!text && !w.ids.has(el)) w.ids.set(el, w.nextId++);
-    let name = `${el.closest('.pop, #ac, .search-box') ? 'menu ' : el.closest('.pins') ? 'pinned ' : el.closest('#topbar, #histbar') ? 'bar ' : ''}${dot ? 'dot' : el.tagName.toLowerCase()} “${text || w.ids.get(el)}”`;
+    let name = `${el.closest('.pop, #ac, .search-box, #findbar') ? 'menu ' : el.closest('.pins') ? 'pinned ' : el.closest('#topbar, #histbar') ? 'bar ' : ''}${dot ? 'dot' : el.tagName.toLowerCase()} “${text || w.ids.get(el)}”`;
     same[name] = (same[name] ?? 0) + 1; if (same[name] > 1) name += ` (${same[name]})`;
     const shown = getComputedStyle(el).visibility === 'hidden' ? 0 : solid(el);
     const clear = !(drawer && el.closest('#topbar')) && r.x >= 0 && r.y >= 0 && r.right <= W && r.bottom <= H && !over.some(([e, o]) => !e.contains(el) && !(e.closest('.lq') && el.closest('.pop, .search-box')) && r.right > o.left - 16 && r.x < o.right + 16 && r.bottom > o.top - 16 && r.y < o.bottom + 16)
@@ -138,17 +141,17 @@ const torn = (p, q, by, x0, y0, y1) => {
 };
 
 /** The faults in a film: [words, frame]. again: a movement turned back on purpose; scrolls: the page was scrolled in it. */
-function faults(frames, { again, scrolls, glass, find, page, atOnce, grows, folds, worn, typed }) { // (atOnce: it marks notes, and a mark is there at once; find: its bar comes and goes at once, and the pinned rows with it; page: another page is there at once, his rule)
+function faults(frames, { again, scrolls, glass, find, page, atOnce, grows, folds, worn, typed, release = 0, asks = 1, fills }) { // (release: the frame in which the finger or the mouse lets go of a note: before and after are two movements; fills: the note whose box a drop fills, in a glass look; atOnce: it marks notes, and a mark is there at once; find: its bar comes and goes at once, and the pinned rows with it; page: another page is there at once, his rule)
   const out = [], names = new Set(frames.flatMap((f) => [...f.things.keys()])), rows = [1, 2].map((n) => frames[0].things.get(`div “plain row number ${n + 5}”`)?.y), line = rows[1] - rows[0]; // (typed: a line comes or goes, and those below make room at once)
   for (const name of names) {
     const parts = []; let on = null; // (while it is on the screen: usually one part)
-    frames.forEach((f, i) => { const e = f.things.get(name); if (e && e.shown > .02) { if (!on) parts.push(on = { from: i, e: [] }); on.e.push(e); } else on = null; });
+    frames.forEach((f, i) => { const e = f.things.get(name); if (i === release) on = null; if (e && e.shown > .02) { if (!on) parts.push(on = { from: i, e: [] }); on.e.push(e); } else on = null; });
     const inside = (r) => r.y > 0 && r.y + r.h < frames[0].h && r.x > 0; // (not one that went out of the screen and came in again)
-    const held = parts[0]?.e[0].held, going = scrolls && !held; // (what is scrolled is looked at as a whole, below)
-    if (parts.length > 1 && !again && !going && inside(parts[0].e.at(-1)) && inside(parts[1].e[0])) out.push([`blinks: ${name} goes away and comes back`, parts[1].from]);
+    const filled = glass && fills && name.includes(fills), held = parts[0]?.e[0].held, going = scrolls && !held; // (what is scrolled is looked at as a whole, below)
+    if (parts.length > 1 && parts[1].from > parts[0].from + parts[0].e.length && !again && !going && inside(parts[0].e.at(-1)) && inside(parts[1].e[0])) out.push([`blinks: ${name} goes away and comes back`, parts[1].from]);
     const outer = (r, s, side) => !inside(r) || r[side] < 1.5 * Math.abs(s) || (side === 'y' && r.y + r.h > frames[0].h - 1.5 * Math.abs(s)); // (that near the edge, for its speed)
     const came = (r, s, next, side) => outer(r, s, side) && (again || (next * s > 0 && Math.abs(next) > Math.abs(s) / 5)), goes = (r, s, side) => outer(r, s, side) && !name.startsWith('menu'); // (it may have come from outside the screen: then it is still on its way; or it leaves. No menu does)
-    if (parts.length === 1 && parts[0].from && parts[0].from + parts[0].e.length < frames.length && !again && !scrolls && inside(parts[0].e[0]) && inside(parts[0].e.at(-1)) && parts[0].e.some((r) => r.shown > .3)) out.push([`blinks: ${name} comes, and is gone again`, parts[0].from]);
+    if (parts.length === 1 && parts[0].from > release && parts[0].from + parts[0].e.length < frames.length && !again && !scrolls && inside(parts[0].e[0]) && inside(parts[0].e.at(-1)) && parts[0].e.some((r) => r.shown > .3)) out.push([`blinks: ${name} comes, and is gone again`, parts[0].from]);
     for (const { from, e } of parts) {
       if (!going) for (const side of ['x', 'y']) for (let i = 1; i < e.length; i++) { // whatever is going on: somewhere else for a frame or a few
         const d = e[i][side] - e[i - 1][side], k = [1, 2, 3, 4].find((k) => i + k < e.length && Math.abs(e[i + k][side] - e[i - 1][side]) < 1);
@@ -165,11 +168,16 @@ function faults(frames, { again, scrolls, glass, find, page, atOnce, grows, fold
         const [far, at] = outAndBack(v);
         if (far > 3 + (glass ? .2 * Math.abs(v.at(-1) - v[0]) : 0) && !again) out.push([`jumps: ${name} goes ${Math.round(far)} px ${side === 'x' ? 'sideways' : 'up or down'} and back`, from + at]);
       }
+      // its colour is at once further off than before and after, whatever else goes on (the page brightens as search goes, say)
+      if (!again && !scrolls && !filled && !worn && !e.some((r) => r.out || r.pressed)) for (const c of [0, 1, 2]) {
+        const v = e.filter((r) => r.colour).map((r) => r.colour[c]), [far, at] = outAndBack(v), step = v.slice(1).map((x, i) => Math.abs(x - v[i]));
+        if (far > (page || atOnce || e[0].w * e[0].h < 400 ? 20 : name === 'the whole screen' ? 4 : 8) && [step.slice(0, at), step.slice(at)].every((s) => Math.max(...s) > .7 * far)) { out.push([`blinks: ${name} is another colour by ${far.toFixed(1)} for a while`, from + at]); break; }
+      }
       const [fade, at] = outAndBack(e.map((r) => r.shown));
       if (fade > .1 && !again && !going && !e.some((r) => r.pressed)) out.push([`blinks: ${name} fades and comes back`, from + at]);
       // its colour, steady, is suddenly another one and soon what it was again, or the other way round. (Gliding there and back is
       // no blink: the page dims, then glass slides over it. A dot that a drop stands in for isn't there to look at)
-      if (!again && !scrolls && !(worn && name !== 'the whole screen') && !e.some((r) => r.out || r.pressed)) for (const [way, c] of [1, -1].flatMap((d) => [0, 1, 2].map((c) => /** @type {const} */ ([d, c])))) {
+      if (!again && !scrolls && !filled && !(worn && name !== 'the whole screen') && !e.some((r) => r.out || r.pressed)) for (const [way, c] of [1, -1].flatMap((d) => [0, 1, 2].map((c) => /** @type {const} */ ([d, c])))) {
         const r = way > 0 ? e : e.toReversed(), v = r.map((x) => (x.colour ? x.colour[c] : NaN)), size = r[0].size ?? r[0].w * r[0].h;
         const k = v.findIndex((x, i) => {
           if (!i) return false;
@@ -189,9 +197,9 @@ function faults(frames, { again, scrolls, glass, find, page, atOnce, grows, fold
     const a = frames[i - 1].things.get(n), b = frames[i].things.get(n), d = a?.spot && b?.spot && a.out !== b.out && a.shown > .9 && b.shown > .9 ? Math.max(...a.spot.map((v, c) => Math.abs(v - b.spot[c]))) : 0;
     if (d > 15) { out.push([`unlike: ${n} is there at once, or gone, as a drop takes over`, i]); break; }
   }
-  if (page) { // another page is there at once: not after a while of nothing
+  if (page) { // another page is there at once: not after a while of nothing (each time it asks its server for something takes the films 3 frames; asks: how often)
     const many = frames.map((f) => [...f.things.values()].filter((r) => !r.held && r.shown > .5).length), least = Math.min(many[0], many.at(-1)) / 2, empty = many.filter((n) => n < least).length;
-    if (empty > 4) out.push([`blinks: the page is empty for ${empty} frames`, many.findIndex((n) => n < least)]);
+    if (empty > 1 + 3 * asks) out.push([`blinks: the page is empty for ${empty} frames`, many.findIndex((n) => n < least)]);
   }
   if (!scrolls && !page && !find && !atOnce) { // a whole part of the screen changes in one frame, and hardly before or after: something moved by nothing at all
     const c = frames.map((f) => f.changed ?? 0), near = (i) => Math.max(0, ...c.slice(Math.max(0, i - 6), i), ...c.slice(i + 1, i + 7));
@@ -231,6 +239,7 @@ function selfCheck() {
     ['one that goes too far and comes back', film((i) => ({ y: 100 + 20 * Math.sin(Math.PI * i / 39) })), 'jumps'],
     ['one that is gone for two frames', film((i) => ({ gone: i === 9 || i === 10 })), 'blinks'],
     ['one that is another colour for four frames', film((i) => ({ colour: [i > 8 && i < 13 ? 176 : 200, 200, 200] })), 'blinks'],
+    ['one that is another colour for three frames, while the page brightens', film((i) => ({ colour: [i > 1 && i < 5 ? 120 : Math.min(230, 200 + 4 * i), 200, 200] })), 'blinks'],
     ['one that is another colour for half a second', film((i) => ({ colour: [i > 5 && i < 34 ? 176 : 200, 200, 200] })), 'blinks'],
     ['one that comes for three frames', film((i) => ({ gone: i < 9 || i > 11 })), 'blinks'],
     ['one that is out of place for its first two frames', film((i) => ({ gone: i < 9, y: i < 11 ? 320 : 200 })), 'jumps'],
@@ -251,12 +260,13 @@ async function sweep(st, id) {
   // looks at the page once in every frame, after everything has moved and before it is painted (a change of size is told then):
   // asked between two frames, the page would sometimes answer with what the next one will be
   await p.ev(`() => {
-    const s = new CSSStyleSheet(); s.replaceSync('* { caret-color: transparent !important; } .saved-mark::before { animation: none !important; }'); document.adoptedStyleSheets.push(s); // (the caret blinks for ever; the star that says a page is saved comes when the saving is done)
+    const s = new CSSStyleSheet(); s.replaceSync('* { caret-color: transparent !important; } .saved-mark::before { animation: none !important; } .path { color: transparent !important; height: 2.4em; overflow: hidden; }'); document.adoptedStyleSheets.push(s); // (the caret blinks for ever; the star that says a page is saved comes when the saving is done; the folder's place is another one on each machine)
     const look = ${look}, probe = document.documentElement.appendChild(document.createElement('div'));
     probe.style.cssText = 'position: fixed; left: 0; top: 0; height: 0; width: 1px; visibility: hidden';
     new ResizeObserver(() => { if (window.filming) window.seen = { things: look(), left: document.querySelector('#main').getBoundingClientRect().left, top: Math.max(...[...document.querySelectorAll('#topbar, #histbar, .pins-in')].map((e) => e.getBoundingClientRect().bottom)), scroll: (document.querySelector('#main').scrollHeight > document.querySelector('#main').clientHeight + 1 ? document.querySelector('#main') : document.scrollingElement).scrollTop }; }).observe(probe);
     const tick = () => { if (window.filming) probe.style.width = (probe.offsetWidth % 2) + 1 + 'px'; requestAnimationFrame(tick); }; tick();
   }`);
+  if (id.startsWith('own-')) await p.ev((l) => /** @type {any} */ (window).leanApp.setSkin(l), id); // (not known before the folder is open)
   await p.run(4700); // (Starling's light runs in as a page opens, 3 s, and then drifts to its place, 1.5 s)
   const glass = await p.ev(() => getComputedStyle(document.documentElement).getPropertyValue('--liquid').trim() === '1'); // (the glass looks swell a little too far and settle: he asked, Dec 26)
   const at = (q) => p.ev((q) => { const r = [...document.querySelectorAll(q)].find((x) => x.getClientRects().length).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, q);
@@ -268,7 +278,7 @@ async function sweep(st, id) {
     await p.ev((x, y) => { /** @type {any} */ (window).pressed = document.elementFromPoint(x, y)?.closest('button, a'); }, x, y); // (it shows that it is pressed: no blink)
     if (phone) { touch('touchStart', [{ x, y }]); touch('touchEnd', []); } else for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) mouse(type, x, y);
   };
-  const key = async (k, code, text) => { for (const type of ['keyDown', 'keyUp']) p.send('Input.dispatchKeyEvent', { type, key: k, code: k, windowsVirtualKeyCode: code, ...(text && type === 'keyDown' ? { text } : {}) }); };
+  const key = async (k, code, text, modifiers = 0) => { for (const type of ['keyDown', 'keyUp']) p.send('Input.dispatchKeyEvent', { type, key: k, code: k, windowsVirtualKeyCode: code, modifiers, ...(text && type === 'keyDown' ? { text } : {}) }); };
   const escape = () => key('Escape', 27);
   const rest = async () => { if (!phone) mouse('mouseMoved', 1170, 400); await p.run(900); }; // (the mouse out of the way: what it lies on looks different)
   const scrolled = (y) => p.ev((ph, y) => { (ph ? document.scrollingElement : document.querySelector('#main')).scrollTop = y; }, phone, y);
@@ -296,8 +306,10 @@ async function sweep(st, id) {
     const bad = faults(frames, { glass, again: false, scrolls: false, ...how });
     if (still < 24) bad.push(['left: it never comes to rest', frames.length - 1]);
     else { // (half a second later it is still so: what stays for a while and then goes isn't rest)
-      await p.run(510); const d = differ(px, pixels(await p.step(true)));
-      if (d) bad.push([`left: it was at rest, and changes again: ${d}`, frames.length - 1]);
+      for (let k = 0, was = shots.at(-1), shot; k < 10; k++, was = shot) {
+        shot = await p.step(true, 51); const d = shot.equals(was) ? '' : differ(px, pixels(shot));
+        if (d) { bad.push([`left: it was at rest, and changes again: ${d}`, frames.length - 1]); break; }
+      }
     }
     told(what, bad, shots);
     return { first: frames[0].px, last: frames.at(-1).px, shots, frames: frames.length - still };
@@ -310,7 +322,7 @@ async function sweep(st, id) {
   };
   /** Opens something and shuts it again: two films, and the screen is as it was. */
   const pair = async (what, open, shut, how = {}) => {
-    if (how.warm) for (const f of [open, shut]) { await f(); await p.run(1500); } // (once before: what is pressed keeps the colour of a thing pointed at, and a page gone back from leaves an arrow to it)
+    if (how.warm) for (const f of [open, shut]) { await f(); await p.run(how.later ?? 1500); } // (once before: what is pressed keeps the colour of a thing pointed at, and a page gone back from leaves an arrow to it)
     const a = await film(what, open, how);
     if (how.picture) screens.push([how.picture, a.last]);
     const b = await film(what + ', back', shut, { ...how, each: how.eachBack ?? how.each });
@@ -319,13 +331,14 @@ async function sweep(st, id) {
     told(what + ', and all as it was', d ? [[`left: ${d}`, b.shots.length - 1]] : [], b.shots, a.shots[0]);
   };
 
-  /** A finger that goes sideways from x, by px in each frame, and lets go. */
-  const swipe = (x, by) => (i) => (i < 22 ? p.ev((x, i) => {
-    const w = /** @type {any} */ (window), t = w.finger = i === 1 ? document.elementFromPoint(x, 500) : w.finger, at = [new Touch({ identifier: 1, target: t, clientX: x, clientY: 500 })];
+  /** A finger that goes sideways from x, by px in each frame, and lets go: at y, or on the note that says q. */
+  const swipe = (x, by, y = 500, q = '') => (i) => (i < 22 ? p.ev((x, i, y, q) => {
+    const w = /** @type {any} */ (window), row = [...document.querySelectorAll('.blk > .bc')].find((e) => e.textContent === q)?.getBoundingClientRect(); if (row) y = row.y + 9;
+    const t = w.finger = i === 1 ? document.elementFromPoint(x, y) : w.finger, at = [new Touch({ identifier: 1, target: t, clientX: x, clientY: y })];
     const e = new TouchEvent(i === 1 ? 'touchstart' : i === 21 ? 'touchend' : 'touchmove', { bubbles: true, cancelable: true, touches: i === 21 ? [] : at, targetTouches: i === 21 ? [] : at, changedTouches: at });
     Object.defineProperty(e, 'timeStamp', { value: performance.now() }); // (the film's clock: the browser would put the real time on it, and how fast a finger goes is worked out from that)
     t.dispatchEvent(e);
-  }, x + by * i, i) : null);
+  }, x + by * i, i, y, q) : null);
 
   const arrow = '.has-kids > .fold', picture = async (what) => { screens.push([what, pixels(await p.step(true))]); };
   await picture('page');
@@ -363,6 +376,23 @@ async function sweep(st, id) {
   screens.push(['list', list.last]);
   await escape(); await p.run(300); await escape();
   await rest();
+  const third = 'plain row number 3', where = (q, part) => p.ev((q, part) => { const e = [...document.querySelectorAll('.blk > .bc')].find((e) => e.textContent === q), r = (part ? e.parentElement.querySelector(part) : e).getBoundingClientRect(); return [r.x + (part ? r.width / 2 : 30), r.y + r.height / 2, r.height / 2]; }, q, part);
+  await press(await where(third)); await p.run(900);
+  const ALT = 1, SHIFT = 8;
+  await pair('a note moves down', () => key('ArrowDown', 40, '', ALT + SHIFT), () => key('ArrowUp', 38, '', ALT + SHIFT)); // (past one with notes under it)
+  if (!phone) await pair('a note moves in', () => key('Tab', 9), () => key('Tab', 9, '', SHIFT));
+  await escape(); await p.run(300); await escape(); await rest();
+  if (phone) await pair('a note moves in, by a finger', async () => {}, async () => {}, { each: swipe(100, 5, 0, third), eachBack: swipe(260, -5, 0, third), release: 21, atOnce: true, later: 9000 }); // (later: it says so, with Undo, for a while)
+  else {
+    const drag = (past) => { let from, to; return async (i) => { // (by its dot)
+      if (i === 1) { from = await where(third, '.bul'); to = await where(past); mouse('mouseMoved', from[0], from[1]); mouse('mousePressed', from[0], from[1]); }
+      else if (i < 24) p.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: from[0], y: from[1] + (to[1] + to[2] - 3 - from[1]) * Math.min(1, (i - 1) / 18), button: 'left', buttons: 1 });
+      else if (i === 24) mouse('mouseReleased', from[0], to[1] + to[2] - 3);
+      else if (i === 25) mouse('mouseMoved', 1170, 400); // (out of the way: a dot that is pointed at looks different)
+    }; };
+    await pair('a note is dragged', async () => {}, async () => {}, { each: drag('plain row number 6'), eachBack: drag('plain row number 2'), release: 24, later: 9000 });
+  }
+  await rest();
   if (!phone) { // two tabs
     await p.ev(() => /** @type {any} */ (window).leanApp.tabs.open('#/page/Sourdough%20Bread')); await p.run(1200);
     const other = () => p.ev(() => { const e = document.querySelector('#histbar .tab:not(.cur)'), r = e.getBoundingClientRect(); for (const t of ['pointerdown', 'pointerup', 'click']) e.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, clientX: r.x + 40, clientY: r.y + 9, pointerId: 1, isPrimary: true })); }); // (a real press of a tab stops the films' clock)
@@ -378,6 +408,9 @@ async function sweep(st, id) {
   if (phone) await pair('the side menu', () => press('#topbar [data-a="menu"]'), () => press([375, 500]), { picture: 'side', warm: true });
   else await pair('the sidebar', () => press('#histbar [data-a="side"]'), () => press('[data-a="side"]'), { warm: true });
   if (phone) await pair('the side menu, by a finger', async () => {}, async () => {}, { each: swipe(4, 14), eachBack: swipe(270, -14) });
+  const tick = () => p.ev(() => /** @type {HTMLElement} */ (document.querySelector('.sheet.day.today .todo')).click()); // (a real press of a box to tick stops the films' clock, like that of a tab)
+  await pair('a to-do is ticked', tick, tick, { warm: true, fills: 'email Rosa' });
+  await pair('Settings', () => p.ev(() => { location.hash = '#/settings'; }), () => p.ev(() => history.back()), { picture: 'settings', warm: true, page: true, asks: 2, later: 4700 });
   const wear = (l) => () => p.ev((l) => /** @type {any} */ (window).leanApp.setSkin(l), l);
   await pair('another look', wear(id === 'night' ? 'thinky' : 'night'), wear(id), { page: true, worn: true, later: 4700 }); // (Starling's light runs in anew)
 
@@ -412,9 +445,9 @@ function compare(id, screens) {
 }
 
 // ---- the work, shared out over the computer's processors: each part has notes, a server and a browser of its own
-const LOOKS = [...fs.readFileSync(HERE + '/../../ui/app.js', 'utf8').matchAll(/^ {2}\{ id: '(\w+)'/gm)].map((m) => m[1]); // (app.js SKINS)
+const LOOKS = [...fs.readFileSync(HERE + '/../../ui/app.js', 'utf8').matchAll(/^ {2}\{ id: '(\w+)'/gm)].map((m) => m[1]).concat('own-plum.txt'); // (app.js SKINS; and one of the kind he makes himself: notes())
 const half = process.env.SWEEP_HALF; // (0 or 1: every other look, so that two machines can share them)
-if (!LOOKS.length) throw new Error('no looks found in app.js');
+if (LOOKS.length < 2) throw new Error('no looks found in app.js');
 for (const l of process.env.SWEEP?.split(',') ?? []) if (!LOOKS.includes(l)) throw new Error(`no look is called ${l}: ${LOOKS.join(', ')}`);
 const jobs = (process.env.SWEEP?.split(',') ?? LOOKS).filter((id) => !half || LOOKS.indexOf(id) % 2 === +half);
 if (!process.env.SWEEP_PART) {

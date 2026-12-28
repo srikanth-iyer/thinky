@@ -60,7 +60,7 @@ export async function studio() {
     root.on('Target.receivedMessageFromTarget', hear);
     let last = '', at = ''; // (what was asked of the browser last, for when it stops)
     /** Nothing came for 20 s. A page that still answers waits for a browser that stopped drawing: that look may be filmed again. (Always
-     *  after a real press of a tab, which these films don't make; else once in about 25 looks.) One that
+     *  after a real press of a tab or of a box to tick, which these films don't make; else once in about 25 looks.) One that
      *  doesn't answer hangs: that is thinky's fault, and so is what was found before. */
     const stopped = async () => {
       const where = `${at}, after ${last}`;

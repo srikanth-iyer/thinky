@@ -588,3 +588,8 @@ opened than at rest, so its shadow was suddenly deeper (app.css `.lq-lift > i`);
 (app.css `body::after`, which now stays and fades both ways; the class `drawer-still` is gone); and past the last
 rows of a deep note a pinned parent went, came back and went again (editor.js `pinParents`, now place by place; t11_reading). Seen in its pictures: on a phone, slices of a note
 showed above and below Find's box in the looks whose bar is the page's own colour (Starling's two; app.css `--bar-page`).
+Then (he asked, Dec 28: "Add them, then push") a to-do ticked, notes moved and moved in, Settings, and a look with his own colours. Found by them: a ticked box stood 5px lower than an
+open one, so it dropped as it was ticked (app.css `.todo`, `contain: layout`); "Show older days" showed at the top of the empty page on the way to Journals and jumped down twice
+(app.js `journalsView`); a note swiped sideways jumped 12px as the swipe began to count (editor.js); in Starling the first day's date in Journals came, went and faded in again
+(app.js `arriving`); in Dew, as Settings opened, the tabs' highlight lay over the whole row
+and shrank to its tab (app.css `[data-go]`).

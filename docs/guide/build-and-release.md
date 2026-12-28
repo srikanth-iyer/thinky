@@ -31,7 +31,7 @@ search `docs/guide/`.
   UI: `dev/ui-tests/run.sh [test…]` (Playwright against the dev server, fresh sample vault per test,
   screenshots in `$UI_TEST_DIR/shots`; Playwright found by lib.mjs: the `PLAYWRIGHT` folder, else the project's own, else `/opt/npm-tools`).
   The glitch sweep (`t53_sweep_phone`, `_phone2`, `_laptop` and `_laptop2`, all `glitch_sweep.mjs`; Dec 28, 2026, he asked): every look films its
-  folds, menus, search, Find, writing, tabs, pages, scrolling, the phone's menu by finger and a change of look on made-up notes, one drawn frame at a time on a
+  folds, menus, search, Find, writing, moving a note (up, down, in, by its dot or a finger), a to-do ticked, tabs, pages, Settings, scrolling, the phone's menu by finger and a change of look on made-up notes (one more "look" is a colours file like his own), one drawn frame at a time on a
   clock that stands still in between (`film.mjs`), and fails on jumps, blinks, dots that don't take part, a page edge that changes
   colour and marks left behind. Its resting screens are compared with the pictures he approved (`approved/`, shrunk). A look or a
   sample screen changed on purpose: `SWEEP=thatlook SWEEP_APPROVE=1 dev/ui-tests/run.sh t53_sweep_{phone,phone2,laptop,laptop2}`, show him
