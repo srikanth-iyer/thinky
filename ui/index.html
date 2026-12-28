@@ -2,7 +2,9 @@
 <html lang="en" data-skin="thinky">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <!-- (minimum-scale: without it a phone lays the page out wider and taller as soon as something goes past its right edge, as a note
+       swiped or dropped does, and the "+" and the messages at the bottom leave their place for that long: Dec 28) -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <title>thinky</title>
   <link rel="icon" href="brand/icon-small.svg">
   <script src="boot.js"></script>

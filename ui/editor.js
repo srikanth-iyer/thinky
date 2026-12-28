@@ -893,7 +893,7 @@ export class Outline {
     // from there opens the menu (app.js), and Android's Back gesture owns the very edge.
     let sw = null;
     this.el.addEventListener('touchstart', (e) => {
-      sw = null;
+      swipeEnd(true); // (a second finger: the row it left on its way goes back)
       const t = e.touches[0];
       const blk = /** @type {HTMLElement} */ (/** @type {Element} */ (e.target).closest('.blk'));
       // only on a note's words (not its dot or the margin), never from the edge. Build 39 (he asked, Nov 9, as in
@@ -913,7 +913,6 @@ export class Outline {
         if (sw.typing && Date.now() - sw.t0 > 350) { sw = null; return; } // (held first: choosing words in the box)
         if (Math.abs(dx) < 14 || Math.abs(dx) < Math.abs(dy) * 1.6) return;
         sw.on = true; sw.from = Math.abs(dx);
-        clearTimeout(this.swipeT); document.documentElement.classList.add('swiping');
       }
       sw.dx = dx; sw.dy = dy;
       if (Math.abs(dy) > 24) { swipeEnd(true); return; } // the finger went on up or down: scrolling after all
@@ -938,7 +937,6 @@ export class Outline {
         if (Math.abs(tx) >= 0.5 && motionOn() && blk.animate) /** @type {any} */ (blk).springBack = blk.animate([{ translate: `${tx}px 0` }, { translate: '0px 0' }], springEase(0, { duration: 150, easing: 'ease' }));
       };
       if (!on) { back(); return; }
-      this.swipeT = setTimeout(() => document.documentElement.classList.remove('swiping'), 1500); // (once the row is in its place)
       this.swipedAt = Date.now(); // the touch that ends a swipe doesn't start editing
       const scrolled = Math.abs(scrollY + (this.el.closest('.pane')?.scrollTop ?? 0) - sy) > 4;
       this.glidePrep = () => { blk.style.translate = ''; }; // (a move below: glide() undoes the translate after measuring)
