@@ -1509,17 +1509,20 @@ body.fav-dragging, body.fav-dragging * { cursor: grabbing !important; }
     transform: translateX(calc(-100% - 48px)); visibility: hidden; transition: transform var(--slide-ms) var(--slide-ease), visibility 0s linear var(--slide-ms);
   }
   body.drawer #side { transform: none; visibility: visible; transition: transform var(--slide-ms) var(--slide-ease); }
-  body.drawer::after { content: ""; position: fixed; inset: var(--topbar-h) 0 0 0; z-index: 44; background: var(--drawer-dim); }
-  /* (the dimming fades in with the drawer instead of appearing at once, Nov 27) */
-  @media (prefers-reduced-motion: no-preference) { body.drawer::after { animation: pop-in var(--slide-ms) var(--slide-ease); } }
+  body::after { content: ""; position: fixed; inset: var(--topbar-h) 0 0 0; z-index: 44; background: var(--drawer-dim); opacity: 0; visibility: hidden; pointer-events: none; }
+  body.drawer::after { opacity: 1; visibility: visible; pointer-events: auto; }
+  /* (the dimming comes and goes with the drawer: until Dec 28 it was gone at once as the drawer shut) */
+  @media (prefers-reduced-motion: no-preference) {
+    body::after { transition: opacity var(--slide-ms) var(--slide-ease), visibility 0s linear var(--slide-ms); }
+    body.drawer::after { transition: opacity var(--slide-ms) var(--slide-ease); }
+  }
   body.drawer #topbar { z-index: 46; }
   body.drawer #topbar [data-a="menu"] { background: var(--accent-tint); color: var(--ink); }
   /* Dec 21: while a finger has the menu, and while it settles after (app.js drawerEnd, a spring), it is drawn
      where the finger put it (app.js drawAt) and the page dims as much as it's open (--drawer-p) */
   body.drawer-drag #side { visibility: visible; transition: none; will-change: transform; }
-  body.drawer-drag::after { --drawer-p: inherit; content: ""; position: fixed; inset: var(--topbar-h) 0 0 0; z-index: 44; background: var(--drawer-dim); opacity: var(--drawer-p, 0); animation: none !important; pointer-events: none; }
+  body.drawer-drag::after { --drawer-p: inherit; opacity: var(--drawer-p, 0); visibility: visible; transition: none; pointer-events: none; }
   body.drawer.drawer-drag::after { pointer-events: auto; } /* (settling open: a tap on the dimmed page still lands on the dimming) */
-  body.drawer-still::after { animation: none !important; } /* (opened by a finger: dimmed already, no fade in again) */
   /* the top bar: thin (44px buttons, nothing around them), the same buttons and places to tap */
   /* Build 39 (he picked each, Nov 9): lighter (42px, 19px softer icons, no line at the top of a page);
      Back and Forward only when there's somewhere to go, each in its place; one place beside Search that is

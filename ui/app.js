@@ -3149,8 +3149,6 @@ class App {
     new MutationObserver(() => {
       const open = document.body.classList.contains('drawer');
       menuBtn.setAttribute('aria-expanded', String(open));
-      // (only when there: classList.remove rewrites the class even when it isn't, and this observer would see that and loop forever)
-      if (!open && document.body.classList.contains('drawer-still')) document.body.classList.remove('drawer-still'); // (next time it opens, its dimming fades in: drawerEnd)
     }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
     // phones: a swipe in from the left edge opens the menu, a swipe to the left closes it
     // (Android's Back gesture keeps the very edge; notes swipe in and out further in, editor.js)
@@ -3240,7 +3238,6 @@ class App {
       const soft = open && liquidOn();
       settle = springTo(x0, open ? 0 : -(sideW() + 48), v, (x, v2) => drawAt(soft ? x : Math.min(most, x), v2), () => {
         settle = null;
-        if (open) body.classList.add('drawer-still'); // (the dimming is there already: it doesn't fade in again)
         letGo();
       }, soft ? SOFT : undefined);
     };
@@ -3263,7 +3260,6 @@ class App {
       if (!settle || open === settleOpen) return;
       settle.stop();
       settle = null;
-      if (body.classList.contains('drawer') && (parseFloat(body.style.getPropertyValue('--drawer-p')) || 0) >= 0.5) body.classList.add('drawer-still'); // (mostly dimmed already: no fade in from nothing; barely out, the dimming fades in)
       letGo();
     }).observe(body, { attributes: true, attributeFilter: ['class'] });
 
