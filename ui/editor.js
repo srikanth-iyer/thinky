@@ -917,8 +917,9 @@ export class Outline {
       sw.dx = dx; sw.dy = dy;
       if (Math.abs(dy) > 24) { swipeEnd(true); return; } // the finger went on up or down: scrolling after all
       // (Dec 21: it follows the finger, growing heavier the further it's pulled, with no hard stop: Apple's
-      // "rubber-banding", WWDC18 "Designing Fluid Interfaces"; it was half the finger's way, stopping dead at 40px)
-      sw.blk.style.translate = `${Math.sign(dx) * 64 * (1 - Math.exp(-Math.abs(dx) / 70))}px 0`;
+      // "rubber-banding", WWDC18 "Designing Fluid Interfaces"; it was half the finger's way, stopping dead at 40px.
+      // Dec 28: from where the swipe began to count, 14px on: it jumped 12px there)
+      sw.blk.style.translate = `${Math.sign(dx) * 64 * (1 - Math.exp(-Math.max(0, Math.abs(dx) - 14) / 70))}px 0`;
       sw.blk.classList.toggle('swipe-in', dx >= SWIPE);
       sw.blk.classList.toggle('swipe-out', dx <= -SWIPE);
     }, { passive: true });
