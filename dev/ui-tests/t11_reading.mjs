@@ -422,6 +422,55 @@ await sleep(100);
 check(!(await page.locator('#findbar').isVisible()), 'Back closes it');
 
 allErrors.push(...errors);
-check(!allErrors.length, 'no script errors', allErrors.join(' | '));
 await browser.close();
+
+console.log('find on a scrolled page leaves it where he was reading (Dec 28: on a phone it went to the top)');
+for (const [name, opts] of /** @type {const} */ ([['phone', { viewport: { width: 390, height: 844 }, touch: true }], ['laptop', {}]])) {
+  write('pages/Beans.md', Array.from({ length: 90 }, (_, i) => `- Row ${i + 1}: beans${i === 79 ? ' last' : ''}`).join('\n') + '\n');
+  const { browser, page, errors } = await open(opts);
+  await page.evaluate(() => window.leanApp.rescan()); await go(page, '#/page/Beans');
+  const row = page.locator('.sheet .outline .blk', { hasText: 'Row 40:' }), at = async () => { await sleep(400); return Math.round((await row.boundingBox()).y); };
+  await row.evaluate((d) => d.scrollIntoView({ block: 'center' }));
+  const seen = [await at()];
+  await page.evaluate(() => window.leanApp.find.open()); seen.push(await at()); // (opened)
+  await page.keyboard.type('beans', { delay: 40 }); seen.push(await at()); // (the first match is one in sight)
+  await page.locator('#findbar [data-f="rep"]').click(); seen.push(await at()); // (its second line opened)
+  await page.locator('#findbar [data-f="rep"]').click();
+  await page.locator('.fb-row input').first().focus();
+  await page.keyboard.press('Enter'); seen.push(await at()); // (the next one, in sight too)
+  await page.keyboard.press('Escape'); seen.push(await at()); // (closed)
+  check(seen.every((y) => Math.abs(y - seen[0]) <= 1), `${name}: opened, typed in, its second line, the next match, closed: the notes stay put`, String(seen));
+  await page.evaluate(() => window.leanApp.find.open()); await page.keyboard.type('beans last'); await sleep(500);
+  const far = await page.evaluate(() => { const r = [...document.querySelectorAll('.sheet .outline .blk')].find((d) => /Row 80:/.test(/** @type {HTMLElement} */ (d).innerText)).getBoundingClientRect(); return [Math.round(r.top - document.querySelector('#findbar').getBoundingClientRect().bottom), Math.round(innerHeight - r.bottom)]; });
+  check(far[0] > 0 && far[1] > 40, `${name}: a match further down still comes into sight, clear of the bar`, String(far));
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => { const b = document.scrollingElement.scrollHeight > innerHeight + 5 ? document.scrollingElement : document.querySelector('#main'); b.scrollTop = 0; }); await sleep(200);
+  await page.evaluate(() => window.leanApp.find.open()); await sleep(300);
+  const top = await page.evaluate(() => Math.round(document.querySelector('.sheet .page-head, .title-row').getBoundingClientRect().top - document.querySelector('#findbar').getBoundingClientRect().bottom));
+  check(top >= 0 && top < 200, `${name}: opened again at the very top, with last time's words in it: it stays there, and the title moves down for the bar`, String(top));
+  const n = async () => { await sleep(400); return page.locator('.fb-n').textContent(); }, was = await n();
+  await page.keyboard.press('Enter'); const y = async () => Math.round((await page.locator('.sheet .outline .blk', { hasText: 'Row 80:' }).boundingBox()).y);
+  check(was === '1 of 1' && await n() === '1 of 1' && await y() > 0 && await y() < 860, `${name}: and Enter goes to the match`, `${was} ${await y()}`);
+  // Replace, opened again with last time's words, far from their place: the first press shows it, the second changes it
+  await page.keyboard.press('Escape'); await row.evaluate((d) => d.scrollIntoView({ block: 'center' })); await sleep(300);
+  await page.evaluate(() => window.leanApp.find.open(true)); await sleep(300);
+  await page.locator('.fb-rep input').fill('peas'); const words = () => page.locator('.sheet .outline .blk', { hasText: 'Row 80:' }).innerText();
+  await page.keyboard.press('Enter'); await sleep(300); const first = await words(), there = await y();
+  await page.keyboard.press('Enter'); await sleep(300); const second = await words();
+  check(/beans last/.test(first) && there > 0 && there < 860 && /peas/.test(second), `${name}: Replace shows a place out of sight before it changes it`, JSON.stringify([first, there, second]));
+  await page.keyboard.press('Escape');
+  // opened with a word selected in a line at the very top: that line's place, and it stays in sight
+  const near = await page.evaluate(async () => {
+    const d = [...document.querySelectorAll('.sheet .outline .blk')].find((x) => /Row 40:/.test(/** @type {HTMLElement} */ (x).innerText)), app = window.leanApp, s = app.scroller(), y = () => Math.round(d.getBoundingClientRect().top);
+    s.by(d.getBoundingClientRect().top - s.top - 2); await new Promise((ok) => setTimeout(ok, 400));
+    const w = document.createTreeWalker(d.querySelector('.bc'), NodeFilter.SHOW_TEXT); let t = /** @type {Text} */ (w.nextNode()); while (!/beans/.test(t.data)) t = /** @type {Text} */ (w.nextNode());
+    const g = new Range(), at = t.data.indexOf('beans'); g.setStart(t, at); g.setEnd(t, at + 5); getSelection().removeAllRanges(); getSelection().addRange(g);
+    const was = y(); app.find.open(); await new Promise((ok) => setTimeout(ok, 500));
+    return { was, now: y(), bar: Math.round(document.querySelector('#findbar').getBoundingClientRect().bottom), n: document.querySelector('.fb-n').textContent };
+  });
+  check(near.n === '40 of 89' && near.now >= near.bar && near.now < near.bar + 40, `${name}: a word selected at the very top: its own place, just clear of the bar`, JSON.stringify(near));
+  allErrors.push(...errors);
+  await browser.close();
+}
+check(!allErrors.length, 'no script errors', allErrors.join(' | '));
 process.exit(failures() ? 1 : 0);

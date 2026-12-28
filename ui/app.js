@@ -3557,10 +3557,10 @@ class App {
    *  active pane (#main, or #main2 on the right) scrolls in a wide window, the whole page in a narrow one. */
   scroller() {
     const main = this.pane.el;
-    if (getComputedStyle(main).overflowY === 'visible') return { top: $('#topbar').getBoundingClientRect().bottom, by: (dy) => window.scrollBy(0, dy) };
+    if (getComputedStyle(main).overflowY === 'visible') return { top: $('#topbar').getBoundingClientRect().bottom, at: window.scrollY, by: (dy) => window.scrollBy(0, dy) };
     const r = main.getBoundingClientRect();
     const z = (main.offsetWidth ? r.width / main.offsetWidth : 1) || 1; // text size zooms #main; its scrolling counts unzoomed
-    return { top: r.top, by: (dy) => { main.scrollTop += dy / z; } };
+    return { top: r.top, at: main.scrollTop, by: (dy) => { main.scrollTop += dy / z; } };
   }
   /** Remember the block (or day) at the top of the notes, a moment after scrolling stops. */
   noteTop() {

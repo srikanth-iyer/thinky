@@ -1593,7 +1593,8 @@ body.fav-dragging, body.fav-dragging * { cursor: grabbing !important; }
   /* find: a strip under the top bar that stays with it; notes scrolled to stay clear of both */
   #findbar { position: sticky; top: var(--topbar-h); z-index: 29; background: var(--bar-bg); padding: 6px 8px; border-bottom: var(--side-edge); align-items: stretch; }
   #findbar .fb-row { width: 100%; box-shadow: none; }
-  html.finding { scroll-padding-top: calc(var(--topbar-h) + 57px); }
+  html.finding { scroll-padding-top: var(--topbar-h); } /* (no more than that: the bar's own box has to lie clear of it, or each letter typed there scrolled the page up, to its top) */
+  html.finding :is(.blk, .ed) { scroll-margin-top: 57px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

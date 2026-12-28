@@ -72,6 +72,7 @@ export class Find {
     this.el = document.getElementById('findbar');
     this.matches = []; // {o, n, i, at, len}: outline, its place among the page's outlines, note, where
     this.k = -1; // the current one
+    this.away = false; // it is out of sight still (fresh)
     this.caseOn = false;
     this.shown = []; // notes inside a folded note, shown for a moment to show what was found
   }
@@ -115,7 +116,7 @@ export class Find {
       if (!f) return;
       if (f === 'prev' || f === 'next') { clearTimeout(t); this.step(f === 'prev' ? -1 : 1); }
       if (f === 'case') { this.caseOn = !this.caseOn; /** @type {HTMLElement} */ (e.target).closest('button').setAttribute('aria-pressed', String(this.caseOn)); this.fresh(); }
-      if (f === 'rep') this.showReplace(/** @type {HTMLElement} */ (this.el.querySelector('.fb-rep')).hidden);
+      if (f === 'rep') this.still(() => this.showReplace(/** @type {HTMLElement} */ (this.el.querySelector('.fb-rep')).hidden));
       if (f === 'close') this.close();
       if (f === 'one') this.replaceOne();
       if (f === 'all') this.replaceAll();
@@ -128,26 +129,42 @@ export class Find {
     const o = this.app.pane.outlines.find((x) => x.ta && x.cur !== null);
     let sel = o && o.ta.selectionStart !== o.ta.selectionEnd ? o.ta.value.slice(o.ta.selectionStart, o.ta.selectionEnd) : String(window.getSelection() || '');
     if (sel.includes('\n') || sel.length > 120) sel = '';
+    // the note those words are selected in, and where in it: that place is the current one, not the first below this bar
+    const row = !o && sel ? /** @type {HTMLElement | null} */ (window.getSelection().anchorNode?.parentElement?.closest('.blk')) : null;
+    const on = sel && o ? { o, i: o.cur, at: o.ta.selectionStart } : row ? { o: this.app.pane.outlines.find((x) => x.el.contains(row)), i: +row.dataset.i, at: 0 } : null;
     o?.stopEdit(); // what was being edited shows as text again, so it can be highlighted
-    this.el.hidden = false;
-    document.documentElement.classList.add('finding');
-    if (replace) this.showReplace(true);
+    this.still(() => {
+      this.el.hidden = false;
+      document.documentElement.classList.add('finding');
+      if (replace) this.showReplace(true);
+    });
     if (sel) this.q.value = sel;
     this.q.focus();
     this.q.select();
-    if (this.q.value) this.fresh(); else this.count();
+    const under = (on?.o?.blockDiv(on.i)?.getBoundingClientRect().top ?? Infinity) - this.viewTop();
+    if (under < 0) this.app.scroller().by(under - 8); // (this bar came over them: only as far as shows them again)
+    if (this.q.value) this.fresh(!sel, on); else this.count(); // (words left from last time: he hasn't asked to go to them yet)
     this.app.pinSoon(); // on a phone the notes now start below the bar
   }
   close() {
     if (!this.isOpen) return;
-    this.el.hidden = true;
-    document.documentElement.classList.remove('finding');
+    this.still(() => {
+      this.el.hidden = true;
+      document.documentElement.classList.remove('finding');
+    });
     this.matches = [];
     this.k = -1;
     this.unreveal();
     this.paint();
     if (this.el.contains(document.activeElement)) /** @type {HTMLElement} */ (document.activeElement).blur();
     this.app.pinSoon();
+  }
+  /** change() makes this bar come, go or grow, which moves the notes: scrolled, they are put back where he was reading.
+   *  (At the very top they make room for it, or it would lie on the title.) */
+  still(change) {
+    const { by, at } = this.app.scroller(), notes = this.app.pane.el.firstElementChild, top = notes?.getBoundingClientRect().top;
+    change();
+    if (at > 0 && notes) by(notes.getBoundingClientRect().top - top);
   }
   showReplace(on) {
     /** @type {HTMLElement} */ (this.el.querySelector('.fb-rep')).hidden = !on;
@@ -179,22 +196,30 @@ export class Find {
     this.matches = out;
   }
 
-  /** The words changed: look again, starting from the first place at or below the top of the screen. */
-  fresh() {
+  /** The words changed: look again, starting from the first place at or below the top of the screen. stay: the page isn't
+   *  scrolled to it; Enter goes there. on: { o, i, at }, where to start instead. */
+  fresh(stay = false, on = null) {
     this.search();
     const top = this.viewTop();
-    const k = this.matches.findIndex((m) => {
+    const below = (edge) => this.matches.findIndex((m) => {
       const d = m.o.drawn > m.i ? m.o.blockDiv(m.i) : null;
-      return d && !d.hidden && d.getBoundingClientRect().bottom > top;
+      return d && !d.hidden && d.getBoundingClientRect()[edge] > top;
     });
-    this.show(this.matches.length ? Math.max(0, k) : -1);
+    let k = below('top'); // (one half under the bar would scroll the page, with others in full sight)
+    const m = this.matches[k];
+    if (!m || m.o.blockDiv(m.i).getBoundingClientRect().bottom > innerHeight - 40) k = below('bottom');
+    const own = on ? this.matches.findIndex((x) => x.o === on.o && x.i === on.i && x.at >= on.at) : -1;
+    k = this.matches.length ? (own >= 0 ? own : Math.max(0, k)) : -1;
+    const at = this.matches[k], d = at && at.o.drawn > at.i ? at.o.blockDiv(at.i) : null, b = d && !d.hidden ? d.getBoundingClientRect() : null;
+    this.away = stay && k >= 0 && !(b && b.top >= top && b.bottom <= innerHeight - 40);
+    if (this.away) { this.k = k; this.paint(); this.count(); } else this.show(k);
   }
 
   /** Where the notes show from on screen: below the top bar, this bar and any pinned parents. */
   viewTop() {
-    let top = Math.max(this.app.scroller().top, this.el.hidden ? 0 : this.el.getBoundingClientRect().bottom);
-    for (const o of this.app.pane.outlines) if (o.pins && !o.pins.hidden) top = Math.max(top, o.pins.firstChild.getBoundingClientRect().bottom); // the rows (.pins itself is 0 px tall)
-    return top;
+    const top = Math.max(this.app.scroller().top, this.el.hidden ? 0 : this.el.getBoundingClientRect().bottom);
+    // the pinned rows (.pins itself is 0 px tall) go right under that; their height, as they move there a frame after this bar comes
+    return top + Math.max(0, ...this.app.pane.outlines.map((o) => (o.pins && !o.pins.hidden ? o.pins.firstChild.getBoundingClientRect().height : 0)));
   }
 
   /** Next (dir 1) or previous (-1) place, going round at the ends. */
@@ -204,7 +229,7 @@ export class Find {
     if (!this.matches.length) { this.show(-1); return; }
     let k;
     if (!cur) k = dir > 0 ? 0 : this.matches.length - 1;
-    else if (dir > 0) { k = this.matches.findIndex((m) => cmp(m, cur) > 0); if (k < 0) k = 0; }
+    else if (dir > 0) { k = this.matches.findIndex((m) => cmp(m, cur) > (this.away ? -1 : 0)); if (k < 0) k = 0; } // (away: the current one hasn't been shown yet)
     else { k = this.matches.findLastIndex((m) => cmp(m, cur) < 0); if (k < 0) k = this.matches.length - 1; }
     this.show(k);
   }
@@ -212,6 +237,7 @@ export class Find {
   /** Make place k the current one: scroll it into view (unless it's on screen) and highlight. */
   show(k) {
     this.k = k;
+    this.away = false;
     this.unreveal();
     const m = this.matches[k];
     if (m) {
@@ -283,6 +309,7 @@ export class Find {
   /** Replace the current place, then go to the next one. */
   replaceOne() {
     if (!this.q.value) return;
+    if (this.away && this.matches[this.k]) { this.show(this.k); return; } // (out of sight still: shown first, changed by the next press)
     let m = this.matches[this.k];
     if (!m) { this.step(1); m = this.matches[this.k]; if (!m) return; }
     const { o, n, i, at } = m;

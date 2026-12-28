@@ -35,7 +35,8 @@ search `docs/guide/`.
   `paste.js` (formatted paste) · `export.js` (Copy page as text)
   · `move.js` (notes dragged to another page, loaded on first use) · `filedrop.js` (files from Explorer)
   · `find.js` (find and replace on the page: Ctrl+F / Ctrl+H,
-  the page menu on phones; searches the notes' file text minus what isn't shown as typed
+  the page menu on phones; `still` keeps the notes where he was reading as the bar comes, grows or goes, and on a phone the room
+  for it is on the notes (`scroll-margin-top`), not on the page: in the page's `scroll-padding` the bar's own box lay in it, and each letter scrolled up; searches the notes' file text minus what isn't shown as typed
   (`hiddenSpans`: hidden properties, SCHEDULED/DEADLINE lines, drawers, box BEGIN/END lines, quote
   marks, link addresses, whole pictures, formulas ($…$, $$ blocks), ((refs)), {{macros}}, the to-do
   word, priority and heading marks; a match touching one is skipped); CSS `::highlight()` marks what's
