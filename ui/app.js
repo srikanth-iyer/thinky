@@ -1092,6 +1092,7 @@ class App {
     p.obs = p.watch = p.anchor = null;
     const view = h('div', 'view');
     view.dataset.kind = kind; // (wide mode leaves Settings at its reading width)
+    p.arriving = () => { if (seq === p.seq && p.arrived !== placeOf(t)) { p.arrived = placeOf(t); arrive(p.el); } };
     p.el.replaceChildren(view);
     if (active) window.scrollTo(0, 0); // phones and narrow windows scroll the whole page,
     p.el.scrollTop = 0; // wide windows just the pane under the top strip
@@ -1113,7 +1114,7 @@ class App {
       call('log', { msg: `view ${kind}: ${e?.stack || e}` }).catch(() => {});
     }
     if (restore && seq === p.seq) T.scrollBack(p, t);
-    if (seq === p.seq && p.arrived !== placeOf(t)) { p.arrived = placeOf(t); arrive(p.el); }
+    p.arriving();
     if (seq === p.seq) this.unsplash();
   }
 
@@ -1140,6 +1141,7 @@ class App {
     // are, so find, undo and saving work as before. A new text size measures them again (`textSize`).
     list.farObs = new IntersectionObserver((es) => { for (const x of es) x.target.classList.toggle('far', !x.isIntersecting); }, { rootMargin: '150% 0px' });
     const more = h('button', 'btn ghost more', 'Show older days');
+    more.style.visibility = 'hidden'; // (until the first days are there: it showed at the top of the empty page, and jumped down twice, Dec 28)
     view.append(more);
     let end = today();
     let first = true;
@@ -1168,6 +1170,7 @@ class App {
       } finally {
         loading = false;
         more.disabled = false;
+        more.style.visibility = '';
       }
       if (!list.isConnected) return;
       first = false;
@@ -1349,6 +1352,7 @@ class App {
     sec.append(body, sched, refs);
     list.insertBefore(sec, before); // (at the end, or a quiet day put in where it belongs: quietRun)
     list.farObs?.observe(sec);
+    this.paneOf(list)?.arriving(); // (its date is there: it came, went and faded in again once all the first days were, in Starling, Dec 28)
     const pv = await call('page', { name: day.name, today: today(), time: nowTime() });
     const pane = list.isConnected && this.paneOf(list);
     if (!pane) return null; // another page opened meanwhile (see journalsView)
