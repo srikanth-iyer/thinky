@@ -592,5 +592,5 @@ Then (he asked, Dec 28: "Add them, then push") a to-do ticked, notes moved and m
 open one, so it dropped as it was ticked (app.css `.todo`, `contain: layout`); "Show older days" showed at the top of the empty page on the way to Journals and jumped down twice
 (app.js `journalsView`); a note swiped sideways jumped 12px as the swipe began to count (editor.js); in Starling the first day's date in Journals came, went and faded in again
 (app.js `arriving`); in Dew, as Settings opened, the tabs' highlight lay over the whole row
-and shrank to its tab (app.css `[data-go]`); and a swiped note that went past the screen's right edge made a phone's page wider and taller, so the "+" moved off its corner
-until the finger let go (`html.swiping`, editor.js and app.css).
+and shrank to its tab (app.css `[data-go]`); and a note swiped, or dropped, past the screen's right edge made a phone's page wider and taller, so the "+" moved off its corner
+until the note was in its place (index.html, `minimum-scale=1`).

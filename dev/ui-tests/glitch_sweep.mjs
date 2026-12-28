@@ -23,7 +23,7 @@
 // what is there at once in a wrong colour and then turns right (a row as search goes from over it, too), one that isn't in a menu and
 // is far out of place in its last two frames, near an edge, a pulse so faint that a square changes by 5 of 255 or less, a flash of the
 // page by less than 20 of 255 as another page comes, one of 1 or 2 frames after all came to rest, the colours of a row while others
-// pass over it, the star that says a page is saved, dropped frames, a real phone's or graphics card's own drawing, the phone's
+// pass over it, a note that jumps by 8 px or less as it is let go or is a wrong colour just then, the star that says a page is saved, dropped frames, a real phone's or graphics card's own drawing, the phone's
 // keyboard, anything later than 0.9 s after all came to rest, and screens and actions not in sweep(). (Next, if it is to do more: Settings' other tabs, the page's own menu.)
 // t53_sweep_phone, _phone2, _laptop and _laptop2 run it (the 2s: the looks the others leave), 3 to 4 minutes each.
 //   A look was changed on purpose: SWEEP=thatlook SWEEP_APPROVE=1 dev/ui-tests/run.sh t53_sweep_{phone,phone2,laptop,laptop2} makes its
