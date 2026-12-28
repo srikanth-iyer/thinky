@@ -91,7 +91,7 @@ const slide = await page.evaluate(async () => {
   const t0 = performance.now();
   document.querySelector('#histbar [data-a="side"]').click();
   const ms = performance.now() - t0;
-  const anims = document.getAnimations().filter((a) => a.effect?.target && a.effect.target !== document.querySelector('#side'));
+  const anims = document.getAnimations().filter((a) => a.effect?.target && !document.querySelector('#side').contains(a.effect.target)); // (its Recent list still glides, as the page was just opened)
   const props = [...new Set(anims.flatMap((a) => a.effect.getKeyframes().flatMap((k) => Object.keys(k).filter((x) => !['offset', 'easing', 'composite', 'computedOffset'].includes(x)))))];
   const widths = [];
   for (let k = 0; k < 8; k++) { await new Promise((r) => requestAnimationFrame(r)); widths.push(v.getBoundingClientRect().width); }

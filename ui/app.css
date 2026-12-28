@@ -54,6 +54,7 @@ code, pre { font-family: var(--font-mono); }
 /* while the sidebar slides in (App.slide), the left side reaches back under it by --pull, so what glides over from there isn't cut off.
    (Not inherited: the notes would all be worked out again each time it's set) */
 @property --pull { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --cut { syntax: "<length>"; inherits: false; initial-value: 0px; } /* (find.js still) */
 @media (min-width: 861px) { #main { margin-left: calc(var(--pull) / var(--text-scale, 1) * -1); padding-left: calc(28px + var(--pull) / var(--text-scale, 1)); }
   #main::before, #main::after { --pull: inherit; left: calc(var(--pull) / var(--text-scale, 1)); } }
 #main:focus { outline: none; } /* it takes the focus after moving to another page, so the keyboard scrolls it */
@@ -383,8 +384,8 @@ html.has-update #topbar [data-a="menu"]::after { position: absolute; top: 9px; r
 .day-fold { position: absolute; left: -28px; bottom: 0; width: 24px; height: 46px; display: grid; place-items: center; border: 0; border-radius: var(--r-m); background: none; padding: 0; cursor: pointer; color: var(--ink-faint); opacity: 0; transition: opacity .2s; }
 .day-fold::before { content: ""; border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 7px solid currentColor; transition: transform var(--day-ms, var(--slide-ms)) var(--soft, var(--slide-ease)); }
 .sheet.day.shut .day-fold::before { transform: rotate(-90deg); transition-timing-function: var(--slide-ease); } /* (as the slide: a glass look bounces only as it opens) */
-@media (hover: hover) { .sheet.day:hover > .day-head > .day-fold { opacity: .4; } }
-.sheet.day > .day-head:hover > .day-fold, .sheet.day .day-fold:focus-visible, .sheet.day.shut > .day-head > .day-fold { opacity: .75; }
+@media (hover: hover) { .sheet.day:hover > .day-head > .day-fold { opacity: .4; } .sheet.day > .day-head:hover > .day-fold { opacity: .75; } .day-fold:hover { opacity: 1 !important; color: var(--ink); } } /* (a finger's tap leaves it as it was, Dec 28) */
+.sheet.day .day-fold:focus-visible, .sheet.day.shut > .day-head > .day-fold { opacity: .75; }
 .day-holds { transition: opacity var(--day-ms, var(--slide-ms)) var(--slide-ease), visibility var(--day-ms, var(--slide-ms)); } /* (App.foldDay sets the slide's own time) */
 .sheet.day.shut > :not(.day-head) { opacity: 0; }
 .sheet.day:not(.shut) .day-holds { opacity: 0; visibility: hidden; }
@@ -394,13 +395,12 @@ html.has-update #topbar [data-a="menu"]::after { position: absolute; top: 9px; r
 .sheet.day .weekday { padding-right: 34px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sheet.day.folded { cursor: pointer; }
 :where(.sheet.day > :not(.day-head)) { cursor: auto; } /* (the hand stops here: passed on to a long day's rows, it made folding start later) */
-.day-fold:hover { opacity: 1 !important; color: var(--ink); }
 /* a day's ⋯ in the Journals list (its page menu: Delete page… and the rest): at the date's right, quiet
    until the pointer is on the day's head; on a phone always there, left of the fold arrow */
 .day-more { position: absolute; right: -6px; top: -4px; width: 34px; height: 30px; display: grid; place-items: center; border: 0; border-radius: var(--r-m); background: none; padding: 0; cursor: pointer; color: var(--ink-faint); opacity: 0; }
 .day-more svg { width: 18px; height: 18px; }
-.day-head:hover > .day-more, .day-more:focus-visible, .day-more[aria-expanded="true"] { opacity: .75; }
-.day-more:hover { opacity: 1 !important; color: var(--ink); background: var(--accent-tint); }
+.day-more:focus-visible, .day-more[aria-expanded="true"] { opacity: .75; }
+@media (hover: hover) { .day-head:hover > .day-more { opacity: .75; } .day-more:hover { opacity: 1 !important; color: var(--ink); background: var(--accent-tint); } }
 .sheet.day.folded > :not(.day-head) { display: none; }
 .sheet.day.folded, .sheet.day.today.folded { min-height: 0; padding-bottom: calc(var(--sheet-pad-bottom) + 30px); }
 /* a page's sheet holds its title too (and properties), the same room around them as a day's */
@@ -504,6 +504,9 @@ html.has-update #topbar [data-a="menu"]::after { position: absolute; top: 9px; r
 .pins { position: sticky; top: 0; height: 0; z-index: 6; }
 .pins-in { position: absolute; top: var(--pin-top); border-radius: var(--pin-r); left: calc(-1 * var(--sx, 0px)); right: calc(-1 * var(--sx, 0px)); padding: 2px var(--sx, 0px) 3px;
   background: linear-gradient(var(--sheet-bg), var(--sheet-bg)), var(--pin-bg); border-bottom: var(--pins-line); box-shadow: var(--pins-shadow); }
+/* (nothing of a note shows between them and what they hang under: as Find's bar comes and goes, and over a glass look's card, Dec 28) */
+.pins-in::before { content: ""; position: absolute; left: var(--pin-r); right: var(--pin-r); bottom: calc(100% - 1px); height: 9px; background: linear-gradient(var(--sheet-bg), var(--sheet-bg)), var(--pin-bg); pointer-events: none; }
+@media (min-width: 861px) { @container style(--liquid: 1) { .pins-in::before { left: 0; right: 0; bottom: calc(100% - var(--pin-r)); height: calc(var(--pin-r) + var(--pin-top)); border-radius: var(--pin-r) var(--pin-r) 0 0; } } } /* (its card has round corners: it only starts higher) */
 .pin { position: relative; height: 30px; line-height: 30px; margin-left: -4px; padding-left: calc(var(--d, 0) * var(--ind) + var(--txt)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink-soft); cursor: pointer; font-size: .94em; }
 .pin::before { content: ""; position: absolute; left: calc(var(--d, 0) * var(--ind) + 9.5px - var(--bullet-w) / 2); top: calc(50% - var(--bullet-h) / 2); width: var(--bullet-w); height: var(--bullet-h); border-radius: var(--bullet-radius); background: var(--bullet); transform: rotate(var(--bullet-rotate)); }
 .pin .h { font-size: 1em; font-family: inherit; font-weight: 600; }
@@ -1055,7 +1058,7 @@ a.tag .hash { display: var(--hash); }
 /* ---------- find and replace on the page (find.js) ---------- */
 /* a small box at the top right, between the back/forward strip and the notes (phones: a strip under
    the top bar); what's found is highlighted without changing the page (::highlight) */
-#findbar { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; padding: 2px 28px 6px; font-family: var(--font-ui); font-size: var(--fs-ui); line-height: 1.3; }
+#findbar { position: relative; z-index: 1; flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; padding: 2px 28px 6px; font-family: var(--font-ui); font-size: var(--fs-ui); line-height: 1.3; }
 .fb-row { display: flex; align-items: center; gap: 1px; width: min(470px, 100%); padding: 3px 4px 3px 10px; background: var(--pop-bg); border: var(--pop-border); border-radius: var(--r-xl); box-shadow: var(--fb-shadow); -webkit-backdrop-filter: var(--glass); backdrop-filter: var(--glass); }
 .fb-row input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; font: inherit; color: var(--ink); padding: 6px 0; }
 .fb-n { flex: none; color: var(--ink-faint); font-size: var(--fs-sub); padding: 0 6px; white-space: nowrap; }
@@ -1596,6 +1599,12 @@ body.fav-dragging, body.fav-dragging * { cursor: grabbing !important; }
   /* find: a strip under the top bar that stays with it; notes scrolled to stay clear of both */
   #findbar { position: sticky; top: var(--topbar-h); z-index: 29; background: var(--bar-bg); padding: 6px 8px; border-bottom: var(--side-edge); align-items: stretch; }
   #findbar .fb-row { width: 100%; box-shadow: none; }
+  /* a glass look: the bar lies on the same card as the rows held under it, up to under the top bar (Dec 28, he asked: lines showed in the gap) */
+  @container style(--liquid: 1) {
+    #findbar::before { content: ""; position: absolute; z-index: -1; inset: -28px 14px 0; border-radius: 0 0 var(--pin-r) var(--pin-r); background: var(--pin-bg); box-shadow: 0 0 0 1px var(--line-soft); opacity: 0; transition: opacity .2s ease; }
+    #topbar.lifted ~ #findbar::before { opacity: 1; }
+    html.has-pins #findbar::before { bottom: -4px; border-radius: 0; box-shadow: -1px 0 var(--line-soft), 1px 0 var(--line-soft); } /* (one card with them) */
+  }
   html.finding { scroll-padding-top: var(--topbar-h); } /* (no more than that: the bar's own box has to lie clear of it, or each letter typed there scrolled the page up, to its top) */
   html.finding :is(.blk, .ed) { scroll-margin-top: 57px; }
 }
@@ -1772,6 +1781,7 @@ body.fav-dragging, body.fav-dragging * { cursor: grabbing !important; }
 .bul { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 /* the note a menu is open for; a note lifted by holding its dot (phones); dragged notes, faded where they were */
 .blk.menu-on > .bc, .blk.lifted > .bc { background: var(--accent-tint); }
+.blk:is(.menu-on, .menu-off, .lifted) > .bc { transition: background-color .25s ease; } /* (Dec 28, he asked: the mark came and went at once) */
 .blk.lifted > .bul::after { transform: rotate(var(--bullet-rotate)) scale(1.7); transition: transform var(--press-ms, .12s) var(--soft, ease); }
 .blk.lifted > .bul.num::after { transform: scale(1.15); }
 .blk.dragging { opacity: .35; }
@@ -2148,6 +2158,8 @@ html[data-motion="off"] .fading { display: none !important; }
   @media (max-width: 860px) {
     #topbar, #topbar.lifted { background: none; transition: transform var(--bar-ms) var(--bar-ease), margin-bottom var(--bar-ms) var(--bar-ease); }
     #findbar { background: var(--bg); } /* (slices of a note showed above and below its box, Dec 28) */
+    .pane::before, .pane::after { transition: opacity .3s ease; }
+    html.finding .pane::before, html.finding .pane::after { opacity: 0; } /* (only a torn strip of the light showed under it) */
     #topbar::after { opacity: 0; transition: opacity .2s ease; }
     #topbar.lifted::after { opacity: 1; }
     html.has-pins #topbar.lifted::after { display: block; bottom: 0; -webkit-mask: none; mask: none; } /* (the soft edge is under the pins then) */

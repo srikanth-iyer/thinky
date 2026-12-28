@@ -4,7 +4,7 @@
 // highlights what it finds on screen without touching the page (CSS highlights) and replaces
 // through the editor, so Undo works and saving merges with changes made elsewhere as usual.
 // In the Journals list it looks through every day shown.
-import { ICON } from './dom.js';
+import { ICON, motionOn, SLIDE_OPEN_MS, SLIDE_CLOSE_MS, SLIDE_EASE } from './dom.js';
 import { confirmBox } from './popups.js';
 import { esc } from './render.js';
 import { hiddenKey, PROP, MARKERS, hasEnd, tableLines, tableCells } from './render.js';
@@ -75,6 +75,9 @@ export class Find {
     this.away = false; // it is out of sight still (fresh)
     this.caseOn = false;
     this.shown = []; // notes inside a folded note, shown for a moment to show what was found
+    this.moving = []; // the Animations of it coming, going or growing (still)
+    /** @type {HTMLElement | null} */ this.gone = null; // a copy of it, on its way out
+    /** @type {{ a: Animation, far: number, pane: HTMLElement } | null} */ this.clock = null; // the time that takes, and how far the rows held at the top go (late)
   }
   get isOpen() { return !!this.el && !this.el.hidden; }
 
@@ -144,7 +147,7 @@ export class Find {
       if (replace) this.showReplace(true);
     });
     if (sel) this.q.value = sel;
-    this.q.focus();
+    this.q.focus({ preventScroll: true }); // (it may still be on its way in)
     this.q.select();
     this.app.pinNow(); // (the pinned rows are where they will be: on a phone below this bar, and back after typing)
     const at = on?.o.blockDiv(on.i)?.getBoundingClientRect(), top = this.viewTop(), tall = !!at && at.height > innerHeight - 40 - top; // (tall: a note longer than the screen stays as it is)
@@ -165,16 +168,83 @@ export class Find {
     this.app.pinSoon();
   }
   /** change() makes this bar come, go or grow, which moves the notes: scrolled, they are put back where he was reading.
-   *  (At the very top they make room for it, or it would lie on the title.) */
+   *  (At the very top they make room for it, or it would lie on the title.) Dec 28 (he asked: it came and went at once,
+   *  and what is held at the top jumped with it): all that takes another place glides there, from where it is on the screen now. */
   still(change) {
-    const { by, at } = this.app.scroller(), notes = this.app.pane.el.firstElementChild, top = notes?.getBoundingClientRect().top;
+    const { by, at } = this.app.scroller(), { el } = this, pane = this.app.pane.el, notes = pane.firstElementChild;
+    const y = (e) => e.getBoundingClientRect().top;
+    const wide = getComputedStyle(pane).overflowY !== 'visible', cut = parseFloat(getComputedStyle(pane).getPropertyValue('--cut')) || 0, z = pane.getBoundingClientRect().width / pane.offsetWidth || 1; // (z: the text size zooms the notes)
+    const was = notes && y(notes), edge = y(pane) + cut * z, open = this.isOpen, hang = () => (wide ? y(pane) + (/** @type {any} */ (pane).letOut || 0) : this.isOpen ? el.getBoundingClientRect().height : 0), hung = hang() + this.late(pane); // (hang: where the rows held at the top hang from)
+    const bar = document.getElementById('topbar'), soft = wide || !bar.classList.contains('lifted') && /, 0\)$/.test(getComputedStyle(bar).backgroundColor); // (soft: the top bar can be seen through, so this one doesn't come from under it)
+    const part = (e) => (wide ? e.firstElementChild : e), from = open || this.gone ? new DOMMatrix(getComputedStyle(part(open ? el : this.gone)).transform).m42 : null, box = el.getBoundingClientRect();
+    this.rest();
+    const top = notes && y(notes), copy = open && motionOn() ? /** @type {HTMLElement} */ (el.cloneNode(true)) : null;
     change();
-    if (at > 0 && notes) by(notes.getBoundingClientRect().top - top);
+    if (at > 0 && notes) by(y(notes) - top);
+    if (!motionOn()) { this.app.pinNow(); return; }
+    const t = { duration: this.isOpen ? SLIDE_OPEN_MS : SLIDE_CLOSE_MS, easing: SLIDE_EASE };
+    const go = (e, frames) => { const a = e.animate(frames, t); this.moving.push(a); return a; };
+    const d = notes ? was - y(notes) : 0;
+    if (Math.abs(d) > .5) go(notes, { transform: [`translateY(${d / z}px)`, 'none'] });
+    // the rows held at the top are looked for anew in every frame, as while scrolling: one comes, or goes, as its note passes under the edge
+    const c = { a: go(el, {}), far: hung - hang(), pane }, follow = () => { if (this.clock === c) { this.app.pinNow(); requestAnimationFrame(follow); } };
+    this.clock = c;
+    document.documentElement.style.scrollPaddingTop = '0px'; // (its box is still on its way in: each letter typed there scrolled the page until it lay clear of the top bar)
+    c.a.finished.then(() => { if (this.clock !== c) return; this.rest(); this.app.pinNow(); }, () => {});
+    // a wide window: the notes end where this bar starts, so their edge moves too. (It is let out to where it was, and cut there)
+    const less = wide ? y(pane) - edge : 0;
+    if (less > .5) {
+      pane.style.marginTop = `${-less / z}px`; pane.style.paddingTop = `${parseFloat(getComputedStyle(pane).paddingTop) + less / z}px`;
+      /** @type {any} */ (pane).letOut = less;
+    }
+    if (Math.abs(less) > .5) {
+      pane.style.clipPath = `inset(round(down, var(--cut), ${1 / z / devicePixelRatio}px) 0px 0px)`; // (whole dots of the screen, or a hair of the note under what is held there showed)
+      go(pane, { '--cut': [`${Math.max(0, -less) / z}px`, `${Math.max(0, less) / z}px`] });
+    }
+    // (a look's light at the top of the page goes with it)
+    const out = Math.max(0, less), light = pane.style.getPropertyValue('--sky-x');
+    if (light && Math.abs(d) + out > .5) for (const pseudoElement of ['::before', '::after']) this.moving.push(pane.animate({ transform: [`translateY(${(d + out) / z}px)`, `translateY(${out / z}px)`] }, { ...t, pseudoElement }));
+    // the bar: from under the phone's top bar and back, or (soft) it only fades, close to its place
+    const more = this.isOpen && open ? el.getBoundingClientRect().height - box.height : 0; // (its second row came, or went)
+    if (copy && more <= 0 && (more || !this.isOpen)) {
+      copy.querySelectorAll('input').forEach((x, k) => { x.value = [this.q, this.r][k].value; });
+      copy.inert = true; copy.setAttribute('aria-hidden', 'true');
+      Object.assign(copy.style, { position: 'fixed', left: `${box.left}px`, top: `${box.top - (wide || more ? 0 : from)}px`, width: `${box.width}px`, margin: '0' });
+      el.after(copy); this.gone = copy;
+    }
+    const e = this.isOpen ? el : copy, bottom = (x) => x.getBoundingClientRect().bottom, second = /** @type {HTMLElement} */ (e.lastElementChild), two = !second.hidden, tail = wide || !two ? 0 : bottom(second) - bottom(e.firstElementChild), h = e.getBoundingClientRect().height - tail;
+    const in_ = (k) => (soft ? { opacity: 1 - k, transform: `translateY(${k * -8}px)` } : { transform: `translateY(${k * -h}px)` }), far = (v) => (v === null ? 1 : Math.min(1, -v / (soft ? 8 : h)));
+    // a second row fades, once the notes have made room, and a phone's strip ends where they start. (It doesn't come from above with the first one: that one's box would start
+    // above the screen, and each letter typed there scroll the page.) A glass look's strip is a card behind it: cut itself, its glass would change
+    const row = (px, a, b) => {
+      go(second, { opacity: a > b ? [0, 0, 1] : [1, 0, 0] });
+      if (!wide) this.moving.push(e.animate({ clipPath: [a, b].map((k) => `inset(-40px -9px ${k * px}px)`) }, { ...t, pseudoElement: getComputedStyle(e, '::before').content === 'none' ? null : '::before' }));
+    };
+    if (this.isOpen && (!open || from)) go(part(el), [in_(far(from)), in_(0)]);
+    if (more > 0) row(more, 1, 0);
+    else if (more) { // (only the second row goes: a phone's from under the first)
+      /** @type {HTMLElement} */ (copy.firstElementChild).style.visibility = 'hidden';
+      copy.style.zIndex = wide ? '' : '28';
+      go(wide ? copy.lastElementChild : copy, wide ? { opacity: [1, 0, 0] } : { transform: ['none', `translateY(${more}px)`] });
+    } else if (!this.isOpen) {
+      go(part(copy), [in_(far(from ?? 0)), in_(1)]);
+      if (two) row(tail, far(from ?? 0), 1);
+    } else if (two && !open) row(tail, far(from), 0);
+    follow();
+  }
+  /** How far the rows held at the top of a pane still are from where they will hang. */
+  late(pane) { return this.clock?.pane === pane ? this.clock.far * (1 - (this.clock.a.effect.getComputedTiming().progress ?? 1)) : 0; }
+  /** What still moves (still) is where it ends. */
+  rest() {
+    for (const p of document.querySelectorAll('.pane')) { Object.assign(/** @type {HTMLElement} */ (p).style, { marginTop: '', paddingTop: '', clipPath: '' }); /** @type {any} */ (p).letOut = 0; }
+    for (const a of this.moving.splice(0)) a.cancel();
+    this.gone?.remove(); this.gone = this.clock = null;
+    document.documentElement.style.scrollPaddingTop = '';
   }
   showReplace(on) {
     /** @type {HTMLElement} */ (this.el.querySelector('.fb-rep')).hidden = !on;
     this.el.querySelector('[data-f="rep"]').setAttribute('aria-expanded', String(on));
-    if (on) (this.q.value ? this.r : this.q).focus();
+    (on && this.q.value ? this.r : this.q).focus({ preventScroll: true }); // (shut, the keyboard stays in this bar)
   }
 
   re() { return new RegExp(reEsc(this.q.value), this.caseOn ? 'gu' : 'giu'); }
@@ -225,9 +295,12 @@ export class Find {
     return !!r && r.top >= this.viewTop() && r.bottom <= window.innerHeight - 40;
   }
 
-  /** Where the notes show from on screen: below the top bar, this bar and any pinned parents. */
+  /** Where the notes show from on screen: below the top bar, this bar and any pinned parents. (While these still glide, still:
+   *  where it will be, from where the notes are now, so that a note compared with it is judged as it will lie.) */
   viewTop() {
-    const top = Math.max(this.app.scroller().top, this.el.hidden ? 0 : this.el.getBoundingClientRect().bottom);
+    const pane = this.app.pane.el, notes = pane.firstElementChild, off = (e) => (e ? new DOMMatrix(getComputedStyle(e).transform).m42 : 0), z = pane.getBoundingClientRect().width / pane.offsetWidth || 1;
+    const top = Math.max(this.app.scroller().top, this.el.hidden ? 0 : this.el.getBoundingClientRect().bottom - off(this.el)) + off(notes) * z;
+    if (this.clock) { const c = this.clock; this.clock = null; this.app.pinNow(); this.clock = c; } // (as they will be; the next frame has them on their way again)
     // the pinned rows (.pins itself is 0 px tall) go right under that; their height, as they move there a frame after this bar comes
     return top + Math.max(0, ...this.app.pane.outlines.map((o) => (o.pins && !o.pins.hidden ? o.pins.firstChild.getBoundingClientRect().height : 0)));
   }

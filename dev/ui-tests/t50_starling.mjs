@@ -104,7 +104,8 @@ write('pages/Lit___in___Deep.md', Array.from({ length: 60 }, (_, i) => `- line $
   await page.evaluate(() => { window.leanApp.showSkin('starlingnight'); }); await sleep(300);
   check(await page.evaluate(() => document.querySelector('#topbar').classList.contains('lifted')), 'Starling night put on while the page is scrolled: the bar covers the words under it');
   // Find's strip moves the page down: no edge across the bar
-  await page.evaluate(() => { scrollTo(0, 0); window.leanApp.find.open(); }); const eye = await browser.newPage(), steps = [];
+  await page.evaluate(() => scrollTo(0, 0)); await sleep(300); await page.evaluate(() => window.leanApp.find.open()); await sleep(600); // (it glides in)
+  const eye = await browser.newPage(), steps = [];
   for (const y of [0, 10, 25, 40, 120]) {
     await page.evaluate((v) => scrollTo(0, v), y); await sleep(450);
     const d = (await page.screenshot({ clip: { x: 3, y: 0, width: 1, height: 130 } })).toString('base64');

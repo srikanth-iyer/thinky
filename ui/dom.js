@@ -166,8 +166,8 @@ function room(el) {
   const all = el.getBoundingClientRect(), zoom = all.width / el.offsetWidth || 1, name = el.querySelector('.page-title'), row = name?.closest('.title-row, .day-head'), words = document.createRange();
   if (name) words.selectNodeContents(name);
   // (while the sidebar slides the page is still on its way, and the left side reaches back under it: measured as it will be, App.slide)
-  const pull = el.id === 'main' ? parseFloat(getComputedStyle(el).getPropertyValue('--pull')) || 0 : 0, box = new DOMRect(all.x + pull, all.y, all.width - pull, all.height);
-  const moved = new DOMMatrix(getComputedStyle(el.firstElementChild ?? el).transform).m41 * zoom, still = (/** @type {Element | Range} */ e) => { const r = e.getBoundingClientRect(); return new DOMRect(r.x - moved, r.y, r.width, r.height); };
+  const pull = el.id === 'main' ? parseFloat(getComputedStyle(el).getPropertyValue('--pull')) || 0 : 0, box = new DOMRect(all.x + pull, all.y + (/** @type {any} */ (el).letOut || 0), all.width - pull, all.height); // (and as Find's bar comes and goes, find.js still)
+  const { m41, m42 } = new DOMMatrix(getComputedStyle(el.firstElementChild ?? el).transform), still = (/** @type {Element | Range} */ e) => { const r = e.getBoundingClientRect(); return new DOMRect(r.x - m41 * zoom, r.y - m42 * zoom, r.width, r.height); };
   const b = still(words), at = row && still(row), left = (/** @type {Element} */ e) => e.getBoundingClientRect().left;
   if (!row || !b.width) { el.style.setProperty('--sky-h', '0px'); return 55; }
   const icons = [...row.querySelectorAll('button')].map((e) => still(e).left).filter((x) => x > b.left), bar = [...document.querySelectorAll('#topbar button')].filter((e) => /** @type {HTMLElement} */ (e).offsetWidth);

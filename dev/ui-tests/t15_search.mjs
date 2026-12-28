@@ -157,7 +157,7 @@ await page.keyboard.press('Control+Shift+P');
 await page.keyboard.type('find on');
 await page.keyboard.press('Enter');
 await sleep(300);
-check(await page.locator('#findbar').isVisible(), 'Find on this page');
+check(await page.locator('#findbar:not([inert])').isVisible(), 'Find on this page');
 await page.keyboard.press('Escape');
 await sleep(150);
 await page.keyboard.press('Control+Shift+P');

@@ -594,3 +594,7 @@ open one, so it dropped as it was ticked (app.css `.todo`, `contain: layout`); "
 (app.js `arriving`); in Dew, as Settings opened, the tabs' highlight lay over the whole row
 and shrank to its tab (app.css `[data-go]`); and a note swiped, or dropped, past the screen's right edge made a phone's page wider and taller, so the "+" moved off its corner
 until the note was in its place (index.html, `minimum-scale=1`).
+Then five things the sweep had allowed (he asked, Dec 28: "Fix this and the others as well"): Find's bar comes from under a phone's top bar and goes back, or fades in where
+that bar can be seen through, and the notes, the rows held at the top and Starling's light glide with it (find.js `still`; dom.js `room`; app.css `--cut`, `.pins-in::before`), the held rows looked for anew in every frame, as while scrolling (find.js `late`, App.pinNow);
+in Dew on a phone it lies on the card of the held rows, so no line shows between it and the top bar (`#findbar::before`); the mark of a note's menu fades (`.menu-off`);
+the pages under Favourites and Recent glide to their new places (app.js `renderSideLists`); a day's arrow and ⋯ don't keep the colour of a thing pointed at after a tap (`hover: hover`).

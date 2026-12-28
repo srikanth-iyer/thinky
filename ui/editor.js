@@ -26,6 +26,8 @@ const COLLAPSED_RE = /\ncollapsed:: true(?=\n|$)/;
  *  (Build 39). */
 const FIELD_SIZING = typeof CSS !== 'undefined' && CSS.supports?.('field-sizing', 'content');
 
+/** Takes a note's mark away: it fades (app.css .menu-off). */
+const unmark = (div, mark) => { if (div.classList.replace(mark, 'menu-off')) setTimeout(() => div.classList.remove('menu-off'), 300); };
 /** Where a row's words start on screen (a heading's row has room above them). */
 const wordsTop = (div) => (div.querySelector(':scope > .bc, :scope > .ed') ?? div).getBoundingClientRect().top;
 export const foldedIn = (text) => COLLAPSED_RE.test('\n' + text.split('\n').slice(1).join('\n'));
@@ -1017,7 +1019,7 @@ export class Outline {
     const end = (ok) => {
       clearTimeout(p.t);
       for (const [n, f] of [['pointermove', move], ['pointerup', up], ['pointercancel', cancel], ['lostpointercapture', cancel]]) bul.removeEventListener(n, f);
-      blk.classList.remove('lifted');
+      unmark(blk, 'lifted');
       if (this.press === p) this.press = null;
       if (p.lifted && (touch || this.drag)) this.swipedAt = Date.now(); // (no click after a hold or a drag)
       if (this.drag) { this.dragEnd(ok); return; }
@@ -1424,7 +1426,7 @@ export class Outline {
       touch: !!opts.touch,
       closed: (picked) => {
         this.menuOpen = false;
-        for (const div of marked) div.classList.remove('menu-on');
+        for (const div of marked) unmark(div, 'menu-on');
         if (opts.kb && !picked && this.ta) this.ta.focus({ preventScroll: true });
       },
       pick: (kind, v) => {

@@ -220,8 +220,8 @@ export class Tabs {
     const a = this.app.active;
     if (a && !this.panes[pi].outlines.includes(a)) { this.app.active = null; this.app.updateToolbar(); }
     this.app.find.undo = null;
+    this.app.find.close(); // (on the side it was open on: that one's notes keep their place)
     this.act = pi;
-    this.app.find.close();
     this.app.attach?.close();
     this.sync();
     this.layout();

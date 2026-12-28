@@ -34,8 +34,8 @@ search `docs/guide/`.
   folds, menus, search, Find, writing, moving a note (up, down, in, by its dot or a finger), a to-do ticked, tabs, pages, Settings, scrolling, the phone's menu by finger and a change of look on made-up notes (one more "look" is a colours file like his own), one drawn frame at a time on a
   clock that stands still in between (`film.mjs`), and fails on jumps, blinks, dots that don't take part, a page edge that changes
   colour and marks left behind. Its resting screens are compared with the pictures he approved (`approved/`, shrunk). A look or a
-  sample screen changed on purpose: `SWEEP=thatlook SWEEP_APPROVE=1 dev/ui-tests/run.sh t53_sweep_{phone,phone2,laptop,laptop2}`, show him
-  the new full-size ones (`$UI_TEST_DIR/shots`), and commit `approved/` only after his yes. What it allows and what it can't see is at
+  sample screen changed on purpose: `SWEEP=thatlook SWEEP_APPROVE=1 dev/ui-tests/run.sh t53_sweep_{phone,phone2,laptop,laptop2}`, look at
+  the new full-size ones (`$UI_TEST_DIR/shots`) and have them reviewed before `approved/` is committed (he asked, Dec 28, not to be asked to approve each). What it allows and what it can't see is at
   the top of `glitch_sweep.mjs`. A new movement in what it already does is covered as it is; a new
   screen or action needs a line in `sweep()`.
   Run them all after UI changes; they catch CSP blocks too. Two copies of the project (git worktrees)

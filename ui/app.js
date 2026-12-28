@@ -8,7 +8,7 @@ import { renderBlock, propsHtml, visibleProps, esc, pagesIn, setPropRules } from
 import { Suggest, Preview, menu, confirmBox, promptBox, pickDate, place, closeFrom } from './popups.js';
 import { pagesView, tagsView, propsView, todosView, taskRow, taskClicks, taskDay, byDay, num, drawInParts } from './views.js';
 import { DrawerSheet, SOFT, liquidOn, fan, tick, spotFrom } from './liquid.js';
-import { h, pageLink, ICON, BRAND, fadeAway, motionOn, grow, spotIn, keepPlace, slide, resize, slideRowList, rowsInMotion, springTo, lively, heightOf, OPEN_MS, CLOSE_MS, EASE, SLIDE_OPEN_MS, SLIDE_CLOSE_MS, SLIDE_EASE as GENTLE, wearMotion, arrive, relight, ring } from './dom.js';
+import { h, pageLink, ICON, BRAND, fadeAway, motionOn, grow, spotIn, keepPlace, slide, resize, slideRowList, rowsInMotion, springTo, lively, heightOf, OPEN_MS, CLOSE_MS, EASE, SLIDE_OPEN_MS, SLIDE_CLOSE_MS, SLIDE_EASE, SLIDE_EASE as GENTLE, wearMotion, arrive, relight, ring } from './dom.js';
 import { keyOf } from './calendar.js';
 import { Find } from './find.js';
 import { Tabs, placeOf, parsePlace, sideNav } from './tabs.js';
@@ -583,13 +583,14 @@ class App {
       if (!p.outlines.length || !p.el.offsetParent) continue;
       const cs = getComputedStyle(p.el);
       const narrow = cs.overflowY === 'visible';
-      const top = (narrow ? $('#topbar').getBoundingClientRect().bottom : p.el.getBoundingClientRect().top) + (narrow && !fb.hidden ? fb.getBoundingClientRect().height : 0);
+      const late = this.find.late(p.el), out = (/** @type {any} */ (p.el).letOut || 0) + late; // (find.js still: as Find's bar comes and goes)
+      const top = (narrow ? $('#topbar').getBoundingClientRect().bottom : p.el.getBoundingClientRect().top + out) + (narrow ? (fb.hidden ? 0 : fb.getBoundingClientRect().height) + late : 0);
       const typing = narrow && p.outlines.some((o) => o.cur !== null);
       // sticky rows stop at the scrolling part's padding: in a wide window that's the pane's, so they
       // go up by as much to sit right under the top strip
       const z = (p.el.offsetWidth ? p.el.getBoundingClientRect().width / p.el.offsetWidth : 1) || 1; // text size zooms the pane, not the top bar
-      const stick = narrow ? top / z : -parseFloat(cs.paddingTop);
-      for (const o of p.outlines) o.pinParents(top, stick, typing);
+      const stick = narrow ? top / z : out / z - parseFloat(cs.paddingTop);
+      for (const o of p.outlines) o.pinParents(top - late / 100, stick, typing); // (as Find's bar starts to move, half a pixel ahead: the page's place is rounded then, and a row at the very edge came, or went, for one frame)
       if (narrow) document.documentElement.classList.toggle('has-pins', p.outlines.some((o) => !o.pins.hidden)); // (the bar's fade goes under them)
       // a wide window: scrolling a note into view (typing, find) keeps it below the pinned rows
       if (!narrow) {
@@ -3558,7 +3559,7 @@ class App {
     if (getComputedStyle(main).overflowY === 'visible') return { top: $('#topbar').getBoundingClientRect().bottom, at: window.scrollY, by: (dy) => window.scrollBy(0, dy) };
     const r = main.getBoundingClientRect();
     const z = (main.offsetWidth ? r.width / main.offsetWidth : 1) || 1; // text size zooms #main; its scrolling counts unzoomed
-    return { top: r.top, at: main.scrollTop, by: (dy) => { main.scrollTop += dy / z; } };
+    return { top: r.top + (/** @type {any} */ (main).letOut || 0), at: main.scrollTop, by: (dy) => { main.scrollTop += dy / z; } };
   }
   /** Remember the block (or day) at the top of the notes, a moment after scrolling stops. */
   noteTop() {
@@ -3627,13 +3628,23 @@ class App {
 
   renderSideLists() {
     this.hideMore?.(); // (the ⋯ was beside an entry drawn again now)
-    const el = $('#recent');
+    const el = $('#recent'), f = $('#favs'), shown = () => /** @type {HTMLElement[]} */ ([...$('#side').querySelectorAll('#favs a, #favs .side-h, [data-sec="recent"] > .side-h, #recent a')]).filter((e) => e.getClientRects().length);
+    const key = (e) => `${e.closest('#favs') ? 'fav' : ''}/${e.dataset.page ?? ''}`, tops = () => new Map(shown().map((e) => /** @type {const} */ ([key(e), e.getBoundingClientRect().top]))), was = tops(), first = !el?.querySelector('a');
     if (el) el.innerHTML = this.recent().map((n) => `<a href="#" data-page="${esc(n)}">${this.icon(n)}${esc(n)}</a>`).join('') || '<span class="note" style="padding:0 8px;font-size:13px">Pages you open show up here.</span>';
     const favs = this.summary?.config?.favorites || [];
-    const f = $('#favs');
     if (f) f.innerHTML = favs.length ? `<div class="side-sec" data-sec="favs"><button type="button" class="side-h side-fold" aria-expanded="true">Favourites</button><div class="side-list">${favs.map((n) => `<a href="#" data-page="${esc(n)}">${this.icon(n)}${esc(n)}</a>`).join('')}</div></div>` : '';
     this.applySideFolds();
     requestAnimationFrame(() => this.fitRecent());
+    // Dec 28 (he asked: the list changed places at once): all of it glides to its new place, and what is new, or was just opened, comes up there once the others have made room
+    if (first || !was.size || !motionOn()) return;
+    this.fitRecent();
+    $('[data-sec="recent"] > .side-h').getAnimations().forEach((a) => a.cancel()); // (the one thing here that isn't drawn anew)
+    const now = tops(), order = [...was.keys()];
+    for (const e of shown()) {
+      const k = key(e), d = was.get(k) - now.get(k), opened = e === el.firstElementChild && order.slice(0, order.indexOf(k)).some((x) => /^\/./.test(x) && now.has(x)); // (opened: it went past others)
+      if (opened || !was.has(k)) e.animate({ opacity: [0, 0, 1] }, { duration: SLIDE_OPEN_MS, easing: 'ease' });
+      else if (Math.abs(d) > .5) e.animate({ transform: [`translateY(${d}px)`, 'none'] }, { duration: SLIDE_OPEN_MS, easing: SLIDE_EASE });
+    }
   }
 
   /** What the sidebar adds to the chrome (wide windows on the laptop, except dragging favourites):
@@ -3847,7 +3858,7 @@ class App {
     items.forEach((a) => (a.hidden = false));
     if (!items.length || el.closest('.folded')) return;
     const limit = el.getBoundingClientRect().bottom + 0.5;
-    for (const a of items) if (a.getBoundingClientRect().bottom > limit) a.hidden = true;
+    for (const a of items) if (a.getBoundingClientRect().bottom - new DOMMatrix(getComputedStyle(a).transform).m42 > limit) a.hidden = true; // (where it will be: it may be on its way, renderSideLists)
   }
 
   /** Link colour, how page links look and fonts chosen in Settings (this device only), on top of the look. */

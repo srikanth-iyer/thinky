@@ -104,7 +104,7 @@ await go(page, '#/page/Finds');
 await sleep(400);
 await page.keyboard.press('Control+f');
 await sleep(150);
-check(await page.locator('#findbar').isVisible() && await page.evaluate(() => document.activeElement?.classList.contains('fb-q')), 'Ctrl+F opens the find bar, ready to type');
+check(await page.locator('#findbar:not([inert])').isVisible() && await page.evaluate(() => document.activeElement?.classList.contains('fb-q')), 'Ctrl+F opens the find bar, ready to type');
 await page.keyboard.type('cat');
 await sleep(400);
 const count = () => page.locator('.fb-n').textContent();
@@ -133,13 +133,13 @@ check(read('pages/Finds.md') === '- the dog sat\n  id:: 64f1c2a0-1111-2222-3333-
 check(await count() === 'Not found', 'nothing left to find', await count());
 await page.keyboard.press('Escape');
 await sleep(100);
-check(!(await page.locator('#findbar').isVisible()) && !(await page.evaluate(() => CSS.highlights.get('find'))), 'Esc closes it and clears the highlights');
+check(!(await page.locator('#findbar:not([inert])').isVisible()) && !(await page.evaluate(() => CSS.highlights.get('find'))), 'Esc closes it and clears the highlights');
 await page.keyboard.press('Control+z');
 await sleep(900);
 check(read('pages/Finds.md').includes('- The CAT and the cat'), 'Undo puts back what Replace all changed', read('pages/Finds.md'));
 await page.keyboard.press('Control+f');
 await go(page, '#/page/Deep');
-check(!(await page.locator('#findbar').isVisible()), 'going to another page closes it');
+check(!(await page.locator('#findbar:not([inert])').isVisible()), 'going to another page closes it');
 
 console.log('flashcards: a cloze shows its words, marked, and find finds them (not the {{cloze}})');
 await go(page, '#/page/Cards');
@@ -217,7 +217,7 @@ await editBlock(page, 'three');
 await page.keyboard.press('Shift+Home');
 await page.keyboard.press('Control+h');
 await sleep(200);
-check((await page.locator('textarea.ed').inputValue()) === '^^three^^' && !(await page.locator('#findbar').isVisible()), 'highlights the words, the find bar stays shut', await page.locator('textarea.ed').inputValue());
+check((await page.locator('textarea.ed').inputValue()) === '^^three^^' && !(await page.locator('#findbar:not([inert])').isVisible()), 'highlights the words, the find bar stays shut', await page.locator('textarea.ed').inputValue());
 await page.keyboard.press('Control+z');
 await page.keyboard.press('Escape');
 await page.keyboard.press('Escape');
@@ -410,8 +410,8 @@ await page.evaluate(() => window.leanApp.onBack());
 await page.evaluate(() => window.scrollTo(0, 0));
 await page.locator('.title-row [data-a="more"]').tap();
 await page.getByText('Find on this page').tap();
-await sleep(200);
-check(await page.locator('#findbar').isVisible(), 'the page menu has "Find on this page"');
+await sleep(700); // (it glides in)
+check(await page.locator('#findbar:not([inert])').isVisible(), 'the page menu has "Find on this page"');
 const fb = await page.evaluate(() => document.querySelector('#findbar').getBoundingClientRect().top - document.querySelector('#topbar').getBoundingClientRect().bottom);
 check(Math.abs(fb) <= 1, 'it sits under the top bar', fb);
 await page.keyboard.type('point 2.3.8');
@@ -419,7 +419,7 @@ await sleep(400);
 check(await page.locator('.fb-n').textContent() === '1 of 1', 'and finds', await page.locator('.fb-n').textContent());
 await page.evaluate(() => window.leanApp.onBack());
 await sleep(100);
-check(!(await page.locator('#findbar').isVisible()), 'Back closes it');
+check(!(await page.locator('#findbar:not([inert])').isVisible()), 'Back closes it');
 
 allErrors.push(...errors);
 await browser.close();
@@ -469,6 +469,12 @@ for (const [name, opts] of /** @type {const} */ ([['phone', { viewport: { width:
     return { was, now: y(), bar: Math.round(document.querySelector('#findbar').getBoundingClientRect().bottom), n: document.querySelector('.fb-n').textContent };
   });
   check(near.n === '40 of 89' && near.now >= near.bar && near.now < near.bar + 40, `${name}: a word selected at the very top: its own place, just clear of the bar`, JSON.stringify(near));
+  // typed in at once, while the bar still glides in: the notes stay (each letter moved them, Dec 28)
+  await page.keyboard.press('Escape'); await sleep(600);
+  const at40 = () => page.evaluate(() => [...document.querySelectorAll('.sheet .outline .blk')].find((x) => /Row 40:/.test(/** @type {HTMLElement} */ (x).innerText)).getBoundingClientRect().top);
+  await page.evaluate(() => { getSelection().removeAllRanges(); const s = window.leanApp.scroller(); s.by([...document.querySelectorAll('.sheet .outline .blk')].find((x) => /Row 40:/.test(/** @type {HTMLElement} */ (x).innerText)).getBoundingClientRect().top - s.top - 200); window.leanApp.find.q.value = ''; }); await sleep(400);
+  const kept = await at40(); await page.evaluate(() => window.leanApp.find.open()); await page.keyboard.type('Row', { delay: 20 }); await sleep(700);
+  check(Math.abs(await at40() - kept) < 1.5, `${name}: words typed as the bar comes in don't move the page`, `${kept}, then ${await at40()}`);
   // the same words three times in one note longer than the screen, the third selected: that one, and nothing moves
   await page.keyboard.press('Escape'); write('pages/Tall.md', `- first\n- ${Array.from({ length: 70 }, (_, i) => `line ${i}${[3, 30, 34].includes(i) ? ' beans' : ''}`).join('\n  ')}\n- last\n`);
   await page.evaluate(() => window.leanApp.rescan()); await go(page, '#/page/Tall');
