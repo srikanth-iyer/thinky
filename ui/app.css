@@ -2146,6 +2146,7 @@ html[data-motion="off"] .fading { display: none !important; }
     -webkit-mask: linear-gradient(#000 calc(100% - 18px), transparent); mask: linear-gradient(#000 calc(100% - 18px), transparent); }
   @media (max-width: 860px) {
     #topbar, #topbar.lifted { background: none; transition: transform var(--bar-ms) var(--bar-ease), margin-bottom var(--bar-ms) var(--bar-ease); }
+    #findbar { background: var(--bg); } /* (slices of a note showed above and below its box, Dec 28) */
     #topbar::after { opacity: 0; transition: opacity .2s ease; }
     #topbar.lifted::after { opacity: 1; }
     html.has-pins #topbar.lifted::after { display: block; bottom: 0; -webkit-mask: none; mask: none; } /* (the soft edge is under the pins then) */
