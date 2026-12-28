@@ -3,7 +3,7 @@
 // one (only what is pressed may show a frame later), and no frame is missed.
 // (It needs Playwright's "headless shell", which lets a test draw the frames: --enable-begin-frame-control.)
 import zlib from 'node:zlib';
-import { chromium, BASE, VAULT } from './lib.mjs';
+import { chromium, failures, BASE, VAULT } from './lib.mjs';
 
 export const FRAME = 17, STALLED = 3; // (STALLED: what the process ends with when the browser stops drawing)
 /** Wednesday, June 17, 2026, 3 in the afternoon: the day every film is set on. */
@@ -59,6 +59,15 @@ export async function studio() {
     };
     root.on('Target.receivedMessageFromTarget', hear);
     let last = '', at = ''; // (what was asked of the browser last, for when it stops)
+    /** Nothing came for 20 s. A page that still answers waits for a browser that stopped drawing: that look may be filmed again. (Always
+     *  after a real press of a tab, which these films don't make; else once in about 25 looks.) One that
+     *  doesn't answer hangs: that is thinky's fault, and so is what was found before. */
+    const stopped = async () => {
+      const where = `${at}, after ${last}`;
+      const answers = await Promise.race([send('Runtime.evaluate', { expression: '1' }).then(() => true, () => false), new Promise((ok) => setTimeout(ok, 5000))]);
+      console.log(answers ? `  ${look}: the browser drew no frame for 20 s (${where})` : `  FAIL ${look}: the page hangs (${where})`);
+      process.exit(answers && !failures() ? STALLED : 1);
+    };
     const send = (method, params = {}) => new Promise((ok, no) => { if (!/VirtualTime|beginFrame/.test(method)) last = `${method} ${JSON.stringify(params).slice(0, 120)}`; waiting.set(++id, [ok, no]); root.send('Target.sendMessageToTarget', { sessionId, message: JSON.stringify({ id, method, params }) }).catch(no); });
     await send('Page.enable'); await send('Runtime.enable');
     await send('Emulation.setDeviceMetricsOverride', { ...(phone ? { width: 390, height: 844 } : { width: 1180, height: 720 }), deviceScaleFactor: 1, mobile: phone });
@@ -70,7 +79,7 @@ export async function studio() {
     let now = (await send('Emulation.setVirtualTimePolicy', { policy: 'pause', initialVirtualTime: DAY })).virtualTimeTicksBase;
     /** One frame later (or ms): its picture, if asked. */
     const step = async (shot = false, ms = FRAME) => {
-      const late = setTimeout(() => { console.log(`  ${look}: the browser drew no frame for 20 s (${at}, after ${last})`); process.exit(STALLED); }, 20000); // (always after a real press of the right button or of a tab, which these films don't make; else once in 40 looks, in one run once in 7)
+      const late = setTimeout(stopped, 20000);
       const done = new Promise((ok) => { spent = ok; });
       await send('Emulation.setVirtualTimePolicy', { policy: 'pauseIfNetworkFetchesPending', budget: ms, maxVirtualTimeTaskStarvationCount: 1000 });
       at = 'time';
@@ -84,7 +93,8 @@ export async function studio() {
     const run = async (ms) => { for (let t = 0; t < ms; t += 51) await step(false, 51); };
     /** f(...a) in the page. */
     const ev = async (f, ...a) => {
-      const r = await send('Runtime.evaluate', { expression: `(${f})(${a.map((x) => JSON.stringify(x)).join()})`, returnByValue: true });
+      const late = setTimeout(stopped, 20000), r = await send('Runtime.evaluate', { expression: `(${f})(${a.map((x) => JSON.stringify(x)).join()})`, returnByValue: true });
+      clearTimeout(late);
       if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text);
       return r.result.value;
     };

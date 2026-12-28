@@ -392,6 +392,7 @@ jobs:
   # after all of them pass. Read-only token, no secrets; nothing from here reaches `sign`.
   ui-tests:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     strategy:
       # groups of about 4.5 minutes of tests each (timed on GitHub, Nov 6), so they finish with the
       # Windows build; every test runs and reports, even after a failure (his choice, Nov 6); t5_long,

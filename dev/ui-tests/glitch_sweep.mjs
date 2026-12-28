@@ -10,7 +10,7 @@
 //            drop hands back to it
 //   edges    the empty edge of the page changes colour as the page scrolls
 //   left     after opening and closing something, the screen isn't what it was (squares of 8 px, by more than 4 of 255); or it
-//            never comes to rest
+//            never comes to rest, or changes again half a second after it did
 // And its resting screens are compared with pictures he approved (approved/, one file a look and size: each screen shrunk to a dot
 // for every 8 px, so that letters drawn a little differently on another machine don't count, but a new tint or a missing part does).
 // Allowed, as he asked for them or as they are meant: another page is there at once, after 4 empty frames at most (then what was on
@@ -19,9 +19,10 @@
 // far, at most, and settles.
 // Not seen: glass on its own (its colour is only looked at behind the words of a menu or of search), shifts of 3 px and less,
 // marks fainter than a hair line, what lies under glass or a closing menu, a wrong colour on something that then leaves the screen,
-// dropped frames, a real phone's or graphics card's own drawing, anything later than 0.4 s after all came to rest, and screens and
-// actions not in sweep(). (Next, if it is to do more: Tab, ticking a to-do, moving or swiping a note, Settings, the page's own menu.)
-// t53_sweep_phone, _phone2, _laptop and _laptop2 run it (the 2s: the looks the others leave), 2 to 3 minutes each.
+// what is there at once in a wrong colour and then turns right, the star that says a page is saved, dropped frames, a real phone's or
+// graphics card's own drawing, anything later than 0.9 s after all came to rest, and screens and actions not in sweep().
+// (Next, if it is to do more: Tab, ticking a to-do, moving or swiping a note, Settings, the page's own menu.)
+// t53_sweep_phone, _phone2, _laptop and _laptop2 run it (the 2s: the looks the others leave), 3 to 4 minutes each.
 //   A look was changed on purpose: SWEEP=thatlook SWEEP_APPROVE=1 dev/ui-tests/run.sh t53_sweep_{phone,phone2,laptop,laptop2} makes its
 //   pictures again (full size in $UI_TEST_DIR/shots). They are his to approve: show him the full-size ones first.
 //   SWEEP=dew,calm does only those looks. A fault: the frames around it are in $UI_TEST_DIR/shots.
@@ -57,7 +58,9 @@ const look = () => {
   const known = new Map(), solid = (e) => { if (!e) return 1; let o = known.get(e); if (o === undefined) known.set(e, o = +getComputedStyle(e).opacity * solid(e.parentElement)); return o; }; // (how see-through it is, with all it is in)
   // what floats over the page (menus, bars, glass), but not what covers all of it to dim it: a thing under or beside one isn't looked at for its colour
   const all = [...document.body.querySelectorAll('*')], over = all.filter((e) => getComputedStyle(e).position === 'fixed' || e.matches('.pop')).map((e) => /** @type {const} */ ([e, e.getBoundingClientRect()])).filter(([, o]) => o.width && o.height && (o.width < W || o.height < H));
-  const closing = !!document.querySelector('.fade-host'); // (a menu on its way out is a copy that can't be looked into, so nobody knows what it covers)
+  // (a menu on its way out is a copy that can't be looked into: it covers what the menu did, and a little more)
+  if (!document.querySelector('.fade-host')) w.over = over.map(([e, o]) => /** @type {const} */ ([e, o]));
+  else for (const [e, o] of w.over ?? []) if (!e.isConnected || !e.getClientRects().length) over.push([e, new DOMRect(o.x - 24, o.y - 24, o.width + 48, o.height + 48)]);
   const drawer = document.body.matches('.lq-drawer'); // (a glass look's side menu takes the bar's own glass with it as it goes: the bar's icons lie on glass one frame, on the dimmed page the next)
   const unpainted = (c) => c.opacity === '0' || (c.backgroundImage === 'none' && /, 0\)$/.test(c.backgroundColor)); // (its place is empty: a drop stands in for it)
   for (const el of all) {
@@ -69,10 +72,10 @@ const look = () => {
     // its name: its words, as a redrawn note is a new element with the same words; a mark's own number if it has none
     const text = (words ? el.textContent : dot ? el.closest('.blk')?.textContent ?? '' : el.matches('textarea') ? 'the box written in' : '').trim().slice(0, 40);
     if (!text && !w.ids.has(el)) w.ids.set(el, w.nextId++);
-    let name = `${el.closest('.pop') ? 'menu ' : el.closest('.pins') ? 'pinned ' : el.closest('#topbar, #histbar') ? 'bar ' : ''}${dot ? 'dot' : el.tagName.toLowerCase()} “${text || w.ids.get(el)}”`;
+    let name = `${el.closest('.pop, #ac, .search-box') ? 'menu ' : el.closest('.pins') ? 'pinned ' : el.closest('#topbar, #histbar') ? 'bar ' : ''}${dot ? 'dot' : el.tagName.toLowerCase()} “${text || w.ids.get(el)}”`;
     same[name] = (same[name] ?? 0) + 1; if (same[name] > 1) name += ` (${same[name]})`;
     const shown = getComputedStyle(el).visibility === 'hidden' ? 0 : solid(el);
-    const clear = !closing && !(drawer && el.closest('#topbar')) && r.x >= 0 && r.y >= 0 && r.right <= W && r.bottom <= H && !over.some(([e, o]) => !e.contains(el) && !(e.closest('.lq') && el.closest('.pop, .search-box')) && r.right > o.left - 16 && r.x < o.right + 16 && r.bottom > o.top - 16 && r.y < o.bottom + 16)
+    const clear = !(drawer && el.closest('#topbar')) && r.x >= 0 && r.y >= 0 && r.right <= W && r.bottom <= H && !over.some(([e, o]) => !e.contains(el) && !(e.closest('.lq') && el.closest('.pop, .search-box')) && r.right > o.left - 16 && r.x < o.right + 16 && r.bottom > o.top - 16 && r.y < o.bottom + 16)
       && [r.y + 1, r.bottom - 1].every((y) => { const top = document.elementFromPoint(r.x + r.width / 2, y); return !!top && (el.contains(top) || (top.contains(el) && top.clientHeight < 80)); }); // (80: its own button or row, not the page behind it where it is cut off)
     let c = r; // (where its colour is looked at: a row is as wide as the page, its words aren't)
     if (words) { const g = document.createRange(); g.selectNodeContents(el); const t = g.getBoundingClientRect(); if (t.width > 2 && t.height > 2 && t.width < r.width) c = t; }
@@ -114,9 +117,9 @@ const apart = (a, k, b, l) => Math.max(Math.abs(a.v[k * 3] - b.v[l * 3]), Math.a
 
 /** The parts of the screen that differ between two pictures of it. (Not pixel by pixel: the browser may draw a letter's edge a
  *  quarter of a pixel off when it draws it again.) */
-const differ = (p, q) => {
+const differ = (p, q, by = 4) => {
   const a = squares(p), b = squares(q), off = [];
-  for (let k = 0; k < a.w * a.h; k++) if (apart(a, k, b, k) > 4) off.push(`${k % a.w * 8},${Math.floor(k / a.w) * 8}`);
+  for (let k = 0; k < a.w * a.h; k++) if (apart(a, k, b, k) > by) off.push(`${k % a.w * 8},${Math.floor(k / a.w) * 8}`);
   return off.length ? `${off.length} places differ: ${off.slice(0, 4).join(' ')}` : '';
 };
 
@@ -143,7 +146,8 @@ function faults(frames, { again, scrolls, glass, find, page, atOnce, grows, fold
     const inside = (r) => r.y > 0 && r.y + r.h < frames[0].h && r.x > 0; // (not one that went out of the screen and came in again)
     const held = parts[0]?.e[0].held, going = scrolls && !held; // (what is scrolled is looked at as a whole, below)
     if (parts.length > 1 && !again && !going && inside(parts[0].e.at(-1)) && inside(parts[1].e[0])) out.push([`blinks: ${name} goes away and comes back`, parts[1].from]);
-    const came = (r, s, side) => !inside(r) || r[side] < 1.5 * Math.abs(s) || (side === 'y' && r.y + r.h > frames[0].h - 1.5 * Math.abs(s)); // (it may have come from outside the screen, that fast)
+    const outer = (r, s, side) => !inside(r) || r[side] < 1.5 * Math.abs(s) || (side === 'y' && r.y + r.h > frames[0].h - 1.5 * Math.abs(s)); // (that near the edge, for its speed)
+    const came = (r, s, next, side) => outer(r, s, side) && (again || (next * s > 0 && Math.abs(next) > Math.abs(s) / 5)), goes = (r, s, side) => outer(r, s, side) && !name.startsWith('menu'); // (it may have come from outside the screen: then it is still on its way; or it leaves. No menu does)
     if (parts.length === 1 && parts[0].from && parts[0].from + parts[0].e.length < frames.length && !again && !scrolls && inside(parts[0].e[0]) && inside(parts[0].e.at(-1)) && parts[0].e.some((r) => r.shown > .3)) out.push([`blinks: ${name} comes, and is gone again`, parts[0].from]);
     for (const { from, e } of parts) {
       if (!going) for (const side of ['x', 'y']) for (let i = 1; i < e.length; i++) { // whatever is going on: somewhere else for a frame or a few
@@ -153,7 +157,7 @@ function faults(frames, { again, scrolls, glass, find, page, atOnce, grows, fold
       if (!going && !(page && !from) && !(find && name.startsWith('pinned')) && !(scrolls && name.startsWith('pinned'))) for (const side of ['x', 'y']) { // (another page: what was there before it may go anywhere)
         const v = e.map((r) => r[side]), step = v.slice(1).map((n, i) => n - v[i]);
         step.forEach((s, i) => { // (before the film and after it, and before it is there: still. Off the screen: not known. The step that undoes this one doesn't make it any smoother)
-          const near = Math.max(...[i - 2, i - 1, i + 1, i + 2].map((k) => (k in step ? (Math.abs(step[k] + s) < 1 ? 0 : Math.abs(step[k])) : (k < 0 ? from && came(e[0], s, side) : from + e.length < frames.length && came(e.at(-1), s, side)) ? Infinity : 0)));
+          const near = Math.max(...[i - 2, i - 1, i + 1, i + 2].map((k) => (k in step ? (Math.abs(step[k] + s) < 1 ? 0 : Math.abs(step[k])) : (k < 0 ? (!i || again) && from && came(e[0], s, step[1], side) : from + e.length < frames.length && goes(e.at(-1), s, side)) ? Infinity : 0)));
           if (Math.abs(s) > 3 + 2.2 * near && !(typed && side === 'y' && Math.abs(Math.abs(s) - line) < 2)) out.push([`jumps: ${name}, ${Math.round(s)} px ${side === 'x' ? 'sideways' : 'down'} in one frame`, from + i + 1]);
         });
         const stop = step.findIndex((s, i) => Math.abs(s) > 3 && [1, 2, 3].every((k) => Math.abs(step[i + k]) < .3) && Math.abs(step.slice(i + 1).find((n) => Math.abs(n) >= .3)) > 3);
@@ -230,6 +234,8 @@ function selfCheck() {
     ['one that is another colour for half a second', film((i) => ({ colour: [i > 5 && i < 34 ? 176 : 200, 200, 200] })), 'blinks'],
     ['one that comes for three frames', film((i) => ({ gone: i < 9 || i > 11 })), 'blinks'],
     ['one that is out of place for its first two frames', film((i) => ({ gone: i < 9, y: i < 11 ? 320 : 200 })), 'jumps'],
+    ['one that is in the corner for its first two frames', film((i) => ({ gone: i < 9, x: i < 11 ? 5 : 420, y: i < 11 ? 5 : 300 })), 'jumps'],
+    ['one that comes in from below, fast', film((i) => ({ gone: i < 9, y: 300 + 350 * .7 ** (i - 9) })), ''],
     ['one that stops half way and goes on', film((i) => ({ y: glide(i < 12 ? i : i < 20 ? 12 : i - 8) })), 'jumps'],
     ['one that fades out and in', film((i) => ({ shown: 1 - Math.sin(Math.PI * i / 39) })), 'blinks'],
     ['a list shut with no movement', film((i) => ({ changed: i === 5 ? 900 : 0 })), 'jumps'],
@@ -245,7 +251,7 @@ async function sweep(st, id) {
   // looks at the page once in every frame, after everything has moved and before it is painted (a change of size is told then):
   // asked between two frames, the page would sometimes answer with what the next one will be
   await p.ev(`() => {
-    const s = new CSSStyleSheet(); s.replaceSync('* { caret-color: transparent !important; }'); document.adoptedStyleSheets.push(s); // (the caret blinks for ever)
+    const s = new CSSStyleSheet(); s.replaceSync('* { caret-color: transparent !important; } .saved-mark::before { animation: none !important; }'); document.adoptedStyleSheets.push(s); // (the caret blinks for ever; the star that says a page is saved comes when the saving is done)
     const look = ${look}, probe = document.documentElement.appendChild(document.createElement('div'));
     probe.style.cssText = 'position: fixed; left: 0; top: 0; height: 0; width: 1px; visibility: hidden';
     new ResizeObserver(() => { if (window.filming) window.seen = { things: look(), left: document.querySelector('#main').getBoundingClientRect().left, top: Math.max(...[...document.querySelectorAll('#topbar, #histbar, .pins-in')].map((e) => e.getBoundingClientRect().bottom)), scroll: (document.querySelector('#main').scrollHeight > document.querySelector('#main').clientHeight + 1 ? document.querySelector('#main') : document.scrollingElement).scrollTop }; }).observe(probe);
@@ -269,13 +275,14 @@ async function sweep(st, id) {
 
   /** Films what do() starts until it has come to rest; each(i) goes on doing something in frame i. */
   const film = async (what, start, { each = null, ...how } = {}) => {
-    const frames = [], shots = []; let still = 0, px = null;
+    const frames = [], shots = []; let still = 0, px = null, quiet = null; // (quiet: the picture since which nothing has changed that can be seen)
     const take = async () => {
       const shot = await p.step(true);
       const same = shots.length && shot.equals(shots.at(-1));
       shots.push(shot);
       if (same) { still++; frames.push({ ...frames.at(-1), changed: 0, torn: 0 }); if (frames.length > 2) frames.at(-2).px = null; return; }
-      still = 0; const last = px; px = pixels(shot);
+      const last = px; px = pixels(shot);
+      if (quiet && !differ(quiet, px, 2)) still++; else { still = 0; quiet = px; }
       const under = phone && glass ? 64 : 0; // (a glass look's bar is glass as soon as notes go under it)
       const { things, left, top, scroll } = await p.ev(() => /** @type {any} */ (window).seen), x0 = phone ? 0 : left + 10;
       frames.push({ px, h: px.h, changed: last ? changed(last, px) : 0, torn: how.scrolls && last ? torn(last, px, scroll - frames.at(-1).scroll, x0, Math.max(top, frames.at(-1).top) + 24, px.h - 72) : 0, top, scroll, things: new Map(things.map(([n, x, y, w, h, shown, clear, out, pressed, kid, held, ...c]) => [n, { x, y, w, h, shown, out, pressed, kid, held, colour: clear ? mean(px, ...c) : null, size: (c[2] - c[0]) * (c[3] - c[1]), spot: kid ? mean(px, x, y, x + w, y + h) : null }])).set('the whole screen', { x: 0, y: 0, w: px.w, h: px.h, shown: 1, colour: mean(px, 0, 0, px.w, px.h) }), edge: how.scrolls ? Array.from({ length: 24 }, (_, k) => mean(px, x0, k * 8 + under, x0 + 6, k * 8 + 8 + under)) : null });
@@ -288,6 +295,10 @@ async function sweep(st, id) {
     await filming(false);
     const bad = faults(frames, { glass, again: false, scrolls: false, ...how });
     if (still < 24) bad.push(['left: it never comes to rest', frames.length - 1]);
+    else { // (half a second later it is still so: what stays for a while and then goes isn't rest)
+      await p.run(510); const d = differ(px, pixels(await p.step(true)));
+      if (d) bad.push([`left: it was at rest, and changes again: ${d}`, frames.length - 1]);
+    }
     told(what, bad, shots);
     return { first: frames[0].px, last: frames.at(-1).px, shots, frames: frames.length - still };
   };
@@ -322,7 +333,7 @@ async function sweep(st, id) {
   const turned = await film('a fold turned back part way', () => press(arrow), { again: true, each: (i) => (i === 10 ? press(arrow) : null) }), d = differ(turned.first, turned.last);
   told('a fold turned back, and all as it was', d ? [[`left: ${d}`, turned.shots.length - 1]] : [], turned.shots, turned.shots[0]);
   await rest();
-  // (a real press of the right button would wait for the browser's own menu, which these films can't draw)
+  // (not a real press of the right button: that may wait for the browser's own menu, which these films can't draw)
   await pair('a note\'s menu', () => p.ev(() => { const e = document.querySelector('.blk .bul'), r = e.getBoundingClientRect(); e.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.x + 3, clientY: r.y + 3 })); }), escape, { picture: 'menu', atOnce: true, grows: true });
   await pair('search', () => (phone ? press('#topbar [data-a="search"]') : p.ev(() => /** @type {any} */ (window).leanApp.openSearch())), escape, { picture: 'search' });
   await (phone ? press('#topbar [data-a="search"]') : p.ev(() => /** @type {any} */ (window).leanApp.openSearch())); await p.run(1500);
@@ -426,7 +437,8 @@ if (!process.env.SWEEP_PART) {
   await Promise.all(Array.from({ length: Math.min(2 * os.availableParallelism(), jobs.length) }, async () => {
     for (let id; (id = queue.shift());) {
       let code = await one(id);
-      for (let n = 0; code === STALLED && n < 3; n++) code = await one(id); // (the test browser itself stops drawing in up to one look in seven: a page that hangs does it every time)
+      for (let n = 0; code === STALLED && n < 3; n++) code = await one(id); // (film.mjs stopped: the test browser's fault, not thinky's)
+      if (code === STALLED) console.log(`  FAIL ${id}: the browser stopped drawing four times in a row`);
       if (code) bad = true;
     }
   }));
