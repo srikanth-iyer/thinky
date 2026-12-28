@@ -14,6 +14,15 @@ From Build 41 these versions are the app's own: they show in Settings → About 
 title on GitHub, and updates compare them, so a release is newer when its version is higher, whichever part
 went up. Builds 35 to 40 still update to it (each release keeps a signature file made their way).
 
+## Build 72 · version 0.8.3 (December 2026)
+
+- Dew and Dew night: every dot that shows under a note moves as it opens and shuts, however long the list and however deep (only the first 8 right
+  under it did; he asked, Dec 28). On a long list each comes out of a note near it, so none has far to go. The ring round a folded note swells and
+  sinks with its dot instead of appearing at once, and a fold pressed again part way goes on from where each dot is.
+- Find: opening it leaves the page where you were reading. On a phone the page went to its top, and each letter typed there moved it again. Opened again
+  with the words of last time in it, it waits for Enter before it goes to them.
+- Starling night: no blue tint at the top of a page, only the small dots (he asked, Dec 28).
+
 ## Build 71 · version 0.8.2 (December 2026)
 
 - Dew night: the colour in the window's top left corner is about half as strong (he asked, Dec 27: "a bit too strong").

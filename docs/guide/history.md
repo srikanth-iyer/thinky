@@ -581,3 +581,5 @@ a spring's way past its ends; tabs.js `paint` knows tabs by the tab (`was`, `wid
 lets the others come from outside the strip (`.spill`). A pop-up closed while it opens: `growing` marks it (dom.js), `fadeAway` tells its copy the size it has (`now`).
 Build 71 (0.8.2, he asked Dec 27): Dew night's corner (`--backdrop`, #17383D to #13282D); one highlight as the phone's menu lands (app.css `body.lq-drawer .nav a[aria-current]`,
 t50_liquid); Starling without the foot strip (`#col::after`, `--foot*` are gone), and with `--bar-page` for what is held at the top (looks.md, t50_starling).
+Build 72 (0.8.3, he asked Dec 28): every dot in a fold (`kidDots`, liquid.js `fan`, `fanned`; looks.md, t50_liquid); Find keeps the page still (`Find.still`, `fresh(stay)`,
+`away`; ui.md, t11_reading); Starling night's `--pane-wash` is gone, and with it `--wash-at`, `--bar-y`, `--bar-off` and `--find-wash` (looks.md, t50_starling).

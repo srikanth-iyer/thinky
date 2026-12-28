@@ -1,0 +1,4 @@
+Build 72 (0.8.3)
+• Dew and Dew night: every dot under a note moves as it opens and closes, however long the list
+• Find leaves the page where you were reading (it jumped to the top)
+• Starling night: a plain top, with only the small dots
