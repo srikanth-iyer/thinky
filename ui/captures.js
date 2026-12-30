@@ -13,22 +13,22 @@ const said = (e) => String(e?.message ?? e).replace(/^Error: /, '');
 const many = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
 
 /** One capture: its tick (unless it stays), its words, then its day, its time and why. tick: 'File', or '' for none; to: the page the AI suggests (unticked until he ticks it). */
-const row = (r, tick, to = null) => `<div class="todo-item cap-row"${tick ? '' : ' style="cursor:default"'}>${tick ? `<input type="checkbox" class="todo" data-id="${esc(r.id)}"${to ? '' : ' checked'} aria-label="${esc(`${tick}${to ? ` to ${to.page}` : ''}: ${r.text.replace(/\s+/g, ' ').slice(0, 80)}`)}">` : ''}
+const row = (r, tick, to = null) => `<div class="todo-item cap-row${tick ? '' : ' cap-stays'}">${tick ? `<input type="checkbox" class="todo" data-id="${esc(r.id)}"${to ? '' : ' checked'} aria-label="${esc(`${tick}${to ? ` to ${to.page}` : ''}: ${r.text.replace(/\s+/g, ' ').slice(0, 80)}`)}">` : ''}
   <div class="bc">${renderBlock(r.text).html || '&nbsp;'}<div class="where">${to ? `To ${pageLink(to.page)} · ${esc(to.why)}` : `${pageLink(r.day)} · ${esc(r.time)} · ${esc(r.why)}`}</div></div></div>`;
-const group = (name, title, rows, tick = 'File', draw = (r) => row(r, tick)) => (rows.length ? `<section class="sec" data-g="${name}" style="margin-top:20px"><h3 class="sec-h" style="margin-bottom:4px">${title} <span class="n">${rows.length}</span></h3>${rows.map(draw).join('')}</section>` : '');
+const group = (name, title, rows, tick = 'File', draw = (r) => row(r, tick)) => (rows.length ? `<section class="sec" data-g="${name}"><h3 class="sec-h">${title} <span class="n">${rows.length}</span></h3>${rows.map(draw).join('')}</section>` : '');
 
 export async function fileCaptures(app) {
   if (!(await app.readyToRename('filed'))) return; // (what's being typed is saved first)
   let plan;
   try { plan = await call('captures', { today: today() }); } catch (e) { app.toast(said(e), 6000); return; }
   let did = ''; // (what the last filing in this box did, while it can be undone)
-  await modal('<h2>File quick captures</h2><div class="note cap-note" role="status"></div><div class="pp-list cap-list" style="max-height:min(56vh,520px);margin:0"></div><div class="pp-list cap-ask" style="max-height:min(56vh,520px);margin:0" hidden></div><div class="cap-done" role="status" hidden></div><div class="btn-row end"></div>', (box, close) => {
+  await modal('<h2>File quick captures</h2><div class="note cap-note" role="status"></div><div class="pp-list cap-list"></div><div class="pp-list cap-ask" hidden></div><div class="cap-done" role="status" hidden></div><div class="btn-row end"></div>', (box, close) => {
     const $ = (q) => /** @type {HTMLElement} */ (box.querySelector(q));
     const note = $('.cap-note'), list = $('.cap-list'), ask = $('.cap-ask'), done = $('.cap-done'), foot = $('.btn-row');
     let places = {}; // (what the AI suggested: id → {page, why})
     const ticked = (el = list) => [...el.querySelectorAll('input:checked')].map((i) => /** @type {HTMLElement} */ (i).dataset.id);
     const count = () => {
-      for (const [v, word, el] of [['file', 'File', list], ['send', 'Send', ask]]) {
+      for (const [v, word, el] of /** @type {[string, string, HTMLElement][]} */ ([['file', 'File', list], ['send', 'Send', ask]])) {
         const n = ticked(el).length, b = /** @type {HTMLButtonElement} */ (foot.querySelector(`[data-v="${v}"]`));
         if (b) { b.disabled = !n; b.textContent = n ? `${word} ${n}` : word; }
       }
@@ -70,7 +70,7 @@ export async function fileCaptures(app) {
       if (me !== asked || !box.isConnected) return;
       shown = pages;
       note.textContent = `${again}These go to ${who} when you press Send. Untick any to keep back.${own ? ` ${own} more ${own === 1 ? 'looks' : 'look'} personal and ${own === 1 ? 'isn’t' : 'aren’t'} sent.` : ''}`;
-      ask.innerHTML = `${captures.map(([id, words]) => `<label class="todo-item cap-row"><input type="checkbox" class="todo" data-id="${esc(id)}" checked><span class="bc" style="overflow-wrap:anywhere">${esc(words)}</span></label>`).join('')}<details class="cap-pages" style="margin:12px 0"><summary>And ${pages.length === 1 ? 'the name' : 'the names'} of ${many(pages.length, 'page')}, with ${pages.length === 1 ? 'its description' : 'their descriptions'}</summary><ul class="note small">${pages.map(([, line]) => `<li>${esc(line)}</li>`).join('')}</ul></details>`;
+      ask.innerHTML = `${captures.map(([id, words]) => `<label class="todo-item cap-row"><input type="checkbox" class="todo" data-id="${esc(id)}" checked><span class="bc">${esc(words)}</span></label>`).join('')}<details class="cap-pages"><summary>And ${pages.length === 1 ? 'the name' : 'the names'} of ${many(pages.length, 'page')}, with ${pages.length === 1 ? 'its description' : 'their descriptions'}</summary><ul class="note small">${pages.map(([, line]) => `<li>${esc(line)}</li>`).join('')}</ul></details>`;
       foot.innerHTML = '<button class="btn ghost" data-v="back">Back</button><button class="btn" data-v="send"></button>';
       count();
       turn(ask);
@@ -78,7 +78,7 @@ export async function fileCaptures(app) {
     };
     const sendAsk = async () => {
       const ids = ticked(ask), all = toAsk().map((r) => r.id), me = ++asked;
-      note.innerHTML = '<span class="pz-reading" style="display:block" aria-busy="true">Asking the AI…<span class="pz-sweep" aria-hidden="true"></span></span>';
+      note.innerHTML = '<span class="pz-reading" aria-busy="true">Asking the AI…<span class="pz-sweep" aria-hidden="true"></span></span>';
       for (const i of ask.querySelectorAll('input')) i.disabled = true;
       /** @type {HTMLButtonElement} */ (foot.querySelector('[data-v="send"]')).disabled = true;
       /** @type {HTMLElement} */ (foot.firstElementChild).focus();
