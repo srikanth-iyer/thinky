@@ -50,7 +50,7 @@ search `docs/guide/`.
   Build 32). Its rules
   are platform-free in `outline_core::capture_box`, tested in core/tests/capture_box.rs: pre-fill (a
   link's words, else the clipboard's, selected), Enter adds (ignored in its first half-second: an Enter
-  meant for another window; once while adding), Shift+Enter new line, Esc / × / Alt+F4 close (not while
+  meant for another window; once while adding), Ctrl+Enter a to-do or not (as the To-do button, Dec 30, 2026), Shift+Enter new line, Esc / × / Alt+F4 close (not while
   adding), clicking elsewhere closes it when nothing new is in it (empty, or the clipboard's text
   untouched; text from a web page stays; while a mouse button is held it waits, so files can be dragged
   in), sizes (`layout`: 640×98 for one line, grows to 6 lines then scrolls), the page list's order

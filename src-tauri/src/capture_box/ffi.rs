@@ -582,6 +582,8 @@ extern "system" {
     pub fn SetCapture(h: isize) -> isize;
     pub fn ReleaseCapture() -> i32;
     pub fn GetKeyState(vk: i32) -> i16;
+    pub fn GetKeyboardState(keys: *mut u8) -> i32;
+    pub fn SetKeyboardState(keys: *const u8) -> i32;
     pub fn GetAsyncKeyState(vk: i32) -> i16;
     pub fn GetSystemMetrics(i: i32) -> i32;
     pub fn SendInput(n: u32, inputs: *const INPUT, size: i32) -> u32;

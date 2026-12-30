@@ -95,6 +95,20 @@ fn note() -> isize {
 fn key(h: isize, vk: i32) {
     unsafe { SendMessageW(h, WM_KEYDOWN, vk as usize, 0) };
 }
+/// Ctrl+Enter in the note, as Windows sends it (the key, then its character), with Ctrl down for this
+/// thread only: nothing is really pressed.
+fn ctrl_enter() {
+    let mut keys = [0u8; 256];
+    unsafe {
+        GetKeyboardState(keys.as_mut_ptr());
+        let mut held = keys;
+        held[VK_CONTROL as usize] = 0x80;
+        SetKeyboardState(held.as_ptr());
+        key(note(), VK_RETURN);
+        SendMessageW(note(), WM_CHAR, 0x0A, 0);
+        SetKeyboardState(keys.as_ptr());
+    }
+}
 fn set_note(s: &str) {
     let w = wide(&rules::to_crlf(s));
     unsafe { SetWindowTextW(note(), w.as_ptr()) };
@@ -480,6 +494,13 @@ fn clicks(step: usize, ms: u64) -> Go {
             shot("7-small-buttons");
             click(tool(2));
             check(!with(|ui| ui.todo).unwrap_or(true), "…and a second click takes it off", note_text());
+            // Ctrl+Enter does the same (Dec 30, 2026: before, it added the note)
+            let words = note_text();
+            let still = || note_text() == words && !busy() && !with(|ui| ui.rules.is_added()).unwrap_or(true) && unsafe { IsWindow(h) } != 0;
+            ctrl_enter();
+            check(with(|ui| ui.todo).unwrap_or(false) && still(), "Ctrl+Enter puts the to-do mark on; the note stays, not added", note_text());
+            ctrl_enter();
+            check(!with(|ui| ui.todo).unwrap_or(true) && still(), "…and again takes it off", note_text());
             // × closes it; the file was never copied
             click(with(|ui| ui.layout.close).unwrap_or_default());
             check(unsafe { IsWindow(h) } == 0, "Clicking × closes the box", "still open");

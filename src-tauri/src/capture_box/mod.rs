@@ -1443,7 +1443,7 @@ fn open_menu(by_key: bool) {
         let m = CreatePopupMenu();
         let items = [
             (ID_FILE, 0, "&Picture or file…"),
-            (ID_TODO, if todo { MF_CHECKED } else { 0 }, "&To-do"),
+            (ID_TODO, if todo { MF_CHECKED } else { 0 }, "&To-do\tCtrl+Enter"),
             (ID_PAGE, 0, if picked { "&Another page…" } else { "Add to &another page…" }),
         ];
         for (id, flags, label) in items {
@@ -1818,6 +1818,14 @@ unsafe extern "system" fn note_proc(h: isize, m: u32, w: usize, l: isize) -> isi
         let busy = || with(|ui| ui.rules.busy()).unwrap_or(false);
         match m {
             WM_KEYDOWN => match w as i32 {
+                // Ctrl+Enter: a to-do or not, as in the app's notes (before Dec 30, 2026 it added the note);
+                // held down, it counts once (bit 30: the key was down already)
+                VK_RETURN if ctrl_only() && !shift_down() => {
+                    if l & (1 << 30) == 0 {
+                        toggle_todo();
+                    }
+                    Some(0)
+                }
                 VK_RETURN if !shift_down() => {
                     on_enter();
                     Some(0)
@@ -1847,9 +1855,10 @@ unsafe extern "system" fn note_proc(h: isize, m: u32, w: usize, l: isize) -> isi
                 open_menu(true);
                 Some(0)
             }
-            // Enter, Esc, Tab, Ctrl+A, Ctrl+Space and Ctrl+Backspace as characters: handled above
+            // Enter, Ctrl+Enter, Esc, Tab, Ctrl+A, Ctrl+Space and Ctrl+Backspace as characters: handled above
             WM_CHAR => match w {
                 0x0D if !shift_down() => Some(0),
+                0x0A if ctrl_only() && !shift_down() => Some(0), // (Ctrl+Enter's character: never a new line too)
                 0x1B | 0x09 | 0x01 | 0x7F => Some(0),
                 0x20 if ctrl_only() => Some(0),
                 _ => None,
