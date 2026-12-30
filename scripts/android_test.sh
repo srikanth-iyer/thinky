@@ -185,31 +185,24 @@ if [ -n "$SOCK" ]; then
   ready() { if [ -z "$(adb shell pidof "$PKG" | tr -d '\r')" ]; then log "!! the app was gone after: $2 ($1)" >&2; GONE="$GONE $2/$1"; again >&2; fi
     [ "$(page "!!window.film")" = true ] || page "$FILM" >/dev/null
     page "window.said ??= window.LeanKeyboard; window.LeanKeyboard = $([ "$1" = before ] && echo '{ over() {} }' || echo window.said); window.film.length = 0" >/dev/null; }
-  # a finger on what the page finds, by its place: uiautomator's way reads the whole page first
+  # a finger on what the page finds, by its place. (Not ui_tap.py: that reads the page as a screen reader does, and then the
+  # emulator's web view, Chromium 113 of 2023, crashed as the commands opened after search, the page getting shorter in both: Dec 30)
   tap_at() { local at; at=$(page "(() => { const e = [...document.querySelectorAll('$1')].find((x) => x.getClientRects().length); if (!e) return ''; const r = e.getBoundingClientRect(); return Math.round((r.x + r.width / 2) * devicePixelRatio) + ' ' + Math.round((r.y + r.height / 2 + screen.height - innerHeight) * devicePixelRatio); })()"); log "tapped $1 at $at" >&2; adb shell input tap $at; }
   # opens the three one after another: which of them the keyboard came for, and the heights the page had
   three() { local said="" name=$1
-    ready $name start; run python3 scripts/ui_tap.py "search" --exact >&2; sleep 2
+    ready $name start; tap_at '#topbar [data-a="search"]'; sleep 2
     said="search $(shown)"; shot 05c-search-$name >&2; log "$name, search opens (ms/page height/window width): $(frames)" >&2; shut; said="$said $(heights)"
-    ready $name search; run python3 scripts/ui_tap.py "menu" --exact >&2; sleep 1.5; page "window.film.length = 0" >/dev/null; run python3 scripts/ui_tap.py "commands" >&2; sleep 2
+    ready $name search; tap_at '#topbar [data-a="menu"]'; sleep 1.5; page "window.film.length = 0" >/dev/null; tap_at .cmd-btn; sleep 2
     said="$said, commands $(shown)"; shot 05d-commands-$name >&2; log "$name, the commands open: $(frames)" >&2; shut; said="$said $(heights)"
     ready $name commands; page "window.filmNow(); import('./popups.js').then((m) => { m.promptBox({ title: 'Rename', value: 'x' }); window.LeanAndroid.showKeyboard(); })" >/dev/null; sleep 2
     said="$said, dialog $(shown)"; shot 05e-dialog-$name >&2; log "$name, a dialog opens: $(frames)" >&2; shut; echo "$said $(heights)"
   }
-  # (for finding out: does the app live through its commands opened in these ways?)
-  lives() { sleep 3; log "ways: $1: $([ -n "$(adb shell pidof "$PKG" | tr -d '\r')" ] && echo lives || echo CRASHED), $(page "document.querySelector('.search-box')?.className + ' ' + innerHeight")"; again; }
   moves 1; again
-  tap_at '#topbar [data-a="menu"]'; sleep 1.5; tap_at .cmd-btn; lives "fingers, nothing read the page"
-  page "leanApp.openCommands(); LeanAndroid.showKeyboard(); 1"; lives "by itself, nothing read the page"
-  run python3 scripts/ui_tap.py "nothing like this"; page "leanApp.openCommands(); LeanAndroid.showKeyboard(); 1"; lives "by itself, the page was read"
-  run python3 scripts/ui_tap.py "nothing like this"; tap_at '#topbar [data-a="menu"]'; sleep 1.5; tap_at .cmd-btn; lives "fingers, the page was read before"
-  tap_at '#topbar [data-a="menu"]'; sleep 1.5; page "document.querySelector('.cmd-btn').click(); 1"; lives "the button without a finger, nothing read the page"
-  tap_at '#topbar [data-a="menu"]'; sleep 1.5; tap_at '#side .searchbtn'; lives "search from the menu, nothing read the page"
   ready after start; REST=$(page innerHeight); log "things move: $(page "matchMedia('(prefers-reduced-motion: no-preference)').matches")"
   adb shell screenrecord --time-limit 180 /sdcard/keyboard.mp4 & RECORD=$!
   SILENT=$(three before); log "the page saying nothing (at rest $REST; keyboard and heights): $SILENT"; alive
   KEEPS=$(three after); log "the page saying how far down its window goes: $KEEPS"; alive
-  run python3 scripts/ui_tap.py "cold-proving"; sleep 2; shot 05f-note-keyboard
+  ready after dialog; run python3 scripts/ui_tap.py "cold-proving"; sleep 2; shot 05f-note-keyboard
   INNOTE="$(shown) $(page "innerHeight + ' ' + Math.round(document.querySelector('#toolbar').getBoundingClientRect().bottom)")"
   log "a note is written in (keyboard, the page's height, where its toolbar ends): $INNOTE"
   adb shell pkill -INT screenrecord; wait $RECORD; adb pull /sdcard/keyboard.mp4 $OUT/keyboard.mp4 >/dev/null 2>&1
