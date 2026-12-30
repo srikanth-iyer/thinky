@@ -106,6 +106,9 @@ export async function pagesView(app, view) {
   const nsOpen = new Set(store.get('nsOpen', []));
   let shown = [];
   let lastClicked = null;
+  let drawn = () => 0; // how many rows are on the page (a long list is drawn in parts: drawInParts)
+  // (a tab shown again goes back to how far down it was: that many rows from the start, at 30px or more each)
+  const far = Math.ceil((app.tabs.tab(app.paneOf(view))?.top || 0) / 30);
 
   // the order a column asks for (pages with no file have no times: last, either way; equals keep
   // the A to Z order they came in)
@@ -134,7 +137,21 @@ export async function pagesView(app, view) {
     <span class="meta c-links">${n.exists ? (n.refs ? plural(n.refs, 'link') : '') : 'no file yet'}</span>
     <span class="meta c-created" title="${n.created ? 'Created ' + esc(fullWhen(n.created)) : ''}">${shortWhen(n.created)}</span>
     <span class="meta c-changed" title="${n.changed ? 'Changed ' + esc(fullWhen(n.changed)) : ''}">${shortWhen(n.changed)}</span></a></li>`;
-  const draw = () => {
+  /** The ticks on the rows drawn, and the Delete button: nothing else changes, so a long list isn't
+   *  drawn again for each tick, and the keyboard stays on its row. */
+  const marks = () => {
+    for (const li of ul.children) {
+      const a = /** @type {HTMLElement | null} */ (li.querySelector('a[data-page]')), box = a?.querySelector('input');
+      if (!box) continue; // (a page with no file yet can't be picked)
+      box.checked = chosen.has(a.dataset.page);
+      li.classList.toggle('chosen', box.checked);
+    }
+    const del = /** @type {HTMLButtonElement} */ ($('[data-a="delete"]', tools));
+    del.disabled = !chosen.size;
+    del.textContent = chosen.size ? `Delete ${plural(chosen.size, 'page')}` : 'Delete';
+  };
+  /** first: draw at least this many rows now (as many as there were, so the place stays). */
+  const draw = (first = 150) => {
     sayOn();
     shown = list();
     // Namespaces (Build 34, he asked): only pages in one ("a/b" and its parents, "a"), under their
@@ -185,30 +202,31 @@ export async function pagesView(app, view) {
       mark('');
       shown = shown.filter((n) => seen.has(n.name.toLowerCase()));
       ul.className = 'rows pg-rows tree-rows';
+      drawn = () => rows.length;
       ul.innerHTML = rows.join('') || BRAND.empty('No namespaces yet: two pages named like “Garden/notes” and “Garden/ideas” make one.', 'li');
     } else {
       ul.className = 'rows pg-rows';
-      ul.innerHTML = shown.map((n) => row(n)).join('') || BRAND.empty('No pages match.', 'li');
+      ul.innerHTML = shown.length ? '' : BRAND.empty('No pages match.', 'li');
+      drawn = shown.length ? drawInParts(ul, shown, (n) => row(n), { first: Math.max(150, first) }) : () => 0;
     }
-    $('[data-a="delete"]', tools).disabled = !chosen.size;
-    $('[data-a="delete"]', tools).textContent = chosen.size ? `Delete ${plural(chosen.size, 'page')}` : 'Delete';
+    marks();
   };
   const setSelecting = (on) => {
     selecting = on;
     chosen.clear();
     $('.sel-tools', tools).hidden = !on;
     for (const el of tools.querySelectorAll('[data-a="select"], [data-a="random"]')) el.hidden = on;
-    draw();
+    draw(drawn());
   };
   tools.onclick = async (e) => {
     const a = e.target.closest('[data-a]')?.dataset.a;
     if (a === 'select') setSelecting(true);
     if (a === 'none') setSelecting(false);
     if (a === 'random') app.randomPage();
-    if (a === 'all') { shown.filter((n) => n.exists).forEach((n) => chosen.add(n.name)); draw(); }
+    if (a === 'all') { shown.filter((n) => n.exists).forEach((n) => chosen.add(n.name)); marks(); }
     if (a === 'delete' && chosen.size) {
       if (await app.deletePages([...chosen])) setSelecting(false);
-      else draw();
+      else draw(drawn());
     }
   };
   // The rows under a namespace's row: those after it that sit deeper (each row's --d is its depth)
@@ -268,6 +286,7 @@ export async function pagesView(app, view) {
     const a = e.target.closest('a[data-page]');
     if (!a) return;
     e.preventDefault();
+    if (e.target.matches('input')) setTimeout(marks); // (the click is stopped, so the browser puts the box's old tick back after this)
     if (!selecting) { app.go('page', a.dataset.page); return; }
     const name = a.dataset.page;
     const n = app.names.find((x) => x.name === name);
@@ -279,11 +298,11 @@ export async function pagesView(app, view) {
     } else if (chosen.has(name)) chosen.delete(name);
     else chosen.add(name);
     lastClicked = name;
-    draw();
+    marks();
   });
   let t;
-  input.oninput = () => { clearTimeout(t); t = setTimeout(draw, 80); };
-  draw();
+  input.oninput = () => { clearTimeout(t); t = setTimeout(() => draw(), 80); };
+  draw(far);
   if (!matchMedia('(pointer: coarse)').matches) input.focus();
 }
 

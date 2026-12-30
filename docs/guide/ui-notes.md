@@ -305,7 +305,8 @@ search `docs/guide/`.
   made from into `rowSig`. The filter boxes of All pages, Tags and To-dos find what the search box finds (`hasWords`: its `fold` and
   `queryWords`; a page's aliases too), each item's words folded once. Long lists: views.js `drawInParts(host, items, html, {first, each, done})` (an invisible
   `.more-tail` over the last 700px; an IntersectionObserver draws the next 300), used by `todosView` (group after group;
-  `draw(keep)` draws at least as many rows as were showing, so ticking one far down keeps the place) and by today's
+  `draw(keep)` draws at least as many rows as were showing, so ticking one far down keeps the place), by All pages
+  (`pagesView`: its ticks are put on the rows there by `marks`, never by drawing the list again) and by today's
   `scheduledBox` (a group's rows only once it shows). Journals: `journalsView`'s `list.farObs` marks a `.sheet.day` that is off
   the screen (where the whole page scrolls, phones: more than 1.5 screens away; an IntersectionObserver's margin doesn't
   reach past a scrolling pane) `far` = `content-visibility: auto` (only far days, so the containment never clips a day on

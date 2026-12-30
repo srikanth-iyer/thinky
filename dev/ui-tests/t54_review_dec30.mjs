@@ -214,4 +214,76 @@ const FAIL = (r) => r.fulfill({ status: 500, contentType: 'application/json', bo
   await browser.close();
 }
 
+// ---------- All pages: a long list in parts, a tick changes only its row ----------
+{
+  for (let k = 0; k < 900; k++) fs.writeFileSync(`${VAULT}/pages/Zz ${String(k).padStart(3, '0')}.md`, '- x\n');
+  const { browser, page, errors } = await open();
+  await go(page, '#/pages');
+  await page.waitForSelector('.pg-rows li');
+  const drawn = () => page.locator('.pg-rows li').count();
+  console.log('All pages with 900 pages more');
+  check(await drawn() >= 150 && await drawn() < 700, 'opens with the first part of the list drawn', String(await drawn()));
+  const down = async () => { for (let k = 0; k < 15 && !(await page.locator('.pg-rows a[data-page="Zz 899"]').count()); k++) { await page.evaluate(() => { const s = document.querySelector('.pane.act'); s.scrollTop = s.scrollHeight; }); await sleep(150); } };
+  await down();
+  check(await page.locator('.pg-rows a[data-page="Zz 899"]').count() === 1 && await page.locator('.more-tail').count() === 0, 'scrolling to the end draws the rest');
+  // another tab, then this one again: where it was
+  const top = await page.evaluate(() => { const s = document.querySelector('.pane.act'); s.scrollTop = 20000; return s.scrollTop; });
+  await sleep(200);
+  await page.keyboard.press('Control+t');
+  await page.waitForSelector('.pg-rows', { state: 'detached' });
+  await page.locator('.tab', { hasText: 'All pages' }).click();
+  await page.waitForSelector('.pg-rows li');
+  await sleep(100);
+  const again = await page.evaluate(() => document.querySelector('.pane.act').scrollTop);
+  check(top > 10000 && Math.abs(again - top) < 3, 'a tab shown again: the list is where it was, at once', `${top} → ${again}`);
+
+  console.log('ticking pages');
+  await page.evaluate(() => { document.querySelector('.pane.act').scrollTop = 0; });
+  await page.locator('[data-a="select"]').click();
+  await sleep(200);
+  await down();
+  const row = (n) => page.locator(`.pg-rows a[data-page="${n}"]`);
+  const state = (n) => page.evaluate((x) => { const a = document.querySelector(`.pg-rows a[data-page="${x}"]`); return `${a.closest('li').classList.contains('chosen')} ${a.querySelector('input').checked}`; }, n);
+  await page.evaluate(() => { for (const li of document.querySelectorAll('.pg-rows li')) li.__same = true; });
+  const kept = () => page.evaluate(() => [...document.querySelectorAll('.pg-rows li')].every((li) => li.__same));
+  await row('Zz 500').scrollIntoViewIfNeeded();
+  const y0 = await page.evaluate(() => document.querySelector('.pane.act').scrollTop);
+  await row('Zz 500').click({ position: { x: 150, y: 10 } });
+  await sleep(100);
+  check(await state('Zz 500') === 'true true' && await kept(), 'a tick changes its row, and no row is drawn again', `${await state('Zz 500')} ${await kept()}`);
+  check(await page.evaluate(() => document.querySelector('.pane.act').scrollTop) === y0, 'the list stays where it is');
+  await row('Zz 502').locator('input').click(); // (on the box itself)
+  await sleep(100);
+  check(await state('Zz 502') === 'true true', 'a click on the box itself ticks it', await state('Zz 502'));
+  await row('Zz 502').locator('input').click();
+  await sleep(100);
+  check(await state('Zz 502') === 'false false', 'and takes the tick off again', await state('Zz 502'));
+  await row('Zz 500').click({ position: { x: 150, y: 10 } });
+  await row('Zz 505').locator('input').click({ modifiers: ['Shift'] });
+  await sleep(100);
+  check(await state('Zz 500') === 'true true' && await state('Zz 503') === 'true true' && await state('Zz 505') === 'true true' && await state('Zz 506') === 'false false', 'Shift takes all between', [await state('Zz 500'), await state('Zz 503'), await state('Zz 505'), await state('Zz 506')].join(' | '));
+  check(/Delete 6 pages/.test(await page.locator('[data-a="delete"]').textContent()), 'the Delete button counts them', await page.locator('[data-a="delete"]').textContent());
+  await row('Zz 510').focus();
+  await page.keyboard.press('Enter');
+  await sleep(100);
+  check(await state('Zz 510') === 'true true' && await page.evaluate(() => document.activeElement?.dataset?.page) === 'Zz 510', 'Enter ticks the row the keyboard is on, and the keyboard stays there', await state('Zz 510'));
+  check(await page.evaluate(() => location.hash) === '#/pages', '(still on All pages)');
+  // rows not drawn yet are taken by Select all shown too, and come ticked
+  await page.locator('input.filter').fill('zz');
+  await sleep(300);
+  await page.locator('[data-a="all"]').click();
+  await sleep(150);
+  check(/Delete 900 pages/.test(await page.locator('[data-a="delete"]').textContent()), 'Select all shown takes the rows further down too', await page.locator('[data-a="delete"]').textContent());
+  await down();
+  check(await state('Zz 899') === 'true true', 'and they come ticked');
+  await page.locator('[data-a="none"]').click();
+  await sleep(150);
+  check(await page.locator('.pg-rows li.chosen, .pg-rows input').count() === 0, 'Done: no ticks left');
+  // sorting starts at the top again, in the other order
+  await page.locator('.pg-col[data-s="name"]').click();
+  await sleep(200);
+  check(/Zz 899/.test(await page.locator('.pg-rows li').first().textContent()), 'sorting Z to A: the last page first');
+  check(errors.length === 0, 'no script errors (All pages)', errors.join('\n'));
+  await browser.close();
+}
 process.exit(failures() ? 1 : 0);
