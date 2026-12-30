@@ -184,6 +184,14 @@ search `docs/guide/`.
   one page alone); a newer change on the other side: "First undo the newer changes in …". The message
   after a move has Undo (none when a merge with a change made elsewhere dropped the steps). Phones: hold a
   dot and drag it to another day in the Journals list (the same code; no sidebar or two sides there).
+- File quick captures (he picked it, Dec 30; `ui/captures.js`, core `app/captures.rs`, tests/captures.rs, t54_captures, t55_captures_more): opened from today's ⋯
+  menu in Journals (with how many wait, `App.countCaptures`; no line when none do) and from the command list, never shown on the page itself (he asked). The captures of the last 90 days,
+  sorted by plain rules (the "filing rules" page, a page one names, a highlight's article); the same rules as the notes connector's `captures.ts` (another
+  repository): change both together. Nothing moves until File. The page is written first, then the journal, so a stop half-way leaves a capture twice, never lost.
+  `App.filed`/`undoFiling`: a filing is one step of the ordinary Undo, after every later change (`App.step`); it goes back only while none of its files changed since, byte for byte, and
+  has no Redo. The Undo steps from before it are dropped. While it or its Undo runs no note opens for typing (`App.holdEdits`), as the pages are drawn anew after it.
+  Suggest places (`placesOn`, off at first, Settings → AI): asks the AI where the ones no rule covers belong. What would go is shown whole first, any can be kept back, and ones that look
+  personal are never sent (`PERSONAL` in core ai.rs: a short English list that misses much). An answer may only name a page that was sent, and its suggestions start unticked.
 - A cut pasted on another page is one Undo step with its cut (he asked, Dec 30; `move.js` `joinCut`; t55_undo_cut, t55_undo_cut2).
   Before, Undo took the paste out and a page left meanwhile had forgotten its cut: the notes were on neither page. `Outline.wasCut`
   keeps the page as it was before and after the cut (whole notes, `cutNotes`; words, `deleteByCut` in `beforeInput`/`onInput`, a step of

@@ -602,3 +602,7 @@ Build 73 (0.8.4, asked for Dec 30): how search and the commands open in Dew (`OP
 dimming takes over from the other on one curve in every look (app.css `body.to-search`); in a glass look a phone's `#side` has no transition of its own, and its spring ends once it is out of sight
 (app.js `settleTo`); a copy that fades away leaves its sheet of glass behind (dom.js `fadeAway`). The sweep films these openings and looks for words over see-through glass, two dimmings
 that add up, words that still move once they show, and anything that changes late (`grows`, `dims`, `settles`).
+Build 74 (0.9.0, asked for Dec 30): File quick captures with Suggest places (ui-notes.md; `app/captures.rs`, `ui/captures.js`; t54_captures, t55_captures_more); a cut pasted on another page
+undone in one step (ui-notes.md, `move.js` `joinCut`; t55_undo_cut, t55_undo_cut2); six fixes from an outside review (t54_review_dec30: the note about words kept as thinky closed, notes-safety.md;
+a shared picture's words, android.md; Ctrl+Enter in the Windows box, shell.md; the filters of All pages, Tags and To-dos, All pages drawn in parts, ui-notes.md; `check` outside the lock);
+and Dew's windows as one picture out of their middle, the dimming and the notes behind on layers of their own (looks.md, t50_liquid).

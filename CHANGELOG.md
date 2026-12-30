@@ -14,6 +14,21 @@ From Build 41 these versions are the app's own: they show in Settings → About 
 title on GitHub, and updates compare them, so a release is newer when its version is higher, whichever part
 went up. Builds 35 to 40 still update to it (each release keeps a signature file made their way).
 
+## Build 74 · version 0.9.0 (December 2026)
+
+- File quick captures (asked for, Dec 30): in today's ⋯ menu in Journals, with how many wait, and in the command list. It shows where each capture of the last 90 days belongs, by your
+  filing rules, the page it names, or the article a highlight came from. Untick what should wait and press File: they move to their pages under their day. One Undo puts everything back.
+  - Suggest places (optional; Settings, AI; off until you turn it on): asks your AI service where the captures without a rule belong. You see exactly what would be sent first and can keep any back;
+    its suggestions start unticked.
+- Undo covers a cut pasted on another page (asked for, Dec 30): one Undo puts the notes back where they were cut. Before, it took the paste away and left them on neither page.
+- From an outside review of 0.8.4:
+  - Closed while a page waited for a choice between two versions, or while a save failed, thinky says so when that page opens again, and leads to your version.
+  - Android: a picture shared with words keeps the words, and you can type a caption.
+  - Windows capture box: Ctrl+Enter makes the note a to-do or not, as in the app.
+  - The filters in All pages, Tags and To-dos find what search finds: accents, words in any order, a page's aliases.
+  - "Check this folder" no longer holds up saving and searching, and All pages stays quick with thousands of pages.
+- Dew and Dew night: the commands and dialogs spring from their middle with their words in them, and search grows out of its button the same way. On a phone the notes behind no longer blink as a window comes to rest.
+
 ## Build 73 · version 0.8.4 (December 2026)
 
 - Dew and Dew night: the commands and search windows open cleanly (asked for, Dec 30). The notes no longer show between a window's words as it opens, search from the

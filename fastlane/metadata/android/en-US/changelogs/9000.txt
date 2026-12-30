@@ -1,0 +1,7 @@
+Build 74 (0.9.0)
+• File quick captures: today's ⋯ menu shows where each one belongs, files them, and one Undo puts them back
+• Undo covers a cut pasted on another page
+• A picture shared with words keeps the words
+• All pages, Tags and To-dos: filter in any word order, with or without accents
+• If thinky closed while a page waited for your choice, it says so next time
+• Dew: windows open as one piece, and the notes behind stay still
