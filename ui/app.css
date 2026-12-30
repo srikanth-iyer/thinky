@@ -1014,7 +1014,7 @@ a.tag .hash { display: var(--hash); }
 /* Build 41: on a laptop, search opens in place out of the strip's magnifier (search.js setInPlace): no
    dimming; one box, its top-left corner on the magnifier, whose own magnifier (.sb-ic) sits exactly over
    the strip's; it grows to the right and down (dom.js grow) and folds back into it */
-.sb-ic { display: none; }
+.sb-ic, .sb-glass { display: none; }
 #search.inplace, .search-ghost.inplace { display: block; background: transparent; padding: 0; pointer-events: none; animation: none !important; }
 .inplace .search-box { position: fixed; pointer-events: auto; animation: var(--halo) !important; width: min(600px, calc(100vw - 24px - var(--ib-w, 31px)));
   max-height: calc(100vh - 60px); border: var(--sb-border); border-radius: var(--pop-r); box-shadow: var(--sb-shadow); }
@@ -1526,6 +1526,10 @@ body.fav-dragging, body.fav-dragging * { cursor: grabbing !important; }
      where the finger put it (app.js drawAt) and the page dims as much as it's open (--drawer-p) */
   body.drawer-drag #side { visibility: visible; transition: none; will-change: transform; }
   body.drawer-drag::after { --drawer-p: inherit; opacity: var(--drawer-p, 0); visibility: visible; transition: none; pointer-events: none; }
+  /* search or the commands opened from the menu: this dimming goes just as theirs comes, so the page behind never gets
+     darker than either (it did for a moment, and that was a blink, Dec 30) */
+  body.to-search::after, body.to-search.drawer-drag::after { opacity: 0; transition: opacity var(--open-ms) var(--open-ease), visibility 0s linear var(--open-ms); }
+  body.to-search #addnote:not([hidden]) { animation: pop-in var(--slide-ms) var(--slide-ease); }
   body.drawer.drawer-drag::after { pointer-events: auto; } /* (settling open: a tap on the dimmed page still lands on the dimming) */
   /* the top bar: thin (44px buttons, nothing around them), the same buttons and places to tap */
   /* Build 39 (he picked each, Nov 9): lighter (42px, 19px softer icons, no line at the top of a page);
@@ -2121,7 +2125,7 @@ html[data-motion="off"] .fading { display: none !important; }
 /* (the glass goes first, its words come in after it; the copy of the button's icon is there all along) */
 @keyframes lq-in { from { opacity: 0; } }
 @keyframes lq-out { to { opacity: 0; } }
-@media (prefers-reduced-motion: no-preference) { :root:not([data-motion="off"]) .lq-own:not(.lq-there) > :not(.pop-head, .sb-ic) { animation: lq-in .24s ease-out .07s backwards; } :root:not([data-motion="off"]) .lq-leap > :not(.pop-head) { animation: lq-in .24s ease-out backwards; } }
+@media (prefers-reduced-motion: no-preference) { :root:not([data-motion="off"]) .lq-own:not(.lq-there) > :not(.pop-head, .sb-ic) { animation: lq-in .24s ease-out .07s backwards; } :root:not([data-motion="off"]) .lq-leap > :not(.pop-head, .sb-glass) { animation: lq-in .2s ease-out .1s backwards; } :root:not([data-motion="off"]) .search-box.lq-leap > :not(.sb-glass) { animation-delay: .16s; } } /* (its words stand still from the start: not before the glass is there behind the last of them) */
 .fading.lq-own > :not(.pop-head, .sb-ic), .search-ghost .lq-own > :not(.sb-ic) { animation: lq-out .16s ease-in forwards; }
 .search-box.lq-own { position: relative; z-index: 1; }
 .inplace .search-box.lq-own { position: fixed; }
@@ -2135,7 +2139,7 @@ html[data-motion="off"] .fading { display: none !important; }
   body.lq-drawer #topbar::before, body.lq-drawer #topbar::after { display: none; }
   /* (a phone: the one shape slides in whole, liquid.js; a bar that's glass already goes as it comes) */
   @media (pointer: coarse) {
-    body.lq-drawer #topbar.lifted::before { display: block; opacity: var(--left, 0); box-shadow: none; }
+    body.lq-drawer #topbar.lifted::before { display: block; opacity: var(--left, 0); }
     .lq-menu > * { will-change: transform, opacity; }
     /* (while it moves the highlight is the row's own: the one that glides is placed by its row, so the browser laid out and
        painted the page behind again in every frame) */
@@ -2171,12 +2175,25 @@ html[data-motion="off"] .fading { display: none !important; }
   #search, .search-ghost, .modal-back { background: none; animation: none !important; }
   #search:not(.inplace)::before, .search-ghost:not(.inplace)::before, .modal-back::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--scrim); }
   .modal-back::before { background: var(--scrim-modal); }
+  /* search's glass is a piece of its own behind its words (search.js), always: nothing is swapped when it comes to rest */
+  :is(#search, .search-ghost):not(.inplace) .search-box:not(.lq-own) { position: relative; z-index: 0; overflow: visible; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  :is(#search, .search-ghost):not(.inplace) .search-box:not(.lq-own) > .sb-glass { display: block; position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: var(--pop-bg); box-shadow: var(--dlg-shadow); -webkit-backdrop-filter: var(--glass); backdrop-filter: var(--glass); will-change: scale; }
+  @media (max-width: 860px) { #side { transition: none; } } /* (app.js slides it: let go, out of sight, it slid once more, and its shadow showed at the screen's edge for a third of a second, Dec 30) */
   @media (prefers-reduced-motion: no-preference) {
     #search:not([hidden])::before, .modal-back::before { animation: pop-in var(--open-ms) var(--open-ease); }
     /* (a dialog is there almost at once and swells: while it fades, what's behind the glass shows sharply through its words) */
-    .modal-back:not(.panel-back, .fading) > .modal { animation: lq-rise var(--soft-ms) var(--soft), lq-in .12s ease-out; }
+    .modal-back:not(.panel-back, .fading) > .modal { animation: lq-rise var(--pop-soft-ms) var(--pop-soft), lq-in .12s ease-out; }
     @keyframes lq-rise { from { transform: scale(.7); } }
+    /* the commands: the same, and their words come once the glass is there (both faded in together: the notes showed between the words, Dec 30) */
+    #search:not(.inplace) .search-box.cmd-mode:not(.lq-still, .lq-leap) { animation: none; }
+    #search:not(.inplace) .search-box.cmd-mode:not(.lq-still, .lq-leap) > .sb-glass { animation: lq-come var(--pop-soft-ms) var(--pop-soft), lq-in .12s ease-out; }
+    #search:not(.inplace) .search-box.cmd-mode:not(.lq-still, .lq-leap) > :not(.sb-glass) { animation: lq-in .2s ease-out .1s backwards; }
+    @keyframes lq-come { from { scale: .86; } }
+    .search-ghost.folding:not(.inplace) .search-box:not(.lq-own) > :not(.sb-glass) { animation: lq-out .1s ease-in forwards; }
     .modal-back.fading > .modal { animation-duration: .12s; }
+    /* (its parts fade, not the box: faded as one, its glass lost sight of what is behind it, and the notes showed sharply through) */
+    .search-ghost:not(.folding) .search-box { animation: none; }
+    .search-ghost:not(.folding) .search-box > * { animation: lq-out .12s ease-in forwards; }
     .search-ghost::before, .modal-back.fading::before { animation: pop-out var(--close-ms) var(--close-ease) forwards; }
   }
 }

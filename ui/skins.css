@@ -487,6 +487,7 @@
   /* liquid (liquid.js): drops that touch join, and what moves goes 5% too far and settles. --soft is the same
      spring as liquid.js SOFT (0.55 s, bounce 0.3), for what the stylesheet moves */
   --liquid: 1; --soft: linear(0, 0.063, 0.204, 0.375, 0.545, 0.696, 0.817, 0.909, 0.972, 1.013, 1.035, 1.044, 1.044, 1.039, 1.032, 1.025, 1.017, 1.011, 1.006, 1.003, 1);
+  --pop-soft: linear(0, 0.072, 0.232, 0.416, 0.589, 0.733, 0.844, 0.923, 0.974, 1.004, 1.02, 1.025, 1.025, 1.021, 1.017, 1.012, 1.008, 1.005, 1.003, 1.001, 1); --pop-soft-ms: .5s; /* (liquid.js OPEN) */
   --soft-ms: 0.7s; --press-ms: .6s; --turn-ms: .75s; --switch: 1; --menu-in-r: 11px; --press-bg: radial-gradient(circle, var(--lq-press), transparent 72%); --fab-press: .92; --rise-from: translateY(16px) scale(.95);
   /* what doesn't spring keeps the times every look had until 0.8.0 (he asked, Dec 26: "The dew theme can keep it's own timings") */
   --open-ms: .26s; --open-ease: cubic-bezier(.22, 1, .36, 1); --close-ms: .21s; --close-ease: cubic-bezier(.32, .72, 0, 1);

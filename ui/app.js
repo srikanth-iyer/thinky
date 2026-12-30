@@ -7,7 +7,7 @@ import { Outline, EDGE, PIN_H, findAgain, caretAgain, foldedIn, lineLook } from 
 import { renderBlock, propsHtml, visibleProps, esc, pagesIn, setPropRules } from './render.js';
 import { Suggest, Preview, menu, confirmBox, promptBox, pickDate, place, closeFrom } from './popups.js';
 import { pagesView, tagsView, propsView, todosView, taskRow, taskClicks, taskDay, byDay, num, drawInParts } from './views.js';
-import { DrawerSheet, SOFT, liquidOn, fan, tick, spotFrom } from './liquid.js';
+import { DrawerSheet, SOFT, liquidOn, whole, fan, tick, spotFrom } from './liquid.js';
 import { h, pageLink, ICON, BRAND, fadeAway, motionOn, grow, spotIn, keepPlace, slide, resize, slideRowList, rowsInMotion, springTo, lively, heightOf, OPEN_MS, CLOSE_MS, EASE, SLIDE_OPEN_MS, SLIDE_CLOSE_MS, SLIDE_EASE, SLIDE_EASE as GENTLE, wearMotion, arrive, relight, ring } from './dom.js';
 import { keyOf } from './calendar.js';
 import { Find } from './find.js';
@@ -3241,10 +3241,11 @@ class App {
     };
     const settleTo = (open, x0, v, most) => {
       const soft = open && liquidOn();
-      settle = springTo(x0, open ? 0 : -(sideW() + 48), v, (x, v2) => drawAt(soft ? x : Math.min(most, x), v2), () => {
-        settle = null;
-        letGo();
-      }, soft ? SOFT : undefined);
+      const done = () => { settle = null; letGo(); };
+      settle = springTo(x0, open ? 0 : -(sideW() + 48), v, (x, v2) => {
+        drawAt(soft ? x : Math.min(most, x), v2);
+        if (!open && settle && liquidOn() && whole() && x < -sideW() - 8) { settle.stop(); done(); } // (out of sight: it went on for a quarter of a second, and what it leaves was put in order when all else lay still)
+      }, done, soft ? SOFT : undefined);
     };
     document.addEventListener('touchend', drawerEnd, { passive: true });
     document.addEventListener('touchcancel', drawerEnd, { passive: true });

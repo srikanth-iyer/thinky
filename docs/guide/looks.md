@@ -57,6 +57,8 @@ search `docs/guide/`.
   exactly as before.
 - The glass looks are liquid (`--liquid: 1`, ui/liquid.js): drops within 15 px of each other join into one outline, and what
   opens uses one spring (0.55 s, bounce 0.3: `SOFT` there, `--soft` for what the stylesheet moves; change both together).
+  Windows and pop-ups (menus, the calendar, search, the commands, dialogs) open with a lighter one (0.37 s, bounce 0.24: `OPEN` there, `--pop-soft` in skins.css; Dec 30); the side menu, the dots and the "+" keep `SOFT`.
+  Search's and the commands' glass is a piece of its own behind their words (`.sb-glass`, search.js): it alone swells, so the letters stay still.
   With a mouse one sheet of glass is cut to the joined outline each frame, because two blurred sheets show a seam and an SVG "goo" filter
   on their parent switches the blur off. While a sheet is there the pop-up (`.lq-own`), the drawer and the bar
   (`body.lq-drawer`, `.lq-joined`) have no glass of their own. Less motion: the joined shape only, at once. More contrast and

@@ -7,9 +7,9 @@
 import { call, store } from './api.js';
 import { renderBlock, esc } from './render.js';
 import { h, ICON, BRAND, fadeAway, grow, eatThisClick, motionOn, spotIn } from './dom.js';
-import { liquidOn, still, whole } from './liquid.js';
+import { liquidOn, still, whole, leap } from './liquid.js';
 import { keyHtml, keyOf, editingNow, editAgain } from './keys.js';
-// (the command list loads the first time it's opened: Build 39)
+// (the command list loads once nothing has happened for a while, or the first time it's opened: Build 39)
 let commands = null;
 const loadCommands = () => (commands ??= import('./commands.js'));
 
@@ -174,7 +174,7 @@ export class SearchBox {
     });
     this.foot?.addEventListener('click', (e) => {
       const b = e.target.closest('[data-mode]');
-      if (b) this.setMode(b.dataset.mode);
+      if (b) this.turn(b.dataset.mode);
     });
     this.el.addEventListener('click', (e) => { if (e.target === this.el) this.close(true); });
     // Build 41 (he picked it, Nov 9): on a laptop, search opens in place out of the magnifier in the top
@@ -183,6 +183,10 @@ export class SearchBox {
     this.ic = h('span', 'sb-ic', ICON.search);
     this.ic.setAttribute('aria-hidden', 'true');
     this.box.prepend(this.ic);
+    // a glass look's box: its glass is a piece of its own behind the words, and only that swells (app.css). The words swelled with it:
+    // their letters shimmered until it lay still, and were drawn anew when it did (Dec 30)
+    this.glass = /** @type {any} */ (h('i', 'sb-glass'));
+    this.box.prepend(this.glass);
     // (in place, nothing dims the page: a press anywhere outside the box closes it; on the magnifier too,
     // without opening it again)
     document.addEventListener('pointerdown', (e) => {
@@ -197,6 +201,7 @@ export class SearchBox {
       this.close(true);
     }, true);
     addEventListener('resize', () => { if (this.isOpen && this.inplace) this.placeInPlace(); });
+    setTimeout(loadCommands, 4000); // (opened the first time, its list came after it, and the box grew again)
   }
   /** The strip's magnifier, when search can open out of it (a laptop window with the strip showing). */
   get mag() {
@@ -233,6 +238,9 @@ export class SearchBox {
       this.setInPlace(mode === 'search' && !!this.mag);
       this.el.hidden = false;
       const at = (this.opener?.matches('[data-a="search"]') && this.opener.offsetParent ? this.opener : this.button())?.getBoundingClientRect(); // (before the menu it may be in goes)
+      document.body.classList.toggle('to-search', document.body.classList.contains('drawer')); // (its dimming goes as this one's comes, app.css)
+      clearTimeout(this.dims);
+      this.dims = setTimeout(() => document.body.classList.remove('to-search'), 700); // (not as this closes: the menu may still be on its way out)
       document.body.classList.remove('drawer'); // (opened from the phone's menu: the menu's done)
       this.setMode(mode);
       this.from = null;
@@ -245,7 +253,22 @@ export class SearchBox {
       } // (a glass look, a phone: a drop leaves the button)
       return;
     }
+    this.turn(mode);
+  }
+  /** The other mode, the box open already. A glass look: its glass goes from the size it had to the new one, then the words come. */
+  async turn(mode) {
+    const was = (this.glass.offsetWidth ? this.glass : this.box).getBoundingClientRect(), strip = this.inplace, glass = liquidOn() && motionOn();
+    if (glass && strip && mode === 'commands') fadeAway(this.el, 'search-ghost', (g) => { const b = g.querySelector('.search-box'); return b && grow(b, this.spot(b), true); });
+    if (glass) { // (what still moves it stops: it goes on from the size it has)
+      still(this.box);
+      this.glass.growing?.cancel();
+      this.box.classList.remove('lq-leap'); this.box.classList.add('lq-still');
+    }
     this.setMode(mode);
+    if (mode === 'commands') await loadCommands(); // (its list is there now: setMode asked first)
+    if (!this.isOpen || this.mode !== mode || !glass) return;
+    if (strip && !this.inplace) this.box.classList.remove('lq-still'); // (out of the strip to the middle of the window: it comes as if just opened)
+    else if (!strip && Math.abs(this.box.offsetHeight - was.height) > 1) leap(this.box, spotIn(this.box, was));
   }
   /** The bar's search button (a glass look's search leaves it and goes back into it as a drop). */
   button() { return /** @type {HTMLElement[]} */ ([...document.querySelectorAll('[data-a="search"]')]).find((x) => x.offsetParent && x.offsetWidth < 60); }
@@ -254,10 +277,10 @@ export class SearchBox {
   /** cancel: closed without picking (Esc, a click outside): the note that was being edited is again. */
   close(cancel = false) {
     if (!this.isOpen) return;
-    const inplace = this.inplace, b = this.from && this.button(), from = b && ('growing' in this.box.dataset ? this.from : spotIn(this.box, b.getBoundingClientRect())); // (still opening: measured now, its size on the way would count)
+    const inplace = this.inplace, b = this.from && this.button(), from = b && spotIn(this.box, b.getBoundingClientRect());
     fadeAway(this.el, 'search-ghost', inplace || from ? (g) => { const b = g.querySelector('.search-box'); return b && grow(b, from ?? this.spot(b), true); } : null);
     this.el.hidden = true;
-    /** @type {any} */ (this.box).growing?.cancel(); // (used again: the next time it opens from its button, not from part way)
+    this.glass.growing?.cancel(); /** @type {any} */ (this.box).growing?.cancel(); // (used again: the next time it opens from its button, not from part way)
     this.setInPlace(false);
     this.input.blur(); // so the next keys (e.g. "t l") reach the app straight away
     clearTimeout(this.t);
@@ -441,8 +464,8 @@ export class SearchBox {
     else if (e.key === 'PageUp') step(-Math.min(5, this.sel) || 0);
     else if (e.key === 'Enter') { e.preventDefault(); this.pick(this.sel, e); }
     else if (e.key === 'Escape') { e.preventDefault(); this.close(true); }
-    else if (app.keyIs(e, 'command-palette/toggle')) { e.preventDefault(); this.setMode(this.mode === 'commands' ? 'search' : 'commands'); }
-    else if (app.keyIs(e, 'go/search')) { e.preventDefault(); this.setMode('search'); }
+    else if (app.keyIs(e, 'command-palette/toggle')) { e.preventDefault(); this.turn(this.mode === 'commands' ? 'search' : 'commands'); }
+    else if (app.keyIs(e, 'go/search')) { e.preventDefault(); this.turn('search'); }
     else return;
     e.stopPropagation();
   }
@@ -465,7 +488,7 @@ export class SearchBox {
     app.go('page', r.page, { line: r.kind === 'hit' ? r.line : null });
   }
   async runCommand(c) {
-    if (!c.run) { this.setMode('search'); return; } // "Search"
+    if (!c.run) { this.turn('search'); return; } // "Search"
     const ed = this.ed;
     this.close();
     if (c.edit && !(ed && editAgain(this.app, ed))) { this.app.toast('That note is no longer being edited.', 3000); return; }

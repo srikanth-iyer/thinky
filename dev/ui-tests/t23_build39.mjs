@@ -174,7 +174,7 @@ for (const phone of [false, true]) {
   if (!phone) {
     await page.keyboard.press('Control+Shift+P');
     await page.waitForSelector('#search:not([hidden]) .results li[data-k]', { timeout: 5000 }).catch(() => {});
-    check(await page.locator('#search .results li[data-k]').count() > 5, 'Ctrl+Shift+P: the command list (loaded on first use)');
+    check(await page.locator('#search .results li[data-k]').count() > 5, 'Ctrl+Shift+P: the command list (loaded later)');
     await page.keyboard.type('new tab'); await sleep(300);
     check((await page.locator('#search .results li[data-k]').first().textContent()).toLowerCase().includes('new tab'), 'typing finds a command');
     await page.keyboard.press('Escape');

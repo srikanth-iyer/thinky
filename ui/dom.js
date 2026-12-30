@@ -806,6 +806,7 @@ export function fadeAway(el, cls = '', anim = null) {
     const g = el.cloneNode(true);
     if (mid) { const { clipPath, scale } = getComputedStyle(mid); part(g).now = { clipPath, scale }; } // (the copy folds back from the size it has now: it jumped to its whole size first)
     g.removeAttribute('id');
+    for (const x of g.querySelectorAll('.lq')) x.remove(); // (search closed as it pours out: its glass has lost its shape with its name, and showed as a square)
     for (const x of g.querySelectorAll('[id]')) x.removeAttribute('id');
     g.classList.add('fading');
     if (cls) g.classList.add(cls);

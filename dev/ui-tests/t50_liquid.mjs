@@ -77,12 +77,12 @@ const menu = (page) => page.evaluate(() => /** @type {HTMLElement} */ (document.
   await sleep(900); await page.keyboard.press('Escape'); await sleep(500);
   const past = async (press, box) => page.evaluate(async ([press, box]) => { // how far its edges go past where they come to rest, and whether its glass is ever cut or see-through on the way
     /** @type {HTMLElement} */ (document.querySelector(press)).click(); const seen = []; let bare = 0; const t0 = performance.now();
-    while (performance.now() - t0 < 1500) { await new Promise((ok) => requestAnimationFrame(ok)); const e = document.querySelector(box); if (!e) continue; const r = e.getBoundingClientRect(), c = getComputedStyle(e); seen.push([box === '.lq-glass' ? 0 : -r.left, r.right, r.bottom]); if (e.matches('.search-box') && (c.clipPath !== 'none' || c.opacity !== '1' || c.backdropFilter === 'none')) bare++; }
+    while (performance.now() - t0 < 1500) { await new Promise((ok) => requestAnimationFrame(ok)); const e = document.querySelector(box); if (!e) continue; const r = e.getBoundingClientRect(), c = getComputedStyle(e); seen.push([box === '.lq-glass' ? 0 : -r.left, r.right, r.bottom]); if (e.matches('.sb-glass') && (c.clipPath !== 'none' || c.opacity !== '1' || c.backdropFilter === 'none')) bare++; }
     const end = seen.at(-1); return { px: Math.round(Math.max(...seen.flatMap((s) => s.map((v, i) => v - end[i])))), bare, frames: seen.length };
   }, [press, box]);
   const m = await past('#topbar [data-a="menu"]', '.lq-glass'); await menu(page); await sleep(1200);
   const d = await past('#topbar [data-a="date"]', '.datepick'); await page.keyboard.press('Escape'); await sleep(500);
-  const s = await past('#topbar [data-a="search"]', '.search-box');
+  const s = await past('#topbar [data-a="search"]', '.sb-glass');
   const back = () => page.evaluate(() => getComputedStyle(document.body, '::before').height), tall = await back(), size = page.viewportSize();
   await page.setViewportSize({ width: size.width, height: size.height - 300 }); await sleep(300); // (the keyboard comes)
   check(await back() === tall, 'the colours behind the page stay as the keyboard comes', `${tall} ${await back()}`);
@@ -114,8 +114,29 @@ const menu = (page) => page.evaluate(() => /** @type {HTMLElement} */ (document.
   await page.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('#histbar [data-a="search"]')).click()); await sleep(120);
   await page.keyboard.press('Escape'); await sleep(700);
   await page.keyboard.press('Control+Shift+P'); await sleep(1500);
-  const box = await page.evaluate(() => { const b = /** @type {HTMLElement} */ (document.querySelector('.search-box')); return { own: b.classList.contains('lq-own'), clip: b.style.clipPath, glass: getComputedStyle(b).backdropFilter !== 'none', sheets: document.querySelectorAll('.lq').length }; });
+  const box = await page.evaluate(() => { const b = /** @type {HTMLElement} */ (document.querySelector('.search-box')); return { own: b.classList.contains('lq-own'), clip: b.style.clipPath, glass: getComputedStyle(b.querySelector('.sb-glass')).backdropFilter !== 'none', sheets: document.querySelectorAll('.lq').length }; });
   check(!box.own && !box.clip && box.glass && box.sheets === 0, 'shut while it was opening, then opened as the command list: whole, in its own glass', JSON.stringify(box));
+  check(errors.length === 0, 'no errors', errors.join(' | '));
+  await browser.close();
+}
+{
+  console.log('the commands and the menu\'s search (Dec 30: notes showed between the words, a second bar came beside the first, the page behind blinked)');
+  const { browser, page, errors } = await open(PHONE);
+  await wear(page, 'dew');
+  const res = await page.evaluate(async () => {
+    const wait = (ms) => new Promise((ok) => setTimeout(ok, ms)), $ = (q) => /** @type {HTMLElement} */ (document.querySelector(q)), box = $('.search-box'), app = /** @type {any} */ (window).leanApp;
+    $('#topbar [data-a="menu"]').click(); await wait(1300);
+    const bar = $('#side .searchbtn').getBoundingClientRect(); $('#side .searchbtn').focus(); // (as a finger's press does)
+    const glass = $('.sb-glass'); $('#side .searchbtn').click(); glass.getAnimations()[0].currentTime = 0;
+    const r = glass.getBoundingClientRect(), off = Math.max(...['left', 'top', 'right', 'bottom'].map((k) => Math.abs(r[k] - bar[k])));
+    await wait(900); app.closeSearch(); await wait(500);
+    app.openCommands(); await wait(900);
+    let least = 1, on = true; (function f() { least = Math.min(least, +getComputedStyle(glass).opacity); if (on) requestAnimationFrame(f); })();
+    $('.sb-mode').click(); await wait(200); $('.sb-mode').click(); await wait(900); on = false;
+    return { off, least, body: document.body.className, box: box.className, from: glass.style.transformOrigin };
+  });
+  check(res.off < 1, 'the menu\'s search starts exactly over its bar', String(res.off));
+  check(res.least === 1 && !/lq-leap/.test(res.box) && !res.from && !/to-search/.test(res.body), 'commands, search, commands, quickly: its glass never fades, and nothing is left over', JSON.stringify(res));
   check(errors.length === 0, 'no errors', errors.join(' | '));
   await browser.close();
 }

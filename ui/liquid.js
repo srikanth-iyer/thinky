@@ -11,6 +11,11 @@ import { motionOn, springTo, growing } from './dom.js';
 export const REACH = 30; // px: drops start to join when half of this apart (Apple's "spacing" does the same job)
 export const SOFT = { s: 0.55, z: 0.70 }; // 0.55 s with a bounce of 0.3 (z is 1 less the bounce): 5% too far, then back; dom.js SPRING_S has none
 
+/** What opens (menus, search, the calendar): quicker than SOFT, and half the swing: 2.5% too far, at rest in under half a second.
+ *  Close to what others measured of an iPhone's own glass menus (17 rad/s, damping 0.76); he found 0.55 s and up to 13%
+ *  "too pronounced or slow" (Dec 30). skins.css --pop-soft is the same spring. */
+export const OPEN = { s: 0.37, z: 0.76 };
+
 /** SOFT for something that travels px: the bounce is never more than about 4 px, so a long list opening settles as
  *  calmly as a short one. */
 export const softFor = (px) => { const l = Math.log(Math.min(.046, 4 / Math.max(1, Math.abs(px)))); return { s: SOFT.s, z: Math.min(.99, -l / Math.hypot(Math.PI, l)) }; };
@@ -190,7 +195,7 @@ export function pour(el, from, back = false, start = 0) {
     };
     look();
     done();
-  }, back ? { s: .4, z: 1 } : SOFT);
+  }, back ? { s: .4, z: 1 } : OPEN);
   return { finished };
 }
 const met = new Map(); // how many pop-ups each bar is joined to (one may open as another closes)
@@ -209,22 +214,24 @@ function beside(r) {
 }
 /** A phone: a pop-up swells out of `from` (as pour) with the same bounce, or back = shrinks into it. Only its size moves, which
  *  the phone's graphics do by themselves: cutting its glass to a shape, or fading it, let the notes show sharp through it for
- *  a moment, and that flickered. Its width leads and its height follows, so it gives like a drop. */
+ *  a moment, and that flickered. */
 export function leap(el, from, back = false) {
-  const W = el.offsetWidth, H = el.offsetHeight, w0 = Math.min(.6, Math.max(.2, from.w / W)), h0 = Math.min(.6, Math.max(.2, from.h / H)), icon = el.querySelector('.pop-hic');
-  const soft = (s, px, p0) => { const l = Math.log(Math.min(.09, 14 / px) / (1 - p0)); return { s, z: -l / Math.hypot(Math.PI, l) }; }; // (its edge goes 14 px too far at most, so it stays on the screen)
+  const W = el.offsetWidth, H = el.offsetHeight, icon = el.querySelector('.pop-hic'), skin = el.querySelector(':scope > .sb-glass') ?? el; // (search: only its glass, behind its words)
+  // (from a bar, not a button: the menu's search bar. It starts exactly over that: it began beside it, a second bar, Dec 30)
+  const wide = !icon && from.w > 100, start = (x, w, all) => (wide ? [w / all, w === all ? 0 : x / (1 - w / all)] : [Math.min(.6, Math.max(.2, w / all)), x + w / 2]);
+  const [w0, x0] = start(from.x, from.w, W), [h0, y0] = start(from.y, from.h, H);
   const size = [], held = [], add = (x, y) => { size.push({ scale: `${x.toFixed(4)} ${y.toFixed(4)}` }); held.push({ scale: `${(1 / x).toFixed(4)} ${(1 / y).toFixed(4)}` }); };
-  const [x1, y1 = x1] = (parseFloat(el.now?.scale) ? el.now.scale.split(' ') : [1]).map(Number); // (closed while it still opens: from there, dom.js fadeAway)
+  const [x1, y1 = x1] = (parseFloat(skin.now?.scale) ? skin.now.scale.split(' ') : [1]).map(Number); // (closed while it still opens: from there, dom.js fadeAway)
   if (back) for (let p = 1; p >= -.001; p -= .05) add(mix(w0, x1, p), mix(h0, y1, p));
-  else for (let t = 0; t < .9; t += 1 / 60) add(mix(w0, 1, springAt(t, soft(.5, W, w0))), mix(h0, 1, springAt(t, soft(.6, H, h0))));
+  else for (let t = 0; t < .55; t += 1 / 60) { const p = springAt(t, OPEN); add(mix(w0, 1, p), mix(h0, 1, p)); }
   if (!back) add(1, 1);
-  el.style.transformOrigin = `${from.x + from.w / 2}px ${from.y + from.h / 2}px`;
-  const time = back ? { duration: 260, easing: 'cubic-bezier(.4, 0, .7, 1)' } : { duration: 900 };
+  skin.style.transformOrigin = `${x0}px ${y0}px`;
+  const time = back ? { duration: 260, easing: 'cubic-bezier(.4, 0, .7, 1)' } : { duration: (size.length - 1) * 1000 / 60 };
   if (back) size.at(-1).opacity = 0, size.at(-5).opacity = 1;
-  const a = el.animate(size, time);
+  const a = skin.animate(size, time);
   if (icon) { icon.style.transformOrigin = '50% 50%'; icon.animate(held, time); } // (the button's own icon stays as it is)
   el.classList.toggle('lq-leap', !back);
-  if (!back) growing(el, a), a.finished.then(() => { el.style.transformOrigin = ''; el.classList.remove('lq-leap'); join(el, from); }, () => { if (el.growing === a) { el.style.transformOrigin = ''; el.classList.remove('lq-leap'); } }); // (closed meanwhile: used again, it starts clean)
+  if (!back) growing(skin, a), a.finished.then(() => { skin.style.transformOrigin = ''; el.classList.remove('lq-leap'); join(el, from); }, () => { if (skin.growing === a) { skin.style.transformOrigin = ''; el.classList.remove('lq-leap'); } }); // (closed meanwhile: used again, it starts clean)
   return a;
 }
 /** A pop-up that opened whole (leap) is there: if it touches a bar, the two are one shape from now on. */
