@@ -184,6 +184,20 @@ search `docs/guide/`.
   one page alone); a newer change on the other side: "First undo the newer changes in …". The message
   after a move has Undo (none when a merge with a change made elsewhere dropped the steps). Phones: hold a
   dot and drag it to another day in the Journals list (the same code; no sidebar or two sides there).
+- A cut pasted on another page is one Undo step with its cut (he asked, Dec 30; `move.js` `joinCut`; t55_undo_cut, t55_undo_cut2).
+  Before, Undo took the paste out and a page left meanwhile had forgotten its cut: the notes were on neither page. `Outline.wasCut`
+  keeps the page as it was before and after the cut (whole notes, `cutNotes`; words, `deleteByCut` in `beforeInput`/`onInput`, a step of
+  their own) in `copied`, marked on the step (`step.cut`; `out` false once undone). The first paste of it (`onPaste`; `used` after that, or
+  once something is copied) makes a `Link` whose two parts have `ed` (`change`: the notes that differ, where, and the notes next to them). A
+  part whose page is on screen is undone there (`o`); one left, or read again since, in its file (`swap`): only between the same
+  two notes as before (`spot`), else `'changed'`: nothing is undone, the paste stays, and the step is dropped with the second page's older ones (each
+  would take the paste away alone); but when the second page hasn't got the notes as they were any more (gone, or one of them changed, or the page renamed), the first keeps them and the message says so (`take`). The first page gets its notes back, saved, before the second loses them. The same page left and
+  opened again: no link; the notes go back into every step made since the cut (`step.blocks`), and a step where their place was
+  changed goes, with the older ones. Notes moved off the first page after the cut: its part is done in its file (two links would wait for
+  each other), and its own steps up to the cut go, the rest too once the paste is undone. Newer changes on the first page in the same list (Journals) are undone first; on the other side: "First
+  undo the newer changes in …". The note being written in stays open (`settle(o, true)`, `locked` off while `one` puts it back): what's typed while it saves is kept; on Redo it opens again
+  only once both are saved (`reopen`, found by its words, unless he is somewhere else by then), as it does when Undo fails.
+  Not joined: a second paste, and a paste after the cut was undone. With both pages left, no Undo reaches them, as for any change.
 - Files from outside (Build 30; `ui/filedrop.js`, t15_drag; `app::save_dropped_file`, core/tests/dropped.rs):
   dropped on a note → copied into assets/ (Logseq's name, `save_asset_file`; one in assets/ already is
   linked where it is, spaces as %20) and linked under its words, a line each (`fileLink`: pictures

@@ -21,6 +21,10 @@
 // steps before it on those pages (each would bring the notes back, or take them away, in one alone).
 // While this runs, the two pages can't be edited, dragged or undone (`locked`), so nothing typed is
 // caught in between.
+// Notes or words cut on one page and pasted on another (joinCut below) are joined into such a step
+// when they're pasted. There the first page has often been left by then: its part is then done in its
+// file. And the note being written in stays open while they're undone: what's typed meanwhile is kept
+// (one, typedSince).
 import { call, today, nowTime } from './api.js';
 import { withProp, idIn, newId, clone, docKey, referWhy } from './editor.js';
 
@@ -42,9 +46,9 @@ function findRun(blocks, notes, near) {
 }
 
 /** o as its file has it: what's typed is saved first (the usual save: a change made elsewhere is merged
- *  in, a clash opens its screen). false: it couldn't be. */
-async function settle(o) {
-  o.stopEdit();
+ *  in, a clash opens its screen). false: it couldn't be. stay: the note being written in stays open. */
+async function settle(o, stay = false) {
+  if (!stay) o.stopEdit();
   await o.flush();
   return !o.dirty && !o.conflict;
 }
@@ -64,6 +68,7 @@ async function saveNow(o) {
   const clash = o.quiet === 'clash' || o.conflict;
   o.quiet = false;
   if (clash) return 'clash';
+  if (o.dirty && !o.saveError && !o.readonly) return true; // (saved; more was typed meanwhile, which its own save takes)
   return o.dirty ? said(o.saveError || 'it couldn’t be saved') : true;
 }
 
@@ -129,14 +134,99 @@ async function takeFromPage(app, p) {
   return savePage(app, pv, doc, pv.doc);
 }
 
+// ---------- a cut pasted on another page ----------
+const TYPED = 'Not undone: something was typed meanwhile. Undo again takes back the typing first.';
+const alike = (a, b) => (a && b ? a.depth === b.depth && a.text === b.text : !a && !b);
+/** What changed from the notes `was` to the notes `now`: the run that differs in each, where it
+ *  starts, and the notes before and after it (undefined: the page's start or end). */
+function change(was, now) {
+  const most = Math.min(was.length, now.length);
+  let at = 0, z = 0;
+  while (at < most && alike(was[at], now[at])) at++;
+  while (z < most - at && alike(was[was.length - 1 - z], now[now.length - 1 - z])) z++;
+  return { at, was: was.slice(at, was.length - z), now: now.slice(at, now.length - z), prev: was[at - 1], next: was[was.length - z] };
+}
+/** Where `run` is between ed's two neighbours: where it was, else the only such place. -1: nowhere
+ *  sure (the page was changed there since). */
+function spot(blocks, ed, run) {
+  const fits = (k) => alike(blocks[k - 1], ed.prev) && alike(blocks[k + run.length], ed.next) && run.every((n, m) => alike(blocks[k + m], n));
+  if (fits(ed.at)) return ed.at;
+  const ks = [];
+  for (let k = 0; k + run.length <= blocks.length; k++) if (fits(k)) ks.push(k);
+  return ks.length === 1 ? ks[0] : -1;
+}
+/** The cut's or the paste's change (p.ed) taken back in page p's file, or done again: true, 'changed'
+ *  (not the same notes there any more: nothing is written), or why not. */
+async function swap(app, p, undo) {
+  const pv = await readPage(p);
+  if (typeof pv === 'string') return pv;
+  if (pv.readonly || !pv.info.exists || pv.info.path !== p.path) return 'changed'; // (no longer text, gone, renamed or moved)
+  const doc = clone(pv.doc), [out, back] = undo ? [p.ed.now, p.ed.was] : [p.ed.was, p.ed.now];
+  if (!doc.blocks.length) doc.blocks.push(empty()); // (as a page on screen has it)
+  const k = spot(doc.blocks, p.ed, out);
+  if (k < 0) return spot(doc.blocks, p.ed, back) >= 0 ? true : 'changed'; // (as it should be already)
+  doc.blocks.splice(k, out.length, ...clone(back));
+  return savePage(app, pv, doc, pv.from_template ? { ...clone(pv.doc), blocks: [] } : pv.doc);
+}
+/** What was cut (c: editor.js wasCut) was just pasted in outline T, as its newest step. On another page:
+ *  the cut and the paste are one step from now on (a Link). On the same page, opened again since:
+ *  that step's Undo goes back to before the cut. On the same page still open: two steps of that page. */
+export function joinCut(c, T) {
+  const app = T.app, S = c.o, step = T.undoStack.at(-1);
+  const at = S.undoStack.findLastIndex((s) => s.cut === c); // (-1: that page was read again or merged since)
+  const ed = change(c.was, c.now);
+  c.used = true;
+  if (at >= 0 && S !== T && !app.outlines.includes(S)) shift(S, app.steps); // (the paste's step stands for both now: none is left waiting there for a page he left)
+  if (T.path === c.path && T.name.toLowerCase() === c.name.toLowerCase()) {
+    if (S === T && at >= 0) return;
+    if (S !== T) S.forgetUndo(); // (the cut's own message, still showing: its Undo would bring them back beside the pasted ones)
+    // (every step since holds the page without the notes: they go back into each, or going back to it would lose them)
+    const more = ed.was.length - ed.now.length;
+    for (let j = T.undoStack.length - 1; j >= 0; j--) {
+      const s = T.undoStack[j], k = spot(s.blocks, ed, ed.now);
+      if (k < 0) { // (that place was changed: no going back to here or before)
+        if (s === step) step.link = { go: () => { T.forgetUndo(); app.toast(`That cut and paste can’t be undone any more: “${T.name}” was changed where the notes were. What was pasted stays.`, 8000); } };
+        T.undoStack.splice(0, s === step ? j : j + 1);
+        break;
+      }
+      s.blocks.splice(k, ed.now.length, ...clone(ed.was));
+      if (s.cur >= k + ed.now.length) s.cur += more;
+      if (s.root !== null && s.root >= k + ed.now.length) s.root += more;
+    }
+    step.cut = c;
+    return;
+  }
+  const L = new Link(app, 'cut and paste');
+  L.cut = c;
+  step.link = L;
+  // (a step made in two pages at once came after the cut there: the two would wait for each other, so its file it is)
+  const own = at >= 0 && !S.undoStack.slice(at + 1).some((s) => s.link);
+  if (at >= 0 && !own) S.undoStack.splice(0, at + 1); // (nor can it go back to the cut on its own: the notes would be on both pages. Once the paste is undone, that page is read again and its later steps go too)
+  const open = own && app.outlines.includes(S);
+  if (own) S.undoStack[at].link = L; // (also on a page left: the cut's own message has an Undo)
+  L.parts = [{ o: T, name: T.name, path: T.path, ed: change(step.blocks, T.blocks.map((b) => ({ ...b }))) }, { o: open ? S : null, name: c.name, path: c.path, ed }];
+  L.state = 'done';
+  if (!open) return;
+  S.undoStack[at].cur = null; // (the caret stays where it was pasted)
+  // newer changes on the first page are undone before the two, so they come after them in the app's list
+  const newer = [];
+  for (let n = S.undoStack.length - 1 - at; n > 0; n--) shift(S, app.steps, newer);
+  app.steps.push(...newer);
+}
+
 /** A change made in two pages at once (or in a page not on screen), undone and redone as one step.
  *  parts, in the order they were done: {o} (an outline: its step is on its undo list, marked with this
- *  link) or {name, path, notes} (a page's file: the notes added at its end). */
+ *  link) or {name, path, notes} (a page's file: the notes added at its end). A cut and its paste: {name,
+ *  path, ed} (what changed there) with o while that page is on screen, else null: done in its file. */
 class Link {
-  constructor(app, what) { this.app = app; this.what = what; this.parts = []; this.state = 'doing'; }
+  constructor(app, what) { this.app = app; this.what = what; this.parts = []; this.state = 'doing'; this.cut = null; /** @type {{ o: any, i: number, b: any, caret: any } | null} */ this.reopen = null; this.left = null; }
   get outs() { return this.parts.filter((p) => p.o).map((p) => p.o); }
   /** Every page's step still there, on top (undo: its undo list; else its redo list). */
   intact(undo) { return this.outs.every((o) => (undo ? o.undoStack : o.redoStack).at(-1)?.link === this); }
+  /** A cut and its paste: something was typed on top while Undo was saving. */
+  typedSince() { return this.outs.some((o) => o.undoStack.at(-1)?.link !== this) && this.outs.every((o) => o.undoStack.some((s) => s.link === this)); }
+  /** The note being written in at step st of o, to open again when both pages are done with (go). */
+  keepOpen(o, st) { if (st.cur !== null) this.reopen = { o, i: st.cur, b: st.blocks[st.cur], caret: st.caret ?? 'end' }; }
   /** It can't be undone or redone any more: nor can the steps before it on its pages (each would
    *  bring the notes back, or take them away, in one page alone). */
   drop() {
@@ -151,6 +241,11 @@ class Link {
     const app = this.app;
     if (this.state !== (undo ? 'done' : 'undone')) { if (this.state === 'doing') app.toast('Still saving… try again in a moment.', 2500); return; }
     if (app.moving) { app.toast('Still saving a move… try again in a moment.', 2500); return; }
+    for (const p of this.parts) { // (a cut or its paste on a page left, or read again, since: in its file)
+      if (!p.ed || !p.o) continue;
+      const known = (undo ? p.o.undoStack : p.o.redoStack).some((x) => x.link === this);
+      if (!app.outlines.includes(p.o) || (undo && !known)) p.o = null;
+    }
     for (const o of this.outs) {
       const live = app.outlines.includes(o);
       const st = undo ? o.undoStack : o.redoStack;
@@ -168,38 +263,81 @@ class Link {
     app.moving = true;
     for (const o of this.outs) o.locked = true;
     try {
-      for (const o of this.outs) if ((o.dirty || o.saving) && !(await settle(o))) { app.toast(`Couldn’t ${undo ? 'undo' : 'redo'}: “${o.name}” couldn’t be saved first.`, 6000); this.state = was; return; }
+      // (also a page whose file is changed below and which is open again)
+      const near = app.outlines.filter((o) => this.outs.includes(o) || this.parts.some((p) => p.ed && !p.o && p.path === o.path));
+      for (const o of near) if ((o.dirty || o.saving) && !(await settle(o, !!this.cut))) { app.toast(`Couldn’t ${undo ? 'undo' : 'redo'}: “${o.name}” couldn’t be saved first.`, 6000); this.state = was; return; }
+      if (this.cut && undo && this.typedSince()) { this.state = was; app.toast(TYPED, 5000); return; }
       if (!this.intact(undo)) { this.state = was; this.drop(); app.toast(`That ${this.what} can’t be ${undo ? 'undone' : 'redone'} any more: a page was changed elsewhere meanwhile.`, 6000); return; }
       // the page getting the notes back first: undo goes back through the parts, redo as they were done
       const order = undo ? [...this.parts].reverse() : this.parts;
       // each step carries its part (part: p), so a failed save below can name the page it was in
-      const res = await inTurn(order.map((p) => ({ part: p, run: () => this.one(p, undo), back: () => this.one(p, !undo) })));
+      const res = await inTurn(order.map((p) => ({ part: p, run: () => this.take(p, undo), back: () => this.one(p, !undo) })));
       if (res.ok) {
         this.state = undo ? 'undone' : 'done';
         for (const o of this.outs) shift(o, undo ? app.steps : app.redoSteps, undo ? app.redoSteps : app.steps);
+        if (this.cut) {
+          this.cut.out = !undo;
+          const far = this.parts.find((p) => !p.o); // (not on screen: said, so he knows where it went)
+          if (this.left) app.toast(`${undo ? 'Back' : 'Pasted again'} in “${this.parts[undo ? 1 : 0].name}”. “${this.left}” was changed since, so nothing was taken out there: what is still in it is now on both pages.`, 8000);
+          else if (far) app.toast(undo && far === this.parts[1] ? `Back in “${far.name}”.` : `${undo ? 'Undone' : 'Redone'} in “${far.name}” too.`, 3500);
+          this.left = null;
+        }
         return;
       }
       this.state = was;
-      if (!this.intact(undo)) this.drop(); // (a page read again after a clash: its steps are gone)
+      if (!this.intact(undo) && res.why !== TYPED) this.drop(); // (a page read again after a clash: its steps are gone)
       const name = res.step.part.o?.name ?? res.step.part.name;
       const why = res.why === 'clash' ? `“${name}” was changed elsewhere just now` : `couldn’t save “${name}” (${res.why})`;
-      if (res.stuck && this.what === 'move') app.toast(`Careful: ${undo ? 'undoing' : 'redoing'} the move stopped half way (${why}), and going back failed too, so the notes are now in two pages. Delete them from one.`, 15000);
+      if (res.why === TYPED && !res.stuck) app.toast(undo ? TYPED : 'Not redone: something was typed meanwhile.', 5000);
+      else if (res.why === 'changed' && !res.stuck) {
+        this.drop();
+        app.toast(`That ${this.what} can’t be ${undo ? 'undone' : 'redone'} any more: “${name}” was changed since.${undo ? ` What was pasted stays in “${this.parts[0].name}”.` : ''}`, 8000);
+      } else if (res.stuck && this.what !== 'reference') app.toast(`Careful: ${undo ? 'undoing' : 'redoing'} the ${this.what} stopped half way (${why}), and going back failed too, so the notes are now in two pages. Delete them from one.`, 15000);
       else app.toast(`Couldn’t ${undo ? 'undo' : 'redo'} the ${this.what}: ${why}. Both pages are as they were.`, 8000);
     } finally {
       for (const o of this.outs) o.locked = false;
       app.moving = false;
+      const w = this.reopen;
+      this.reopen = null;
+      // (found by its words, as a save may have merged others in above it; not if he is on the other side, or typing somewhere, by now)
+      const i = w && this.state === 'done' && app.pane.outlines.includes(w.o) && !document.activeElement?.matches('input, textarea') ? findRun(w.o.blocks, [w.b], w.i) : -1;
+      if (i >= 0) w.o.edit(i, w.caret);
     }
+  }
+  /** `one`, for a cut and its paste: when the page that should lose the notes was changed since and hasn't got
+   *  them as they were any more, nothing is taken out there, and the page that just got them back keeps them
+   *  (else they could be on neither). this.left: that page, for the message, which says so. */
+  async take(p, undo) {
+    const r = await this.one(p, undo);
+    if (!p.ed || p !== this.parts[undo ? 0 : 1] || (r !== 'changed' && r !== 'clash')) return r;
+    const pv = p.o ? p.o : await readPage(p);
+    if (typeof pv === 'string' || findRun((pv.doc ?? pv).blocks, undo ? p.ed.now : p.ed.was, null) >= 0) return r;
+    this.left = p.name;
+    return true;
   }
   /** One page's part, undone (undo) or done again, and saved now; if that can't be saved, the page
    *  goes back to what its file has. */
   async one(p, undo) {
-    if (!p.o) return undo ? takeFromPage(this.app, p) : addToPage(this.app, p);
+    if (!p.o) return p.ed ? swap(this.app, p, undo) : undo ? takeFromPage(this.app, p) : addToPage(this.app, p);
     const o = p.o;
     const key = docKey(o.doc);
+    if (p.ed) {
+      const st = (undo ? o.undoStack : o.redoStack).at(-1);
+      if (st?.link !== this) return TYPED; // (while the other page was being saved)
+      if (!this.app.pane.outlines.includes(o)) st.cur = null; // (the caret never jumps to the other side)
+      // Undo: the note he was writing in opens again at once (a phone's keyboard stays). Redo: only once
+      // both pages are saved, as nothing typed may come between the paste and taking the notes out
+      if (undo) o.locked = false; else this.keepOpen(o, st);
+    }
     if (undo) o.undo(true); else o.redo(true);
+    if (p.ed) o.locked = true;
     if (docKey(o.doc) === key) { clearTimeout(o.timer); o.dirty = false; return true; } // (a step that changed nothing here: nothing to save)
     const r = await saveNow(o);
     if (r === true) return true;
+    // (typed since, in the note open again: that stays, on the page as it is now, and its own save goes on
+    // trying; the notes are safe in the other page already)
+    if (p.ed && undo && o.redoStack.at(-1)?.link !== this) { o.conflict = false; o.markDirty(); return true; }
+    if (p.ed && undo && r !== 'clash') this.keepOpen(o, o.redoStack.at(-1)); // (nothing was undone: the note he was writing in opens again too)
     if (undo) o.redo(true); else o.undo(true); // (as its file still has it)
     if (r === 'clash') { o.conflict = false; try { await o.reload(true); } catch { /* said when read next */ } }
     else { clearTimeout(o.timer); o.dirty = false; }

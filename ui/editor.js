@@ -116,8 +116,13 @@ function fileLines(b) {
 
 /** The notes last copied or cut ({ text: what went on the clipboard, notes: [{depth, text}], cut, at: the
  *  pages (Outline) they were taken from and pasted into }): pasted back as the same notes while the
- *  clipboard still holds that text (Outline.pasteOwn). In memory only. */
+ *  clipboard still holds that text (Outline.pasteOwn). In memory only.
+ *  Words cut out of a note while typing are remembered here too (notes: null), and a cut of either kind
+ *  also keeps what its Undo needs once it is pasted (Outline.wasCut). */
 let copied = null;
+let mover = null; // move.js, once it's loaded (the first cut loads it)
+/** Something was copied (Ctrl+C on words) after a cut: a paste of it is an ordinary one. */
+const copiedSince = () => { if (copied) copied.used = true; };
 /** Text without id::/collapsed:: lines (for the editing box), and where they were. */
 export function splitHidden(text) {
   const shown = [];
@@ -982,7 +987,7 @@ export class Outline {
   undoToast(msg) {
     const step = this.undoStack.at(-1);
     this.app.toast(msg, 4000, { label: 'Undo', run: () => {
-      if (this.undoStack.at(-1) === step) { this.undo(); this.app.unstep?.(this); } // (and out of the app's list of steps)
+      if (this.undoStack.at(-1) === step) { if (this.undo() !== true) this.app.unstep?.(this); } // (and out of the app's list of steps; true: a cut pasted elsewhere since, whose link does that)
       else this.app.toast('Something else was changed since, so this can’t be undone from here.', 3000);
     } });
   }
@@ -1751,6 +1756,7 @@ export class Outline {
       this.app.ac.check(this);
       return;
     }
+    if (ta && e.inputType === 'deleteByCut') { this.lastSnap = null; this.cutting = v.slice(s, z); } // (words cut: a step of their own, onInput)
     this.beforeTyping();
   }
 
@@ -1786,6 +1792,10 @@ export class Outline {
       if (/^\s*```$/.test(line) && fencesBefore % 2 === 0 && !/^\s*```/m.test(ta.value.slice(c))) ta.setRangeText('\n```', c, c, 'start');
     }
     this.typed();
+    if (e.inputType === 'deleteByCut' && this.cutting?.trim()) {
+      this.wasCut({ text: this.cutting, notes: null, cut: true, at: new Set() });
+      this.lastSnap = null; // (typing after it is a step of its own too)
+    }
     this.app.ac.check(this);
   }
 
@@ -1857,11 +1867,25 @@ export class Outline {
     }
   }
 
+  /** Pasting. The first paste of something cut in thinky, on another page, becomes one step with its cut
+   *  (move.js joinCut): one Undo takes it out here and puts it back where it was. */
+  async onPaste(e) {
+    const text = (e.clipboardData?.getData('text/plain') ?? '').replace(/\r/g, '');
+    const cut = copied?.out && !copied.used && text === copied.text.replace(/\r/g, '') ? copied : null;
+    const step = this.undoStack.at(-1);
+    await this.paste(e, !!cut);
+    const made = this.undoStack.at(-1);
+    if (!cut || made === step) return;
+    if (!mover) try { mover = await import('./move.js'); } catch { /* it couldn't be read: an ordinary paste */ }
+    if (this.undoStack.at(-1) === made) mover?.joinCut(cut, this);
+  }
+
   /** Pasting: pictures go into assets/ and are linked; a web address over selected words makes them
    *  a link to it; Ctrl+Shift+V puts the words in as they are; from a web page, Word or Google Docs
    *  (text/html with links, bold, lists…) Logseq Markdown, notes for its paragraphs and list items
-   *  (paste.js, loaded the first time); plain words with two or more "- " lines become notes too. */
-  async onPaste(e) {
+   *  (paste.js, loaded the first time); plain words with two or more "- " lines become notes too.
+   *  own: words or notes cut here (always one step of their own, never left to the browser). */
+  async paste(e, own = false) {
     const plain = Date.now() - (this.plainAt || 0) < 1500; // (Ctrl+Shift+V)
     this.plainAt = 0;
     const files = [...(e.clipboardData?.files || [])].filter((f) => f.type.startsWith('image/'));
@@ -1907,7 +1931,10 @@ export class Outline {
     }
     const lines = text.replace(/\r/g, '').split('\n');
     const isBullet = (l) => /^\s*[-*+] |^\s*-$/.test(l);
-    if (lines.filter(isBullet).length < 2) return; // plain paste stays inside this block
+    if (lines.filter(isBullet).length < 2) { // plain paste stays inside this block
+      if (own) { e.preventDefault(); this.insertAtCaret(lines.join('\n')); }
+      return;
+    }
     e.preventDefault();
     /** @type {{ depth: number, text: string }[] & { lead?: string[] }} */ // (lead: lines before the first bullet)
     const parsed = [];
@@ -1940,8 +1967,9 @@ export class Outline {
    *  shortcut: a page is asked by what is on screen or was when it was cut or pasted here; a cut note put
    *  back through History on a page opened again since isn't seen. Ask the core for the id if that happens. */
   pasteOwn(text) {
-    if (!copied || !this.ta || text.replace(/\r/g, '') !== copied.text.replace(/\r/g, '')) return false;
-    const { notes, cut, at } = copied;
+    if (!copied?.notes || !this.ta || text.replace(/\r/g, '') !== copied.text.replace(/\r/g, '')) return false;
+    const { notes, at } = copied;
+    const cut = copied.cut && copied.out; // (its cut undone: the notes are back, so this is a copy)
     const taken = new Set([...this.app.outlines, ...at, this].flatMap((o) => o.blocks.map((b) => idIn(b.text))));
     at.add(this);
     this.pasteNotes(notes.map((n) => {
@@ -1977,7 +2005,7 @@ export class Outline {
   // ---------- undo / redo ----------
   snapshot() {
     // (with the file's indent and line endings: putting an earlier version back may change them)
-    return { blocks: this.blocks.map((b) => ({ ...b })), preamble: this.doc.preamble, indent: this.doc.indent, crlf: this.doc.crlf, cur: this.cur, caret: this.ta?.selectionStart ?? null };
+    return { blocks: this.blocks.map((b) => ({ ...b })), preamble: this.doc.preamble, indent: this.doc.indent, crlf: this.doc.crlf, root: this.root, cur: this.cur, caret: this.ta?.selectionStart ?? null };
   }
   snap(kind = 'op') {
     this.changes = (this.changes || 0) + 1; // (the note menu checks nothing changed while it was open)
@@ -1998,6 +2026,8 @@ export class Outline {
     this.cur = null;
     this.ta = null;
     this.lastSnap = null;
+    // (a cut from above the note shown on its own, pasted under it: Undo moves that note's line, move.js joinCut)
+    if (this.root !== null && st.root != null && st.root !== this.root) { this.root = st.root; this.zoomLine = this.lineOf(st.root); this.app.zoomMoved?.(this); }
     if (this.root !== null && this.root >= this.blocks.length) this.root = null;
     this.render();
     this.markDirty();
@@ -2015,20 +2045,22 @@ export class Outline {
   undo(plain = false) {
     if (!plain && this.locked) return true;
     if (!this.undoStack.length) { this.app.toast('Nothing to undo', 1200); return; }
-    const link = this.undoStack.at(-1).link;
+    const { link, cut } = this.undoStack.at(-1);
     if (link && !plain) { link.go(true); return true; }
     const now = this.snapshot();
     if (link) now.link = link;
+    if (cut) { now.cut = cut; cut.out = false; } // (what was cut is back)
     this.redoStack.push(now);
     this.restore(this.undoStack.pop());
   }
   redo(plain = false) {
     if (!plain && this.locked) return true;
     if (!this.redoStack.length) { this.app.toast('Nothing to redo', 1200); return; }
-    const link = this.redoStack.at(-1).link;
+    const { link, cut } = this.redoStack.at(-1);
     if (link && !plain) { link.go(false); return true; }
     const now = this.snapshot();
     if (link) now.link = link;
+    if (cut) { now.cut = cut; cut.out = true; }
     this.undoStack.push(now);
     this.restore(this.redoStack.pop());
   }
@@ -2207,7 +2239,21 @@ export class Outline {
     const c = this.changes, blocks = this.blocks;
     if (!(await this.copyNotes(lo, hi, { cut: true, msg: null }))) { this.app.toast('Couldn’t copy to the clipboard, so nothing was cut.', 4000); return false; }
     if (this.changes !== c || this.blocks !== blocks || !this.el.isConnected) return false;
-    return this.removeNotes(lo, hi);
+    if (!this.removeNotes(lo, hi)) return false;
+    this.wasCut(copied);
+    return true;
+  }
+  /** Something was just cut here (c: `copied`; its step is the newest): what the page held before and after,
+   *  so that once it's pasted on another page one Undo can put it back, also when this page has been
+   *  left by then (move.js joinCut). c.out: it is cut now (false: that was undone). c.used: pasted
+   *  once already, or something was copied since: a paste is an ordinary one. */
+  wasCut(c) {
+    copied = c;
+    const step = this.undoStack.at(-1);
+    step.cut = c;
+    Object.assign(c, { o: this, name: this.name, path: this.path, out: true, was: step.blocks, now: this.blocks.map((b) => ({ ...b })) });
+    document.addEventListener('copy', copiedSince); // (the same function each time: listened to once)
+    import('./move.js').then((m) => { mover = m; }, () => {});
   }
   deleteSel() {
     const [lo, hi] = this.selRange();
