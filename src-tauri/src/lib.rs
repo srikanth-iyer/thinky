@@ -75,6 +75,13 @@ fn call(app: tauri::AppHandle, state: tauri::State<'_, State>, cmd: String, args
             let push = args.get("push").and_then(Value::as_bool).unwrap_or(true);
             serde_json::to_value(outline_core::app::backup::backup_now_at(&root, &s("kind"), &s("dest"), keep, push, &s("stamp"))).map_err(|e| e.to_string())
         }
+        // "Check this folder" reads every file: the same (the outside review of Dec 30, 2026, 2.2); before,
+        // every save, search and page waited until it was done. Reads only (`check_vault`)
+        "check" => {
+            let p = s("path");
+            let root = if p.is_empty() { lock(&state).as_ref().map(|a| a.root.clone()).ok_or("no vault open")? } else { p.into() };
+            serde_json::to_value(outline_core::app::check_vault(&root)?).map_err(|e| e.to_string())
+        }
         "quit" => {
             if let Some(a) = lock(&state).as_mut() {
                 a.persist();
