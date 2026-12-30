@@ -573,7 +573,7 @@ fn strip_capture_time_colon(t: &str) -> &str {
 
 /// The template's beginning (before `{text}`) matched against the note: literal parts as written,
 /// `{time}` as digits and colons (and "am"/"pm"), `{date}` as anything up to the next literal part.
-fn template_rest<'a>(template: &str, note: &'a str) -> Option<&'a str> {
+pub(crate) fn template_rest<'a>(template: &str, note: &'a str) -> Option<&'a str> {
     let head = &template[..template.find("{text}")?];
     let mut s = note.trim_start();
     let mut rest = head.trim_start();

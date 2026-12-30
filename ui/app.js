@@ -367,6 +367,7 @@ class App {
     this.conflicts = new Set();
     this.opening = new Set(); // notes waiting to open (editAfterSave): { done, keep }, for saveAll
     this.keyMap = { ...DEFAULT_KEYS };
+    this.filing = null; // (the quick captures filed last, while Undo can still take them back: filed below)
     this.steps = []; this.redoSteps = []; // which outline each Undo step is in, newest last (undo below)
     // Kept on the app later, when first needed (each is undefined until then). They are listed here
     // only so the type checker knows what they hold: a line like `this.attach;` just reads the
@@ -1028,13 +1029,44 @@ class App {
     const here = this.pane.outlines, live = this.outlines;
     for (let k = list.length - 1; k >= 0; k--) {
       const o = list[k];
-      if (!live.includes(o)) { list.splice(k, 1); continue; } // its page is no longer open
+      if (!live.includes(o)) { list.splice(k, 1); if (list === this.steps) this.filing = null; continue; } // its page is no longer open (a change after the filing that can't be undone first: the filing keeps its own Undo, in its box)
       // (a change in a day folded since: the day opens, so he sees what's undone;
       //  true: a step made in two pages at once, moving notes: its link keeps this list itself, move.js)
       if (here.includes(o) && has(o)) { this.unfoldFor(o); if (!act(o)) { list.splice(k, 1); other.push(o); } return; }
     }
     const o = here.includes(from) && this.shows(from) ? from : this.mainOutline();
+    if (list === this.steps && this.filing && !(o && has(o))) {
+      const later = list.findLast((x) => has(x)); // (a change after it on the other side: that goes first)
+      if (later) { this.toast(`First undo the newer changes in “${later.name}” (on the other side).`, 5000); return; }
+      this.undoFiling().then((n) => n && this.toast(`${n} capture${n === 1 ? '' : 's'} back where ${n === 1 ? 'it was' : 'they were'}.`, 4000));
+      return;
+    }
     if (o) act(o);
+  }
+  /** Quick captures were filed (captures.js): one step of Undo, before every change made after it. The
+   *  steps from before it are gone with the pages, drawn anew: they'd put a page back as it was then. */
+  filed(id) { this.filing = id; this.steps = []; this.redoSteps = []; }
+  /** Undo a filing in all its files at once (the last one). How many captures are back, or 0 (it said why:
+   *  one of its pages was changed since). shortcut: no Redo of it, filing again is two presses. */
+  async undoFiling(id = this.filing) {
+    if (this.undoing) return 0;
+    this.undoing = true;
+    try {
+      if (!(await this.readyToRename('undone'))) return 0;
+      const n = await call('undo_captures', { undo: id });
+      this.filing = null;
+      this.steps = [];
+      this.redoSteps = [];
+      await this.refreshNames();
+      this.redrawAll();
+      await this.countCaptures();
+      return n;
+    } catch (e) {
+      this.toast(said(e), 9000);
+      // (refused: all is as it was, the pages' own steps too. Else it stopped half-way, or was undone already)
+      if (!/changed since/.test(said(e))) { this.filing = null; await this.refreshNames(); this.redrawAll(); await this.countCaptures(); }
+      return 0;
+    } finally { this.undoing = false; }
   }
 
   // the back and forward arrows (laptop strip and phone bar): greyed out when there is nowhere to go.
@@ -1420,7 +1452,10 @@ class App {
       body.classList.add('blank');
       body.addEventListener('click', (e) => { if (e.target === body || e.target === o.el) o.edit(o.end - 1); });
     }
-    if (isToday) this.scheduledBox(sched, day.name).then(() => this.dayHolds(o));
+    if (isToday) {
+      this.scheduledBox(sched, day.name).then(() => this.dayHolds(o));
+      this.countCaptures();
+    }
     if (pv.refs.length) refs.append(this.dayLinked(pv.refs, day.name));
     this.dayHolds(o);
     return sec;
@@ -2461,6 +2496,8 @@ class App {
     if (propsBox?.edit && !propsBox.has) items.push({ label: 'Add properties', icon: ICON.props, run: () => propsBox.edit() });
     if (!pv.info.journal) items.push({ label: 'Rename…', icon: ICON.pen, run: () => this.renamePage(pv.info.name) });
     items.push({ label: 'Find on this page', icon: ICON.search, run: () => this.find.open() });
+    // today's, while some wait (nothing on the page itself says so: he asked, Dec 30)
+    if (this.captures && outline?.el.closest('.sheet.today')) items.push({ label: 'File quick captures…', icon: ICON.tray, hint: String(this.captures), run: () => import('./captures.js').then((m) => m.fileCaptures(this)) });
     // Build 52: the optional AI on the whole page (ui/ai-page.js, loaded when first used), once an AI is set up
     if (outline && document.documentElement.classList.contains('ai-on') && propsBox?.parentElement) {
       const head = propsBox.parentElement;
@@ -2491,6 +2528,11 @@ class App {
     items.push({ label: 'Print or save as PDF', icon: ICON.print, run: () => this.printPage() });
     if (pv.info.exists || outline?.exists) items.push({ label: 'Delete page…', icon: ICON.trash, danger: true, run: async () => { if (await this.deletePages([pv.info.name])) this.go('journals'); } });
     menu(btn, items);
+  }
+
+  /** How many quick captures can be filed, for today's ⋯ menu and the command list (captures.js). */
+  async countCaptures() {
+    try { const p = await call('captures', { today: today() }); this.captures = p.pages.reduce((n, g) => n + g.rows.length, p.tidy.length); } catch { /* as it was */ }
   }
 
   /** "Show attachments on this page" (attach.js, loaded the first time); again: they're cleared. */
@@ -2550,11 +2592,11 @@ class App {
   /** Before a rename, a merge or its Undo: every page saved (both sides are drawn again after it, as
    *  links in them may change: not with typing that couldn't be saved, which that would drop), and
    *  no clash waiting (saving just now may have met one). */
-  async readyToRename() {
+  async readyToRename(what = 'renamed') {
     await Promise.all(this.outlines.map((o) => { o.stopEdit(); return o.flush(); }));
     if (this.clashWaiting()) return false;
     const unsaved = this.outlines.find((o) => o.dirty && !o.readonly);
-    if (unsaved) { this.toast(`“${unsaved.name}” couldn’t be saved just now, so nothing was renamed. Try again in a moment.`, 6000); return false; }
+    if (unsaved) { this.toast(`“${unsaved.name}” couldn’t be saved just now, so nothing was ${what}. Try again in a moment.`, 6000); return false; }
     return true;
   }
   /** Both sides drawn again where they were (they're saved; links in them may have changed). */
@@ -3580,7 +3622,7 @@ class App {
       // right after a replace in find (several pages, maybe): undo it everywhere it changed things
       if (!e.shiftKey && this.find.canUndo) { e.preventDefault(); this.find.undoReplace(); return; }
       const last = this.active || this.pane.outlines[0];
-      if (last) { e.preventDefault(); e.shiftKey ? this.redo(last) : this.undo(last); }
+      if (last || (this.filing && !e.shiftKey)) { e.preventDefault(); e.shiftKey ? this.redo(last) : this.undo(last); }
       return;
     }
     // one-press shortcuts with Ctrl or Alt (Ctrl+Alt+T…), with nothing being typed in (Build 48), and
@@ -4175,6 +4217,7 @@ class App {
   async openVault() {
     const path = store.get('vault', '');
     this.vaultOpen = false;
+    this.filing = null;
     // Android without "all files access": the folder opens, but no notes can be read in it
     this.noAccess = !!window.LeanAndroid && !window.LeanAndroid.hasAllFilesAccess();
     if (!path) return;

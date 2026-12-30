@@ -7,7 +7,7 @@
 // memory + curl. Settings here are this device's own (localStorage `ai`), like its key.
 import { call, store, today, isAndroid } from './api.js';
 
-const DEFAULTS = { provider: '', base: '', textModel: '', pictureModel: '', mark: true, extra: { polish: '' } };
+const DEFAULTS = { provider: '', base: '', textModel: '', pictureModel: '', mark: true, places: false, extra: { polish: '' } };
 
 /** This device's AI settings (Settings → AI). */
 export function aiSettings() {
@@ -140,6 +140,22 @@ export async function suggestNames(page) {
   const req = await call('ai_names_request', { setup, page });
   const r = await send(s.provider, req);
   return call('ai_names_read', { setup, status: r.status, body: r.body, page });
+}
+/** Suggest places (File quick captures): its own switch in Settings → AI, off until it's turned on. */
+export const placesOn = (s = aiSettings()) => aiOn(s) && !!s.places;
+/** What Suggest places would send for the captures `ids` (of `all` that no rule covers), word for word: {req,
+ *  pages: [[name, line]], captures: [[id, words]]}. Sends nothing. */
+export const placesRequest = (ids, all) => call('ai_places_request', { setup: setupOf(ready()), today: today(), ids, all });
+/** Asks for a page for each of `ids`: {id: {page, why}}, page null when none fits. shown: the pages he saw
+ *  would go; null, with nothing sent, when they are others by now. */
+export async function suggestPlaces(ids, all, shown) {
+  const s = ready();
+  if (!s.places) throw new Error('Suggest places is off in Settings → AI.');
+  const { req, pages } = await placesRequest(ids, all);
+  if (JSON.stringify(pages) !== JSON.stringify(shown)) return null;
+  const r = await send(s.provider, req);
+  const said = await call('ai_places_read', { setup: setupOf(s), status: r.status, body: r.body, today: today(), ids, pages });
+  return Object.fromEntries(said.map((x) => [ids[x.n - 1], x]));
 }
 
 document.documentElement.classList.toggle('ai-on', aiOn());

@@ -441,7 +441,7 @@ export function pickDate(anchor, opts = {}) {
 // Confirm and prompt boxes (instead of the browser's, which can't be styled)
 
 let modals = 0; // how many boxes have opened so far: each heading gets an id of its own from it
-function modal(inner, setup) {
+export function modal(inner, setup) {
   return new Promise((resolve) => {
     const back = h('div', 'modal-back');
     const box = h('div', 'modal', inner);

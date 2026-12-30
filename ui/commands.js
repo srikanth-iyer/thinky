@@ -63,6 +63,7 @@ export function commandList(app, ed) {
   add('Go', 'guide', 'Guide: the website', () => app.openGuide(), { also: 'tutorial tour help learn manual documentation how to' });
 
   if (open) {
+    add('Page', 'captures', `File quick captures…${app.captures ? ` (${app.captures})` : ''}`, () => import('./captures.js').then((m) => m.fileCaptures(app)), { also: 'inbox sort triage organise tidy' });
     add('Page', 'new-page', 'New page…', async () => {
       const name = await promptBox({ title: 'New page', ok: 'Open', placeholder: 'Its name' });
       if (name?.trim()) app.go('page', name.trim());

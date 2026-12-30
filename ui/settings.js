@@ -980,7 +980,7 @@ async function aiCard(app) {
   const list = (await ai.providers().catch(() => [])).filter((p) => !isAndroid || p.key !== 'none' || p.id === s.provider);
   const opt = (v, label, on) => `<option value="${esc(v)}"${on ? ' selected' : ''}>${esc(label)}</option>`;
   card.innerHTML = `<h2>AI <span class="note">(optional)</span></h2>
-    <p class="note">Off until you choose a service. thinky sends something to the AI only when you use one of its features (Polish note, Picture to text, Ask about this page, Suggest links, aliases and a description), shows you what it suggests, and saves nothing until you press its button. Your key stays on this device, never in your notes.</p>
+    <p class="note">Off until you choose a service. thinky sends something to the AI only when you use one of its features (Polish note, Picture to text, Ask about this page, Suggest links, aliases and a description, Suggest places), shows you what it suggests, and saves nothing until you press its button. Your key stays on this device, never in your notes.</p>
     ${demoSays('AI is off, because it needs the app.')}
     <label class="field">Service<select data-f="provider"${isWebDemo ? ' disabled' : ''}>${opt('', 'Off', !s.provider)}${list.map((p) => opt(p.id, p.name, p.id === s.provider)).join('')}</select></label>
     <p class="note small ai-say"></p>
@@ -995,6 +995,8 @@ async function aiCard(app) {
       <label class="field">Model for pictures<select data-f="pictureModel"></select></label>
       <div class="btn-row"><button class="btn ghost" data-a="test">Test</button><span class="note ai-test" role="status"></span></div>
       <label class="toggle"><input type="checkbox" data-f="mark"${s.mark ? ' checked' : ''}> Mark notes the AI writes with <code>by:: ai</code></label>
+      <div><label class="toggle ai-places"><input type="checkbox" data-f="places"${s.places ? ' checked' : ''}> Suggest places for quick captures</label></div>
+      <p class="note small">Adds a button to File quick captures for the ones your rules don’t cover. It shows what would be sent before anything goes. Filing by your rules never uses AI.</p>
       <details class="ai-adv"><summary>Advanced</summary>
         <label class="field">Your own wishes for Polish note<textarea data-f="polish" rows="3" placeholder="e.g. Use British spelling. Keep my abbreviations."></textarea></label>
         <p class="note small">Added after thinky’s own instructions, which stay as they are. Leave it empty for the usual behaviour.</p>
@@ -1090,6 +1092,7 @@ async function aiCard(app) {
   f('typed').onchange = () => { s = ai.setAiSettings({ textModel: f('typed').value.trim() }); $('.ai-type', card).hidden = true; fillModels(); };
   f('pictureModel').onchange = () => { s = ai.setAiSettings({ pictureModel: f('pictureModel').value }); };
   f('mark').onchange = () => { s = ai.setAiSettings({ mark: f('mark').checked }); };
+  f('places').onchange = () => { s = ai.setAiSettings({ places: f('places').checked }); };
   f('polish').onchange = () => { s = ai.setAiSettings({ extra: { ...s.extra, polish: f('polish').value.slice(0, 2000) } }); };
   $('[data-a="test"]', card).onclick = () => load(false);
   await draw();

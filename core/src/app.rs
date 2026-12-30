@@ -32,6 +32,7 @@ pub fn data_dir() -> Option<PathBuf> {
 }
 
 pub mod backup;
+pub mod captures;
 pub mod history;
 pub mod older;
 pub mod own_looks;
@@ -93,6 +94,8 @@ pub struct App {
     born: HashMap<String, u64>,
     /// The last merge of two pages (`merge_pages`), for its Undo.
     last_merge: Option<MergeUndo>,
+    /// The last "File quick captures" (captures.rs), for its Undo.
+    last_filing: Option<captures::Filing>,
     /// `.thinky/config.edn`'s stamp when the settings were read (None: no file): a rescan reads it
     /// again when it changed (`collect_changes`).
     config_stamp: Option<Stamp>,
@@ -1335,7 +1338,7 @@ impl App {
         // Opened only to read (the capture box, the check), it's never written: see write_cache.
         static OPENED: AtomicUsize = AtomicUsize::new(1);
         let opened = OPENED.fetch_add(1, Ordering::Relaxed) as u64;
-        let mut app = App { root: root.to_path_buf(), vault, files, contents, non_utf8, cache_dirty, replaced, keep_cache, born, last_merge: None, config_stamp, opened };
+        let mut app = App { root: root.to_path_buf(), vault, files, contents, non_utf8, cache_dirty, replaced, keep_cache, born, last_merge: None, last_filing: None, config_stamp, opened };
         if keep_cache && app.replaced.is_empty() {
             app.write_cache();
         }
@@ -3262,10 +3265,38 @@ fn run(state: &mut Option<App>, cmd: &str, args: &serde_json::Value) -> Result<s
             let words = crate::ai::read_chat(&setup, n("status") as u16, &s("body"))?;
             Ok(crate::ai::names_answer(&app.vault, &s("page"), &words)?)
         }
+        // Suggest places (File quick captures): what would be sent, shown first; the answer, checked
+        "ai_places_request" | "ai_places_read" => {
+            let setup: crate::ai::Setup = serde_json::from_value(args.get("setup").cloned().unwrap_or_default()).map_err(|e| e.to_string())?;
+            let list = |k: &str| serde_json::from_value::<Vec<String>>(args.get(k).cloned().unwrap_or(json!([]))).map_err(|e| e.to_string());
+            // (the pages go by all of them, so that keeping one back leaves the list he saw as it was)
+            let (ids, all) = (list("ids")?, list("all")?);
+            let words = app.captures_to_place(date("today")?, &all).into_iter().map(|c| c.1).collect::<Vec<_>>().join("\n");
+            // (the answer may name only the pages that were sent)
+            let pages = if cmd == "ai_places_read" { serde_json::from_value(args.get("pages").cloned().unwrap_or(json!([]))).map_err(|e| e.to_string())? } else { crate::ai::place_pages(&app.vault, &words) };
+            let captures = app.captures_to_place(date("today")?, &ids);
+            if cmd == "ai_places_read" {
+                let words = crate::ai::read_chat(&setup, n("status") as u16, &s("body"))?;
+                return Ok(crate::ai::places_answer(&words, &pages, &captures)?);
+            }
+            if captures.is_empty() || pages.is_empty() {
+                return Err(if pages.is_empty() { "There are no pages to suggest yet." } else { "Those captures changed since you looked." }.into());
+            }
+            let (system, user) = crate::ai::places_question(&pages, &captures);
+            Ok(json!({ "req": crate::ai::chat_request(&setup, &system, &user, 1500)?, "pages": pages, "captures": captures.into_iter().map(|c| (&ids[c.0 - 1], crate::ai::place_words(&c.1))).collect::<Vec<_>>() }))
+        }
         "backup_now" => to_value(app.backup_now(&s("kind"), &s("dest"), args.get("keep").and_then(Value::as_u64).unwrap_or(4) as usize, args.get("push").and_then(Value::as_bool).unwrap_or(true), &s("stamp"))),
         "backup_find" => Ok(json!(backup::find_in_backup(&s("kind"), std::path::Path::new(s("dest").trim()), &s("rel")))),
         "backup_restore" => Ok(json!(app.restore_from_backup(&s("kind"), &s("dest"), &s("rel"))?)),
         "set_folder_setting" => Ok(app.set_folder_setting(&s("key"), args.get("value").cloned().unwrap_or(Value::Null))?),
+        // File quick captures (app/captures.rs): the plan, filing the ticked ones, and its Undo
+        "captures" => to_value(app.captures(date("today")?)),
+        "file_captures" => {
+            let ids: Vec<String> = serde_json::from_value(args.get("ids").cloned().unwrap_or(Value::Null)).map_err(|e| e.to_string())?;
+            let places = serde_json::from_value(args.get("places").cloned().unwrap_or(json!({}))).map_err(|e| e.to_string())?;
+            to_value(app.file_captures(date("today")?, &ids, &places))
+        }
+        "undo_captures" => Ok(json!(app.undo_captures(args.get("undo").and_then(Value::as_u64).unwrap_or(0))?)),
         "undo_merge" => Ok(json!(app.undo_merge(args.get("undo").and_then(Value::as_u64).unwrap_or(0))?)),
         // a page's file (the Windows app shows it in Explorer)
         "page_file" => Ok(json!(app.page_file(&s("name"))?.display().to_string())),
