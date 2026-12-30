@@ -392,7 +392,7 @@ import fs from 'node:fs';
 }
 {
   // a small phone while typing
-  const { browser, page, errors } = await open({ viewport: { width: 320, height: 520 }, touch: true, look: 'thinky' });
+  const { browser, page, errors } = await open({ viewport: { width: 320, height: 520 }, touch: true, keyboard: false, look: 'thinky' });
   const top = () => page.evaluate(() => Math.round(document.querySelector('.sheet.day .page-title').getBoundingClientRect().top));
   const tools = () => page.evaluate(() => {
     const row = document.querySelector('#toolbar .tb-scroll'), rr = row.getBoundingClientRect();

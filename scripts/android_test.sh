@@ -165,6 +165,45 @@ PY
 fi
 
 ensure_app
+# 3c. the keyboard comes up over the page as search, the commands and a dialog open, and the page keeps its height:
+# it stuttered as it got shorter then (Dec 30; ui/dom.js keepAbove). In a note the page ends at the keyboard, its
+# toolbar above it. Then search once more with the page saying nothing (as in 0.9.0): that must show the change
+KEEPS=""; BEFORE=""; INNOTE=""
+if [ -n "$SOCK" ]; then
+  shown() { adb shell dumpsys input_method | tr -d '\r' | grep -m1 -o -E 'mInputShown=[a-z]+' | cut -d= -f2; }
+  page() { $CDP eval "$1" 2>&1 | tr -d '\r"'; }
+  rest() { page "(async () => { const a = window.leanApp; a.sbox.close(); a.outlines.forEach((o) => { o.stopEdit(); o.clearSel(); }); document.activeElement?.blur(); a.updateToolbar(); await new Promise(r => setTimeout(r, 2000)); window.scrollTo(0, 0); return innerHeight; })()"; }
+  # (things move, as on his phone: the emulator is started with Android's movements off)
+  for k in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global $k 1; done
+  sleep 1; REST=$(rest)
+  # every frame for 1.5 s after a press: the page's height, and how wide the window is by then
+  page "(() => { window.film = []; const go = () => { const t0 = performance.now(), f = []; window.film.push(f); (function next() { const w = [...document.querySelectorAll('.search-box, .modal')].find((e) => e.getClientRects().length); f.push([Math.round(performance.now() - t0), innerHeight, w ? Math.round(w.getBoundingClientRect().width) : 0]); if (performance.now() - t0 < 1500) requestAnimationFrame(next); })(); }; window.filmNow = go; addEventListener('click', go, true); return matchMedia('(prefers-reduced-motion: reduce)').matches ? 'no movement' : 'things move'; })()" | tee -a $OUT/log.txt
+  heights() { page "(() => { const f = window.film.splice(0).filter((x) => x.length > 1); return [...new Set(f.flatMap((x) => x.map((y) => y[1])))].join(' '); })()"; }
+  frames() { page "window.film.map((f) => f.length + ' frames, the longest wait ' + Math.max(...f.slice(1).map((x, i) => x[0] - f[i][0])) + ' ms: ' + f.map((x) => x.join('/')).join(' ')).join(' | ')"; }
+  adb shell screenrecord --time-limit 180 /sdcard/keyboard.mp4 & RECORD=$!
+  run python3 scripts/ui_tap.py "search" --exact; sleep 2
+  KEEPS="search $(shown)"; shot 05c-search-keyboard; log "search opens (ms/page height/window width): $(frames)"; page "window.filmNow(); window.leanApp.sbox.close(); 1" >/dev/null; sleep 2
+  KEEPS="$KEEPS $(heights)"; log "keyboard after search is closed: $(shown)"
+  run python3 scripts/ui_tap.py "menu" --exact; sleep 1.5; page "window.film.length = 0" >/dev/null
+  run python3 scripts/ui_tap.py "commands"; sleep 2
+  KEEPS="$KEEPS, commands $(shown)"; shot 05d-commands-keyboard; log "the commands open: $(frames)"; page "window.filmNow(); window.leanApp.sbox.close(); 1" >/dev/null; sleep 2
+  KEEPS="$KEEPS $(heights)"
+  page "window.filmNow(); import('./popups.js').then((m) => { m.promptBox({ title: 'Rename', value: 'x' }); window.LeanAndroid.showKeyboard(); })" >/dev/null; sleep 2
+  KEEPS="$KEEPS, dialog $(shown)"; shot 05e-dialog-keyboard; log "a dialog opens: $(frames)"; page "window.filmNow(); document.querySelector('.modal [data-v=\"0\"]').click(); 1" >/dev/null; sleep 2
+  KEEPS="$KEEPS $(heights)"
+  log "keyboard shown, and the page's heights as each opened and closed (at rest $REST): $KEEPS"
+  rest >/dev/null; run python3 scripts/ui_tap.py "cold-proving"; sleep 2; shot 05f-note-keyboard
+  INNOTE="$(shown) $(page "innerHeight + ' ' + Math.round(document.querySelector('#toolbar').getBoundingClientRect().bottom)")"
+  log "a note is written in (keyboard, the page's height, where its toolbar ends): $INNOTE"
+  rest >/dev/null; page "window.film.length = 0; window.LeanKeyboard = { over() {} }; 1" >/dev/null
+  run python3 scripts/ui_tap.py "search" --exact; sleep 2; log "search opens, the page saying nothing: $(frames)"; BEFORE=$(heights)
+  log "the page's heights then: $BEFORE"
+  adb shell pkill -INT screenrecord; wait $RECORD; adb pull /sdcard/keyboard.mp4 $OUT/keyboard.mp4 >/dev/null 2>&1
+  for k in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global $k 0; done
+  run $CDP eval "location.reload(); 1"; sleep 6
+fi
+
+ensure_app
 # 4. a page with linked references, in another look
 if [ -n "$SOCK" ]; then
   run $CDP eval "(async () => { const a = window.leanApp; a.setSkin('calm'); a.go('page', 'Sourdough Bread'); await new Promise(r => setTimeout(r, 2000)); return { title: document.querySelector('h1.page-title')?.textContent, refs: document.querySelectorAll('.refgrp').length, blocks: document.querySelectorAll('.outline .blk').length }; })()"
@@ -552,6 +591,9 @@ run bash -c "grep -E 'Process $PKG|has died|Killing [0-9]+:$PKG|Force finishing|
 # 15. results, one line each, so a run where something didn't work can't look fine
 FAILED=0
 result() { if eval "$2" >/dev/null 2>&1; then log "PASS $1"; else log "FAIL $1"; FAILED=1; fi; }
+result "the keyboard comes over search, the commands and a dialog, and the page keeps its height" "[ -n '$REST' ] && [ '$KEEPS' = 'search true $REST, commands true $REST, dialog true $REST' ]"
+result "a note is written in: the page ends at the keyboard, its toolbar above it" "( set -- $INNOTE; [ \"\$1\" = true ] && [ \"\$2\" -lt '$REST' ] && [ \"\$3\" -le \"\$2\" ] )"
+result "(and this test sees the page get shorter where nothing is said, as in 0.9.0)" "[ \"\$(echo '$BEFORE' | wc -w)\" -gt 1 ]"
 dev() { adb shell "cat '$1'" 2>/dev/null | tr -d '\r'; }
 result "the app kept running (never had to be started again)" "! grep -q 'the app was not running' $OUT/log.txt"
 result "the app didn't crash" "! adb logcat -b crash -d | grep -q '$PKG'"

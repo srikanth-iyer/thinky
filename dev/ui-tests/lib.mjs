@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { keyboard, watch, TALL } from './keyboard.mjs';
 // Playwright (the test browser), for every test: they import `chromium` from here. The folder named in
 // PLAYWRIGHT if that is set, else the one npm finds from this folder (`npm install --no-save
 // playwright@1.63.0` in the project), else GitHub's (/opt/npm-tools, where build.yml puts it).
@@ -44,9 +45,16 @@ export async function open(opts = {}) {
   const ctx = await browser.newContext({ viewport: opts.viewport || { width: 1280, height: 900 }, hasTouch: !!opts.touch, isMobile: !!opts.touch });
   await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: BASE });
   const page = await ctx.newPage();
+  // (a phone's keyboard comes up, and the page gets shorter; keyboard: false for a test that sets the height itself)
+  let keys = null;
+  if (opts.touch && opts.keyboard !== false) {
+    keys = keyboard({ tall: () => page.viewportSize().height + (keys?.cut ?? 0), later: setTimeout, shorter: (px) => { const { width, height } = page.viewportSize(); page.setViewportSize({ width, height: height + (px ? -px : TALL) }).catch(() => {}); } });
+    await page.exposeBinding('keysTell', (_, json) => keys.told(json));
+    await page.addInitScript(watch('keysTell'));
+  }
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('console', (m) => { if (m.type() === 'error' && !/cancel a touchstart/.test(m.text())) errors.push(m.text()); }); // (Playwright's own tap says that when the keyboard moves the page under it; thinky never cancels one)
   // the dev server sends the app's Content-Security-Policy; report anything it blocks
   await page.addInitScript(() => document.addEventListener('securitypolicyviolation', (e) => console.error('CSP blocked ' + e.violatedDirective + ' ' + e.blockedURI)));
   let t0 = Date.now();
@@ -57,7 +65,7 @@ export async function open(opts = {}) {
   await page.evaluate(([p, l]) => { localStorage.clear(); localStorage.setItem('vault', JSON.stringify(p)); if (l) localStorage.setItem('skin', JSON.stringify(l)); }, [VAULT, opts.look === undefined ? 'calm' : opts.look]);
   await page.goto(BASE + '/?t=' + Date.now() + '#/journals');
   await page.waitForSelector('.sheet .outline');
-  return { browser, page, errors };
+  return { browser, page, errors, keys };
 }
 /** Every look's id, as the app lists them (app.js SKINS), so tests never keep a copy of the list. */
 export const lookIds = (page) => page.evaluate(async () => (await import('/app.js')).SKINS.map((s) => s.id));

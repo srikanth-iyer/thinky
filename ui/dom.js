@@ -270,6 +270,29 @@ export function eatThisClick() {
   document.addEventListener('pointerup', stop, { capture: true, once: true });
   setTimeout(() => document.removeEventListener('click', eat, true), 1500); // (whatever happens)
 }
+/** Android: a phone's keyboard makes the page shorter, in one step, and it did so while search or a dialog was still opening:
+ *  the opening stuttered (he saw it, Dec 30). While a box to write in there has the focus and all of its window stays above the
+ *  keyboard, nothing has to move: Android is told how far down the window can reach, and lets the keyboard lie over the page
+ *  behind (MainActivity.kt `keepTo`). Told as it takes the focus: that is before Android knows of the keyboard. */
+export function keepAbove() {
+  if (!window.LeanKeyboard) return;
+  window.LeanKeyboard.over(0); // (the page may have been loaded again)
+  let win = null, said = 0, late = 0;
+  const say = () => {
+    const list = /** @type {HTMLElement} */ (win?.querySelector('.results, .pp-list')); // (it may still grow to its full height)
+    const y = win?.isConnected ? win.offsetTop + win.offsetHeight + (list ? Math.max(0, parseFloat(getComputedStyle(list).maxHeight) - list.offsetHeight || 0) : 0) : 0; // (not its place on the screen: it is still small)
+    if (y !== said) window.LeanKeyboard.over(Math.ceil((said = y) * devicePixelRatio));
+  };
+  const now = (el) => { clearTimeout(late); if (el !== win) { grows.disconnect(); win = el; if (el) grows.observe(el); } say(); };
+  const grows = new ResizeObserver(() => { if (win?.offsetHeight) say(); else later(); }); // (closed: the keyboard is still there for a moment)
+  const later = () => { clearTimeout(late); late = setTimeout(() => now(null), 500); }; // (once the keyboard is gone, or it would push the page up as it goes)
+  document.addEventListener('focusin', (e) => {
+    const el = /** @type {HTMLElement} */ (e.target), w = el.closest('.modal, .search-box');
+    if (w || el.matches('input, textarea')) now(w); else later(); // (a note, say: its toolbar belongs above the keyboard at once)
+  });
+  document.addEventListener('focusout', (e) => { if (!e.relatedTarget) later(); });
+  addEventListener('resize', () => { said = NaN; say(); }); // (the phone was turned: Android looks again)
+}
 /** Where in el's box the spot r (a rectangle on screen) is. */
 export const spotIn = (el, r) => { const b = el.getBoundingClientRect(); return { x: r.left - b.left, y: r.top - b.top, w: r.width || 1, h: r.height || 1 }; };
 

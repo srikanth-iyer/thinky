@@ -4,13 +4,15 @@
 // (It needs Playwright's "headless shell", which lets a test draw the frames: --enable-begin-frame-control.)
 import zlib from 'node:zlib';
 import { chromium, failures, BASE, VAULT } from './lib.mjs';
+import { keyboard, watch } from './keyboard.mjs';
 
 export const FRAME = 17, STALLED = 3; // (STALLED: what the process ends with when the browser stops drawing)
 /** Wednesday, June 17, 2026, 3 in the afternoon: the day every film is set on. */
 export const DAY = Date.UTC(2026, 5, 17, 15) / 1000;
 
-/** A PNG's pixels (8 bits a channel, no interlacing: what the test browser makes): { w, h, n: bytes a pixel, px }. */
-export function pixels(png) {
+/** A PNG's pixels (8 bits a channel, no interlacing: what the test browser makes): { w, h, n: bytes a pixel, px, low: where the page ends }.
+ *  tall: how tall the screen is (below the page, where a phone's keyboard is, it is grey). */
+export function pixels(png, tall = 0) {
   const w = png.readUInt32BE(16), h = png.readUInt32BE(20), n = png[25] === 6 ? 4 : 3, data = [];
   for (let at = 8; at < png.length;) { const len = png.readUInt32BE(at); if (png.toString('latin1', at + 4, at + 8) === 'IDAT') data.push(png.subarray(at + 8, at + 8 + len)); at += len + 12; }
   const raw = zlib.inflateSync(Buffer.concat(data)), row = w * n, px = Buffer.allocUnsafe(row * h);
@@ -27,7 +29,7 @@ export function pixels(png) {
       px[to + x] += d;
     }
   }
-  return { w, h, n, px };
+  return h < tall ? { w, h: tall, n, px: Buffer.concat([px, Buffer.alloc(row * (tall - h), 128)]), low: h } : { w, h, n, px, low: h };
 }
 
 /** A picture's pixels as a PNG file. */
@@ -48,12 +50,13 @@ export async function studio() {
     const { browserContextId } = await root.send('Target.createBrowserContext');
     const { targetId } = await root.send('Target.createTarget', { url: 'about:blank', browserContextId, enableBeginFrameControl: true });
     const { sessionId } = await root.send('Target.attachToTarget', { targetId, flatten: false });
-    const waiting = new Map(), errors = []; let id = 0, spent = null;
+    const waiting = new Map(), errors = []; let id = 0, spent = null, keys = null; const soon = []; // (soon: what the keyboard does next, and when on the page's clock)
     const hear = (m) => {
       if (m.sessionId !== sessionId) return;
       const d = JSON.parse(m.message);
       if (d.id) { const [ok, no] = waiting.get(d.id); waiting.delete(d.id); if (d.error) no(new Error(d.error.message)); else ok(d.result); }
       else if (d.method === 'Emulation.virtualTimeBudgetExpired') spent?.();
+      else if (d.method === 'Runtime.bindingCalled') keys.told(d.params.payload);
       else if (d.method === 'Runtime.exceptionThrown') errors.push(d.params.exceptionDetails.exception?.description ?? d.params.exceptionDetails.text);
       else if (d.method === 'Runtime.consoleAPICalled' && d.params.type === 'error') errors.push(d.params.args.map((a) => a.value ?? a.description).join(' '));
     };
@@ -70,8 +73,14 @@ export async function studio() {
     };
     const send = (method, params = {}) => new Promise((ok, no) => { if (!/VirtualTime|beginFrame/.test(method)) last = `${method} ${JSON.stringify(params).slice(0, 120)}`; waiting.set(++id, [ok, no]); root.send('Target.sendMessageToTarget', { sessionId, message: JSON.stringify({ id, method, params }) }).catch(no); });
     await send('Page.enable'); await send('Runtime.enable');
-    await send('Emulation.setDeviceMetricsOverride', { ...(phone ? { width: 390, height: 844 } : { width: 1180, height: 720 }), deviceScaleFactor: 1, mobile: phone });
-    if (phone) await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
+    const [width, height] = phone ? [390, 844] : [1180, 720], sized = (cut) => send('Emulation.setDeviceMetricsOverride', { width, height: height - cut, deviceScaleFactor: 1, mobile: phone });
+    await sized(0);
+    if (phone) {
+      await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
+      keys = keyboard({ tall: () => height, later: (f, ms) => soon.push([now + ms, f]), shorter: sized });
+      await send('Runtime.addBinding', { name: 'keysTell' });
+      await send('Page.addScriptToEvaluateOnNewDocument', { source: watch('keysTell') });
+    }
     await send('Emulation.setTimezoneOverride', { timezoneId: 'UTC' });
     await send('Emulation.setFocusEmulationEnabled', { enabled: true });
     // what the page asks its server for comes back 48 ms later on the page's clock, however long it really took (the clock waits for it)
@@ -79,6 +88,7 @@ export async function studio() {
     let now = (await send('Emulation.setVirtualTimePolicy', { policy: 'pause', initialVirtualTime: DAY })).virtualTimeTicksBase;
     /** One frame later (or ms): its picture, if asked. */
     const step = async (shot = false, ms = FRAME) => {
+      while (soon.length && soon[0][0] <= now) soon.shift()[1]();
       const late = setTimeout(stopped, 20000);
       const done = new Promise((ok) => { spent = ok; });
       await send('Emulation.setVirtualTimePolicy', { policy: 'pauseIfNetworkFetchesPending', budget: ms, maxVirtualTimeTaskStarvationCount: 1000 });
@@ -108,7 +118,7 @@ export async function studio() {
     await ev(() => { for (const f of document.fonts) f.load(); });
     for (let k = 0; !await ev(() => [...document.fonts].every((f) => f.status === 'loaded')); k++) { if (k > 300) throw new Error('the letters never came'); await step(); }
     const close = async () => { root.off('Target.receivedMessageFromTarget', hear); await root.send('Target.disposeBrowserContext', { browserContextId }); };
-    return { send, step, run, ev, errors, close, phone, look };
+    return { send, step, run, ev, errors, close, phone, look, tall: height };
   }
   return { open, close: () => browser.close() };
 }

@@ -219,7 +219,7 @@ await browser.close();
 
 // -------------------------------------------------------------------------------------------------
 console.log('phone: the ⋯ menu, the calendar, the search box');
-({ browser, page, errors } = await open({ look: 'thinky', viewport: { width: 390, height: 844 }, touch: true }));
+({ browser, page, errors } = await open({ look: 'thinky', viewport: { width: 390, height: 844 }, touch: true, keyboard: false }));
 await go(page, '#/page/' + encodeURIComponent('Pickles in brine'));
 await sleep(600);
 const more = page.locator('.title-row [data-a="more"]');

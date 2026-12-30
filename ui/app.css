@@ -1860,7 +1860,7 @@ body.fav-dragging, body.fav-dragging * { cursor: grabbing !important; }
 .note-menu > .pop-head { position: sticky; top: 0; z-index: 1; background: var(--pop-head-bg); box-shadow: 0 -4px 0 var(--pop-head-bg); }
 .note-menu > .pop-head .pop-hic { top: -4px; left: -4px; } /* (the head is inside the menu's 4px edge: its dot lands on the note's) */
 .note-menu.from-right > .pop-head .pop-hic { left: auto; right: -4px; }
-.note-menu .pop-head .nm-find { flex: 1; width: auto; margin: 2px 0 2px calc(var(--ib-w) - 2px); }
+.note-menu .pop-head .nm-find { flex: 1; width: auto; min-width: 0; margin: 2px 0 2px calc(var(--ib-w) - 2px); }
 .note-menu.from-right .pop-head .nm-find { margin: 2px calc(var(--ib-w) - 2px) 2px 0; }
 /* (Build 62, a phone) the small button beside the filter that opens the colours and headings: the note's
    colour as a dot (a ring when it has none) and an H; pressed, the panel slides open under the filter */
@@ -1877,7 +1877,7 @@ body.fav-dragging, body.fav-dragging * { cursor: grabbing !important; }
 .note-menu .nm-findrow .nm-style-btn { margin: 4px 0 4px 4px; }
 .note-menu .nm-findrow .nm-find { margin-left: 6px; }
 .note-menu > .nm-findrow { display: flex; align-items: center; } /* (no head: placed apart from its dot) */
-.note-menu > .nm-findrow .nm-find { flex: 1; width: auto; }
+.note-menu > .nm-findrow .nm-find { flex: 1; width: auto; min-width: 0; }
 .note-menu .nm-find::placeholder { color: var(--ink-faint); }
 .note-menu .nm-find:focus { outline: 2px solid var(--accent-tint); border-color: var(--accent); }
 /* while a list shows in the menu's place: the menu keeps its height and the list scrolls inside it */

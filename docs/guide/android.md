@@ -83,6 +83,10 @@ and MAIN matches the launcher filter, so `am start` can send it too); Add note g
 MainActivity keeps the pick until the page takes it (`LeanAndroid.takeShortcut()` in `App.openShortcut`,
 called at the end of `start()`, or from `onNewIntent` via evaluateJavascript); `LeanAndroid.showKeyboard()`
 brings up the keyboard for the search box (WebView focus() alone doesn't without a tap).
+The keyboard and the page's height (0.9.1; he saw search stutter as it opened, Dec 30): the page gets shorter by the
+keyboard, in one step, except while search, the commands or a dialog is written in and all of it stays above the
+keyboard. Then the page keeps its size and the keyboard lies over it: the page says how far down it needs
+(ui/dom.js `keepAbove`, `LeanKeyboard.over(px)`; 0 half a second after the focus is gone), MainActivity.kt's `keepTo` obeys.
 One-click update: `LeanAndroid.update(tag)` (Android 8+: first opens "Install unknown apps" for the app
 and carries on in `onResume` once allowed) downloads build N's `thinky-apk.sig` (since the outside review's
 item 3, Nov 21, 2026; none = refused, nothing downloaded) and `thinky.apk` into

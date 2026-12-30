@@ -67,6 +67,10 @@ class MainActivity : TauriActivity() {
   /** What a shortcut on the app icon asked for, kept until the page takes it (LeanAndroid.takeShortcut). */
   private val shortcut = AtomicReference<String?>(null)
   private var keyboardWanted = false
+  /** How far down the page (px from its top) the keyboard may not come: the page says so while search or a
+   *  dialog is written in (ui/dom.js `keepAbove`). 0: it may cover nothing. The tests act this out: keyboard.mjs. */
+  private var keepTo = 0
+  private var shortened = false // the page is shorter now, by the keyboard: it stays so until that goes
 
   override fun onCreate(savedInstanceState: Bundle?) {
     __EDGE__
@@ -76,7 +80,11 @@ class MainActivity : TauriActivity() {
     ViewCompat.setOnApplyWindowInsetsListener(content) { v, insets ->
       val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
       val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
-      v.setPadding(bars.left, bars.top, bars.right, maxOf(bars.bottom, ime.bottom))
+      // the page gets shorter by the keyboard, unless what it needs stays above it (keepTo): then the keyboard
+      // just lies over the rest, as a page that changes size makes its movements stutter (Dec 30, 2026)
+      val up = ime.bottom > bars.bottom
+      shortened = up && (shortened || keepTo <= 0 || bars.top + keepTo > v.height - ime.bottom)
+      v.setPadding(bars.left, bars.top, bars.right, if (shortened) ime.bottom else bars.bottom)
       WindowInsetsCompat.CONSUMED
     }
     // No automatic jump to Android's settings: the app explains why it needs access and offers a button.
@@ -440,6 +448,16 @@ class MainActivity : TauriActivity() {
     // white or dark flash between Android's splash and the drawing (he asked, Oct 30)
     webView.setBackgroundColor(0xFFF4EEE3.toInt())
     webView.addJavascriptInterface(Bridge(), "LeanAndroid")
+    webView.addJavascriptInterface(Keyboard(), "LeanKeyboard")
+  }
+
+  inner class Keyboard {
+    @JavascriptInterface fun over(y: Int) {
+      runOnUiThread {
+        keepTo = y
+        ViewCompat.requestApplyInsets(findViewById(android.R.id.content))
+      }
+    }
   }
 
   inner class Bridge {

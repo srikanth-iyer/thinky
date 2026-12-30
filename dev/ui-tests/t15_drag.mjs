@@ -23,7 +23,8 @@ write('pages/Drops.md', '- first note\n- second note\n');
 const SB = read('pages/Sourdough Bread.md');
 
 let { browser, page, errors } = await open({ viewport: { width: 1280, height: 1400 } });
-const settle = () => sleep(1400); // (saving waits 0.8 s)
+// (saving waits 0.8 s; a slow machine's saves take longer: until nothing is being saved or moved any more, 15 s at most)
+const settle = async () => { await sleep(1400); await page.waitForFunction(() => { const a = /** @type {any} */ (window).leanApp; return !a.moving && a.outlines.every((o) => o.conflict || (!o.saving && !(o.dirty && !o.saveError))); }, null, { timeout: 15000 }).catch(() => {}); };
 const row = (t, scope = '') => page.locator(`${scope} .outline .blk`, { has: page.locator(':scope > .bc', { hasText: t instanceof RegExp ? t : new RegExp('^' + t + '$') }) }).first();
 const dot = (t, scope) => row(t, scope).locator(':scope > .bul');
 const toast = () => page.evaluate(() => { const t = document.querySelector('#toast'); return t && !t.hidden ? t.textContent : ''; });

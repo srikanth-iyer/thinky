@@ -271,6 +271,35 @@ check(await page.locator('#side [data-a="commands"]').isHidden(), 'no “Command
 allErrors.push(...errors);
 await browser.close();
 
+console.log('a phone’s keyboard (acted out: keyboard.mjs) comes and goes with search, the commands and a dialog, and the page stays as it is (he saw the opening stutter, Dec 30)');
+let keys;
+({ browser, page, errors, keys } = await open({ viewport: { width: 390, height: 844 }, touch: true }));
+await page.evaluate(() => { const w = /** @type {any} */ (window); w.tall = []; addEventListener('resize', () => w.tall.push(innerHeight)); });
+/** How tall the page became while `press` opened a box to write in and Escape closed it. */
+const heights = async (press) => {
+  await press(); await sleep(700); const up = keys.up;
+  await page.keyboard.press('Escape'); await sleep(900);
+  return `${up ? 'keyboard' : 'none'} ${await page.evaluate(() => /** @type {any} */ (window).tall.splice(0).join())}`.trim();
+};
+const app = (f) => () => page.evaluate(`leanApp.${f}()`), rename = () => page.evaluate(async () => { const { promptBox } = await import(/** @type {any} */ ('./popups.js')); promptBox({ title: 'Rename', value: 'x' }); });
+for (const [what, press] of /** @type {[string, () => Promise<any>][]} */ ([['search', () => page.tap('#topbar [data-a="search"]')], ['the commands', app('openCommands')], ['a dialog', rename]])) {
+  const h = await heights(press); check(h === 'keyboard', `${what}: the keyboard comes and the page keeps its height`, h);
+}
+await app('openSearch')(); await sleep(700); await page.keyboard.type('bread'); await sleep(900);
+const bottom = await page.evaluate(() => document.querySelector('.search-box').getBoundingClientRect().bottom);
+check(keys.up && !keys.cut && bottom <= 544, 'all that search finds is above the keyboard', `${bottom}`);
+await page.keyboard.press('Escape'); await sleep(900);
+await page.locator('.blk > .bc').first().click(); await sleep(400);
+check(keys.up && keys.cut === 300 && await page.evaluate(() => document.querySelector('#toolbar').getBoundingClientRect().bottom) <= 544, 'a note is written in: the page ends at the keyboard, its toolbar above it', `${keys.up} ${keys.cut}`);
+await app('openSearch')(); await sleep(700);
+check(keys.cut === 300, 'search opened from there: the page stays short, as the keyboard stays');
+await page.keyboard.press('Escape'); await sleep(900); await page.evaluate(() => /** @type {HTMLElement} */ (document.activeElement).blur()); await sleep(900);
+await page.setViewportSize({ width: 740, height: 390 }); await sleep(300); await page.evaluate(() => /** @type {any} */ (window).tall.splice(0));
+const side = await heights(app('openSearch'));
+check(side === 'keyboard 90,390', 'the phone on its side: no room above the keyboard, so the page ends there as before', side);
+allErrors.push(...errors);
+await browser.close();
+
 check(allErrors.length === 0, 'no script errors', allErrors.join('\n'));
 if (allErrors.length) console.log('script errors:', allErrors);
 if (failures()) { console.log(`${failures()} FAILED`); process.exit(1); }

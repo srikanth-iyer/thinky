@@ -25,8 +25,8 @@
 // what is there at once in a wrong colour and then turns right (a row as search goes from over it, too), one that isn't in a menu and
 // is far out of place in its last two frames, near an edge, a pulse so faint that a square changes by 5 of 255 or less, a flash of the
 // page by less than 20 of 255 as another page comes, one of 1 or 2 frames after all came to rest, the colours of a row while others
-// pass over it, a note that jumps by 8 px or less as it is let go or is a wrong colour just then, the star that says a page is saved, dropped frames, a real phone's or graphics card's own drawing, the phone's
-// keyboard, anything later than 0.9 s after all came to rest, and screens and actions not in sweep(). (Next, if it is to do more: Settings' other tabs, the page's own menu.)
+// pass over it, a note that jumps by 8 px or less as it is let go or is a wrong colour just then, the star that says a page is saved, dropped frames, a real phone's or graphics card's own drawing (its
+// keyboard is acted out, keyboard.mjs: the page gets shorter, but no keyboard is drawn), anything later than 0.9 s after all came to rest, and screens and actions not in sweep(). (Next, if it is to do more: Settings' other tabs, the page's own menu.)
 // t53_sweep_phone, _phone2, _laptop and _laptop2 run it (the 2s: the looks the others leave), 3 to 4 minutes each.
 //   A look was changed on purpose: SWEEP=thatlook SWEEP_APPROVE=1 dev/ui-tests/run.sh t53_sweep_{phone,phone2,laptop,laptop2} makes its
 //   pictures again (full size in $UI_TEST_DIR/shots). Look at the full-size ones and have them reviewed. (He approved them all on Dec 28, and asked not to be asked about each.)
@@ -57,7 +57,8 @@ function notes(vault) {
 
 // ---- what is on the screen in one frame (runs in the page)
 const look = () => {
-  const w = /** @type {any} */ (window), out = [], same = {}, W = innerWidth, H = innerHeight;
+  const w = /** @type {any} */ (window), out = [], same = {}, W = innerWidth, H = w.tall ??= innerHeight; // (H: with what is under a phone's keyboard)
+
   w.ids ??= new WeakMap(); w.nextId ??= 1;
   const kids = new Set(), left = (b) => b.querySelector('.bul').getBoundingClientRect().left; // (the notes under the one whose arrow was pressed: further in than it, down to the next that isn't)
   const above = w.pressed?.matches('.blk > .fold') ? [...document.querySelectorAll('.blk')].find((b) => b.textContent === w.pressed.parentElement.textContent) : null; // (it is drawn anew as it folds)
@@ -84,7 +85,7 @@ const look = () => {
     let name = `${el.closest('.pop, #ac, .search-box, #findbar') ? 'menu ' : el.closest('.pins') ? 'pinned ' : el.closest('#topbar, #histbar') ? 'bar ' : el.closest('#recent') ? 'recent ' : ''}${dot ? 'dot' : el.tagName.toLowerCase()} “${text || w.ids.get(el)}”`;
     same[name] = (same[name] ?? 0) + 1; if (same[name] > 1) name += ` (${same[name]})`;
     const shown = getComputedStyle(el).visibility === 'hidden' ? 0 : solid(el);
-    const clear = !(row && rows.some(([e, o]) => e !== row && r.bottom > o.top + 3 && r.top < o.bottom - 3 && r.right > o.left && r.x < o.right)) && !(drawer && el.closest('#topbar')) && r.x >= 0 && r.y >= 0 && r.right <= W && r.bottom <= H && !over.some(([e, o]) => !e.contains(el) && !(e.closest('.lq') && el.closest('.pop, .search-box')) && r.right > o.left - 16 && r.x < o.right + 16 && r.bottom > o.top - 16 && r.y < o.bottom + 16)
+    const clear = !(row && rows.some(([e, o]) => e !== row && r.bottom > o.top + 3 && r.top < o.bottom - 3 && r.right > o.left && r.x < o.right)) && !(drawer && el.closest('#topbar')) && r.x >= 0 && r.y >= 0 && r.right <= W && r.bottom <= innerHeight && !over.some(([e, o]) => !e.contains(el) && !(e.closest('.lq') && el.closest('.pop, .search-box')) && r.right > o.left - 16 && r.x < o.right + 16 && r.bottom > o.top - 16 && r.y < o.bottom + 16)
       && [r.y + 1, r.bottom - 1].every((y) => { const top = document.elementFromPoint(r.x + r.width / 2, y); return !!top && (el.contains(top) || (top.contains(el) && top.clientHeight < 80)); }); // (80: its own button or row, not the page behind it where it is cut off)
     let c = r; // (where its colour is looked at: a row is as wide as the page, its words aren't)
     if (words) { const g = document.createRange(); g.selectNodeContents(el); const box = el.querySelector(':scope > .todo'); if (box) g.setStartAfter(box); const t = g.getBoundingClientRect(); if (t.width > 2 && t.height > 2 && t.width < r.width) c = t; }
@@ -134,8 +135,8 @@ const differ = (p, q, by = 4) => {
 
 /** How much of the screen changes from one picture to the next, in squares: one that changes by 32 of 255 or more is a whole one. */
 const changed = (p, q) => {
-  const a = squares(p), b = squares(q); let sum = 0;
-  for (let k = 0; k < a.w * a.h; k++) { const d = apart(a, k, b, k); if (d > 1) sum += Math.min(32, d) / 32; }
+  const a = squares(p), b = squares(q); let sum = 0; // (not where a phone's keyboard comes or goes: that part isn't thinky's)
+  for (let k = 0; k < a.w * Math.floor(Math.min(p.low, q.low) / 8); k++) { const d = apart(a, k, b, k); if (d > 1) sum += Math.min(32, d) / 32; }
   return Math.round(sum);
 };
 
@@ -173,7 +174,8 @@ function faults(frames, { dims, swaps, settles, again, scrolls, glass, page, atO
         const v = e.map((r) => r[side]), step = v.slice(1).map((n, i) => n - v[i]);
         step.forEach((s, i) => { // (before the film and after it, and before it is there: still. Off the screen: not known. The step that undoes this one doesn't make it any smoother)
           const near = Math.max(...[i - 2, i - 1, i + 1, i + 2].map((k) => (k in step ? (Math.abs(step[k] + s) < 1 ? 0 : Math.abs(step[k])) : (k < 0 ? (!i || again) && from && came(e[0], s, step[1], side) : from + e.length < frames.length && goes(e.at(-1), s, side)) ? Infinity : 0)));
-          if (Math.abs(s) > 3 + 2.2 * near && !(typed && side === 'y' && Math.abs(Math.abs(s) - line) < 2)) out.push([`jumps: ${name}, ${Math.round(s)} px ${side === 'x' ? 'sideways' : 'down'} in one frame`, from + i + 1]);
+          const keys = frames[from + i + 1].low - frames[from + i].low; // (what stands on the page's lower edge goes up and down with the keyboard)
+          if (Math.abs(s) > 3 + 2.2 * near && !(keys && side === 'y' && Math.abs(s - keys) < 2) && !(typed && side === 'y' && Math.abs(Math.abs(s) - line) < 2)) out.push([`jumps: ${name}, ${Math.round(s)} px ${side === 'x' ? 'sideways' : 'down'} in one frame`, from + i + 1]);
         });
         const stop = step.findIndex((s, i) => Math.abs(s) > 3 && [1, 2, 3].every((k) => Math.abs(step[i + k]) < .3) && Math.abs(step.slice(i + 1).find((n) => Math.abs(n) >= .3)) > 3);
         if (stop >= 0 && !again && !typed) out.push([`jumps: ${name} stops half way, and goes on`, from + stop + 1]);
@@ -338,11 +340,11 @@ async function sweep(st, id) {
       const same = shots.length && shot.equals(shots.at(-1));
       shots.push(shot);
       if (same) { still++; frames.push({ ...frames.at(-1), changed: 0, torn: 0 }); if (frames.length > 2) frames.at(-2).px = null; return; }
-      const last = px; px = pixels(shot);
+      const last = px; px = pixels(shot, p.tall);
       if (quiet && !differ(quiet, px, 2)) still++; else { still = 0; quiet = px; }
       const under = phone && glass ? 64 : 0; // (a glass look's bar is glass as soon as notes go under it)
       const { things, edge, left, top, scroll } = await p.ev(() => /** @type {any} */ (window).seen), x0 = phone ? 0 : left + 10;
-      frames.push({ px, h: px.h, beside: how.dims && mean(px, px.w * .8, px.h * .6, px.w, px.h * .85), shows: edge, changed: last ? changed(last, px) : 0, torn: how.scrolls && last ? torn(last, px, scroll - frames.at(-1).scroll, x0, Math.max(top, frames.at(-1).top) + 24, px.h - 72) : 0, top, scroll, things: new Map(things.map(([n, x, y, w, h, shown, clear, out, pressed, kid, held, ...c]) => [n, { x, y, w, h, shown, out, pressed, kid, held, colour: clear ? mean(px, ...c) : null, size: (c[2] - c[0]) * (c[3] - c[1]), spot: kid ? mean(px, x, y, x + w, y + h) : null }])).set('the whole screen', { x: 0, y: 0, w: px.w, h: px.h, shown: 1, colour: mean(px, 0, 0, px.w, px.h) }), edge: how.scrolls ? Array.from({ length: 24 }, (_, k) => mean(px, x0, k * 8 + under, x0 + 6, k * 8 + 8 + under)) : null });
+      frames.push({ px, h: px.h, low: px.low, beside: how.dims && mean(px, px.w * .8, px.h * .6, px.w, px.h * .85), shows: edge, changed: last ? changed(last, px) : 0, torn: how.scrolls && last ? torn(last, px, scroll - frames.at(-1).scroll, x0, Math.max(top, frames.at(-1).top) + 24, px.h - 72) : 0, top, scroll, things: new Map(things.map(([n, x, y, w, h, shown, clear, out, pressed, kid, held, ...c]) => [n, { x, y, w, h, shown, out, pressed, kid, held, colour: clear ? mean(px, ...c) : null, size: (c[2] - c[0]) * (c[3] - c[1]), spot: kid ? mean(px, x, y, x + w, y + h) : null }])).set('the whole screen', { x: 0, y: 0, w: px.w, h: px.h, shown: 1, colour: mean(px, 0, 0, px.w, px.h) }), edge: how.scrolls ? Array.from({ length: 24 }, (_, k) => mean(px, x0, k * 8 + under, x0 + 6, k * 8 + 8 + under)) : null });
       if (frames.length > 2) frames.at(-2).px = null; // (only the first and the last are kept)
     };
     const filming = (on) => p.ev((on) => { /** @type {any} */ (window).filming = on; }, on);
@@ -354,7 +356,7 @@ async function sweep(st, id) {
     if (still < 24) bad.push(['left: it never comes to rest', frames.length - 1]);
     else { // (half a second later it is still so: what stays for a while and then goes isn't rest)
       for (let k = 0, was = shots.at(-1), shot; k < 10; k++, was = shot) {
-        shot = await p.step(true, 51); const d = shot.equals(was) ? '' : differ(px, pixels(shot));
+        shot = await p.step(true, 51); const d = shot.equals(was) ? '' : differ(px, pixels(shot, p.tall));
         if (d) { bad.push([`left: it was at rest, and changes again: ${d}`, frames.length - 1]); break; }
       }
     }
@@ -374,7 +376,7 @@ async function sweep(st, id) {
     if (how.picture) screens.push([how.picture, a.last]);
     if (how.hand) await p.run(how.later); // (what it says is gone)
     const b = await film(what + ', back', shut, { ...how, each: how.eachBack ?? how.each });
-    if (how.later) { await p.run(how.later); b.shots.push(await p.step(true)); b.last = pixels(b.shots.at(-1)); }
+    if (how.later) { await p.run(how.later); b.shots.push(await p.step(true)); b.last = pixels(b.shots.at(-1), p.tall); }
     if (how.moves && !differ(a.first, a.last)) told(what + ' at all', [['unlike: nothing moved', 0]], a.shots);
     const d = differ(a.first, b.last);
     told(what + ', and all as it was', d ? [[`left: ${d}`, b.shots.length - 1]] : [], b.shots, a.shots[0]);
@@ -389,15 +391,15 @@ async function sweep(st, id) {
     t.dispatchEvent(e);
   }, x + by * i, i, y, q) : null);
 
-  const arrow = '.has-kids > .fold', picture = async (what) => { screens.push([what, pixels(await p.step(true))]); };
+  const arrow = '.has-kids > .fold', picture = async (what) => { screens.push([what, pixels(await p.step(true), p.tall)]); };
   await picture('page');
   await pair('a note folds', () => press(arrow), () => press(arrow), { warm: true, folds: true });
   const turned = await film('a fold turned back part way', () => press(arrow), { again: true, each: (i) => (i === 10 ? press(arrow) : null) }), d = differ(turned.first, turned.last);
   told('a fold turned back, and all as it was', d ? [[`left: ${d}`, turned.shots.length - 1]] : [], turned.shots, turned.shots[0]);
   await rest();
   // (not a real press of the right button: that may wait for the browser's own menu, which these films can't draw)
-  await pair('a note\'s menu', () => p.ev(() => { const e = document.querySelector('.blk .bul'), r = e.getBoundingClientRect(); e.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.x + 3, clientY: r.y + 3 })); }), escape, { picture: 'menu', grows: true });
-  if (phone) await pair('a dot is held for its menu', async () => { const [x, y] = await at('.outline .blk:not(.has-kids) > .bul'); touch('touchStart', [{ x, y }]); }, escape, { each: (i) => { if (i === 45) touch('touchEnd', []); }, eachBack: () => null });
+  if (phone) await pair('a dot is held for its menu', async () => { const [x, y] = await at('.outline .blk:not(.has-kids) > .bul'); touch('touchStart', [{ x, y }]); }, escape, { each: (i) => { if (i === 45) touch('touchEnd', []); }, eachBack: () => null, picture: 'menu', grows: true });
+  else await pair('a note\'s menu', () => p.ev(() => { const e = document.querySelector('.blk .bul'), r = e.getBoundingClientRect(); e.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.x + 3, clientY: r.y + 3 })); }), escape, { picture: 'menu', grows: true });
   await pair('search', () => (phone ? press('#topbar [data-a="search"]') : p.ev(() => /** @type {any} */ (window).leanApp.openSearch())), escape, { picture: 'search' });
   await (phone ? press('#topbar [data-a="search"]') : p.ev(() => /** @type {any} */ (window).leanApp.openSearch())); await p.run(1500);
   screens.push(['found', (await film('search finds pages and notes', () => p.send('Input.insertText', { text: 'number 1' }), { page: true })).last]); // (what is found is there at once)

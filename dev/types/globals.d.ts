@@ -97,6 +97,9 @@ interface TauriWindow {
 interface Window {
   /** The Android bridge (see above); undefined everywhere else. */
   LeanAndroid?: LeanAndroid;
+  /** Android: how far down the page the keyboard may not come (see keepAbove in dom.js). Apart from
+   *  LeanAndroid so that the tests can act out a keyboard without the rest of Android. */
+  LeanKeyboard?: { over(y: number): void };
   /** Tauri's library (see above); undefined in a plain browser (the dev server). */
   __TAURI__?: TauriGlobal;
   /** The app object (app.js), kept for the tests and for looking around in the browser's console. */

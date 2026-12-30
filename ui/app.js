@@ -8,7 +8,7 @@ import { renderBlock, propsHtml, visibleProps, esc, pagesIn, setPropRules } from
 import { Suggest, Preview, menu, confirmBox, promptBox, pickDate, place, closeFrom } from './popups.js';
 import { pagesView, tagsView, propsView, todosView, taskRow, taskClicks, taskDay, byDay, num, drawInParts } from './views.js';
 import { DrawerSheet, SOFT, liquidOn, whole, fan, tick, spotFrom } from './liquid.js';
-import { h, pageLink, ICON, BRAND, fadeAway, motionOn, grow, spotIn, keepPlace, slide, resize, slideRowList, rowsInMotion, springTo, lively, heightOf, OPEN_MS, CLOSE_MS, EASE, SLIDE_OPEN_MS, SLIDE_CLOSE_MS, SLIDE_EASE, SLIDE_EASE as GENTLE, wearMotion, arrive, relight, ring } from './dom.js';
+import { h, pageLink, ICON, BRAND, fadeAway, keepAbove, motionOn, grow, spotIn, keepPlace, slide, resize, slideRowList, rowsInMotion, springTo, lively, heightOf, OPEN_MS, CLOSE_MS, EASE, SLIDE_OPEN_MS, SLIDE_CLOSE_MS, SLIDE_EASE, SLIDE_EASE as GENTLE, wearMotion, arrive, relight, ring } from './dom.js';
 import { keyOf } from './calendar.js';
 import { Find } from './find.js';
 import { Tabs, placeOf, parsePlace, sideNav } from './tabs.js';
@@ -361,6 +361,7 @@ class App {
     this.ac = new Suggest(this);
     this.preview = new Preview(this);
     this.find = new Find(this);
+    keepAbove();
     this.sbox = new SearchBox(this); // the search box and the command list (search.js)
     this.tabs = new Tabs(this); // tabs and the two sides (tabs.js); the page(s) on screen are its panes
     this.pendingLine = null;

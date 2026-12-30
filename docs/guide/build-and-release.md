@@ -30,6 +30,9 @@ search `docs/guide/`.
   (where an AI key may go), tests/last_vault.rs (where quick capture adds notes).
   UI: `dev/ui-tests/run.sh [test…]` (Playwright against the dev server, fresh sample vault per test,
   screenshots in `$UI_TEST_DIR/shots`; Playwright found by lib.mjs: the `PLAYWRIGHT` folder, else the project's own, else `/opt/npm-tools`).
+  A phone's keyboard is acted out (Dec 30, 2026, he asked): in every test that opens with `touch: true`, and in the sweep on a
+  phone, a box to write in that takes the focus makes the page 300 px shorter 100 ms later, and back when it goes (`keyboard.mjs`, the same
+  rule as MainActivity.kt; `keyboard: false` turns it off; `open()` gives `keys.up` and `keys.cut`). A new test of something written in on a phone uses `touch: true`.
   The glitch sweep (`t53_sweep_phone`, `_phone2`, `_laptop` and `_laptop2`, all `glitch_sweep.mjs`; Dec 28, 2026, he asked): every look films its
   folds, menus, search, Find, writing, moving a note (up, down, in, by its dot or a finger), a to-do ticked, tabs, pages, Settings, scrolling, the phone's menu by finger and a change of look on made-up notes (one more "look" is a colours file like his own), one drawn frame at a time on a
   clock that stands still in between (`film.mjs`), and fails on jumps, blinks, dots that don't take part, a page edge that changes
