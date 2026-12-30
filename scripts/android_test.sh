@@ -172,19 +172,21 @@ KEEPS=""; SILENT=""; INNOTE=""; GONE=""
 if [ -n "$SOCK" ]; then
   shown() { adb shell dumpsys input_method | tr -d '\r' | grep -m1 -o -E 'mInputShown=[a-z]+' | cut -d= -f2; }
   page() { $CDP eval "$1" 2>/dev/null | tr -d '\r"'; }
-  # (things move, and a finger presses, as on his phone: the emulator is started with movements off and has a mouse)
+  # (things move, as on his phone: the emulator is started with movements off)
   moves() { for k in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global $k $1; done; }
   again() { adb shell am force-stop "$PKG"; adb shell am start -W -n "$PKG/.MainActivity" >/dev/null; sleep 7; connect; }
-  # every frame for 1.5 s after a press: the page's height, and how wide the window is by then
-  FILM="(() => { window.film = []; const go = () => { const t0 = performance.now(), f = []; window.film.push(f); (function next() { const w = [...document.querySelectorAll('.search-box, .modal')].find((e) => e.getClientRects().length); f.push([Math.round(performance.now() - t0), innerHeight, w ? Math.round(w.getBoundingClientRect().width) : 0]); if (performance.now() - t0 < 1500) requestAnimationFrame(next); })(); }; window.filmNow = go; addEventListener('click', go, true); return innerHeight; })()"
+  # every frame for 1.5 s after a press: the page's height, and how wide the window is by then. (And the list as long as on a
+  # phone: the emulator says it has a mouse, and app.css goes by that)
+  FILM="(() => { window.film = []; const go = () => { const t0 = performance.now(), f = []; window.film.push(f); (function next() { const w = [...document.querySelectorAll('.search-box, .modal')].find((e) => e.getClientRects().length); f.push([Math.round(performance.now() - t0), innerHeight, w ? Math.round(w.getBoundingClientRect().width) : 0]); if (performance.now() - t0 < 1500) requestAnimationFrame(next); })(); }; window.filmNow = go; addEventListener('click', go, true); const phone = new CSSStyleSheet(); phone.replaceSync('.results { max-height: calc(var(--sb-vh, 1vh) * 22) !important; }'); document.adoptedStyleSheets.push(phone); return innerHeight; })()"
   frames() { page "window.film.map((f) => f.length + ' frames, the longest wait ' + Math.max(...f.slice(1).map((x, i) => x[0] - f[i][0])) + ' ms: ' + f.filter((x, i) => i < 45 || i % 9 === 0).map((x) => x.join('/')).join(' ')).join(' | ')"; }
   heights() { page "(() => { const f = window.film.splice(0); return [...new Set(f.flatMap((x) => x.map((y) => y[1])))].join(' '); })()"; }
   shut() { page "window.filmNow(); window.leanApp.sbox.close(); document.querySelector('.modal [data-v=\"0\"]')?.click(); 1" >/dev/null; sleep 2; }
-  # (before each: the app started again if it is gone, a finger and not a mouse, the film ready, the page silent if asked)
+  # (before each: the app started again if it is gone, the film ready, the page silent if asked)
   ready() { if [ -z "$(adb shell pidof "$PKG" | tr -d '\r')" ]; then log "!! the app was gone after: $2 ($1)" >&2; GONE="$GONE $2/$1"; again >&2; fi
-    pgrep -f "android_cdp.mjs finger" >/dev/null || { timeout 400 node scripts/android_cdp.mjs finger >/dev/null 2>&1 & sleep 1; }
     [ "$(page "!!window.film")" = true ] || page "$FILM" >/dev/null
     page "window.said ??= window.LeanKeyboard; window.LeanKeyboard = $([ "$1" = before ] && echo '{ over() {} }' || echo window.said); window.film.length = 0" >/dev/null; }
+  # a finger on what the page finds, by its place: uiautomator's way reads the whole page first
+  tap_at() { local at; at=$(page "(() => { const e = [...document.querySelectorAll('$1')].find((x) => x.getClientRects().length); if (!e) return ''; const r = e.getBoundingClientRect(); return Math.round((r.x + r.width / 2) * devicePixelRatio) + ' ' + Math.round((r.y + r.height / 2 + screen.height - innerHeight) * devicePixelRatio); })()"); log "tapped $1 at $at" >&2; adb shell input tap $at; }
   # opens the three one after another: which of them the keyboard came for, and the heights the page had
   three() { local said="" name=$1
     ready $name start; run python3 scripts/ui_tap.py "search" --exact >&2; sleep 2
@@ -194,8 +196,16 @@ if [ -n "$SOCK" ]; then
     ready $name commands; page "window.filmNow(); import('./popups.js').then((m) => { m.promptBox({ title: 'Rename', value: 'x' }); window.LeanAndroid.showKeyboard(); })" >/dev/null; sleep 2
     said="$said, dialog $(shown)"; shot 05e-dialog-$name >&2; log "$name, a dialog opens: $(frames)" >&2; shut; echo "$said $(heights)"
   }
+  # (for finding out: does the app live through its commands opened in these ways?)
+  lives() { sleep 3; log "ways: $1: $([ -n "$(adb shell pidof "$PKG" | tr -d '\r')" ] && echo lives || echo CRASHED), $(page "document.querySelector('.search-box')?.className + ' ' + innerHeight")"; again; }
   moves 1; again
-  ready after start; REST=$(page innerHeight); log "movement and finger: $(page "matchMedia('(prefers-reduced-motion: no-preference)').matches + ' ' + matchMedia('(pointer: coarse)').matches")"
+  tap_at '#topbar [data-a="menu"]'; sleep 1.5; tap_at .cmd-btn; lives "fingers, nothing read the page"
+  page "leanApp.openCommands(); LeanAndroid.showKeyboard(); 1"; lives "by itself, nothing read the page"
+  run python3 scripts/ui_tap.py "nothing like this"; page "leanApp.openCommands(); LeanAndroid.showKeyboard(); 1"; lives "by itself, the page was read"
+  run python3 scripts/ui_tap.py "nothing like this"; tap_at '#topbar [data-a="menu"]'; sleep 1.5; tap_at .cmd-btn; lives "fingers, the page was read before"
+  tap_at '#topbar [data-a="menu"]'; sleep 1.5; page "document.querySelector('.cmd-btn').click(); 1"; lives "the button without a finger, nothing read the page"
+  tap_at '#topbar [data-a="menu"]'; sleep 1.5; tap_at '#side .searchbtn'; lives "search from the menu, nothing read the page"
+  ready after start; REST=$(page innerHeight); log "things move: $(page "matchMedia('(prefers-reduced-motion: no-preference)').matches")"
   adb shell screenrecord --time-limit 180 /sdcard/keyboard.mp4 & RECORD=$!
   SILENT=$(three before); log "the page saying nothing (at rest $REST; keyboard and heights): $SILENT"; alive
   KEEPS=$(three after); log "the page saying how far down its window goes: $KEEPS"; alive
@@ -203,7 +213,7 @@ if [ -n "$SOCK" ]; then
   INNOTE="$(shown) $(page "innerHeight + ' ' + Math.round(document.querySelector('#toolbar').getBoundingClientRect().bottom)")"
   log "a note is written in (keyboard, the page's height, where its toolbar ends): $INNOTE"
   adb shell pkill -INT screenrecord; wait $RECORD; adb pull /sdcard/keyboard.mp4 $OUT/keyboard.mp4 >/dev/null 2>&1
-  pkill -f "android_cdp.mjs finger"; moves 0; again
+  moves 0; again
 fi
 
 ensure_app

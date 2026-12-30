@@ -1,4 +1,4 @@
-// Tiny DevTools-protocol client: node android_cdp.mjs eval "<js>", or finger   (port 9222, forwarded by adb)
+// Tiny DevTools-protocol client: node android_cdp.mjs eval "<js>"   (port 9222, forwarded by adb)
 const [, , mode, arg] = process.argv;
 const list = await (await fetch('http://127.0.0.1:9222/json')).json();
 const page = list.find((t) => t.type === 'page') || list[0];
@@ -11,5 +11,4 @@ if (mode === 'eval') {
   const r = await send('Runtime.evaluate', { expression: arg, awaitPromise: true, returnByValue: true });
   console.log(JSON.stringify(r.result?.exceptionDetails ? { exception: r.result.exceptionDetails.exception?.description } : r.result?.result?.value, null, 1));
 }
-if (mode === 'finger') { await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 }); await new Promise((r) => ws.addEventListener('close', r)); } // (for as long as it runs: a finger, as on a phone. The emulator says it has a mouse)
 ws.close();
