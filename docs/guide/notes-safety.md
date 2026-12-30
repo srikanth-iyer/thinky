@@ -131,6 +131,14 @@ it; the first save of a new page writes only where no file is: one that turned u
   last note deleted elsewhere looks like that), is never merged (next point; core/tests/truncated_merge.rs). A copy that
   can't be made goes to the problems log and never stops the save. A retry runs only while that page is
   still on screen (`keepCopy` clears it), never for a renamed/moved file or a waiting clash.
+- Closed, or put away and ended there, while a page's newest words are only in `bak/` (a clash waiting, a save that
+  fails; Dec 30, 2026, an outside review's 1.1: the page then opened with the file's version and nothing said that his was
+  kept): `App.markKept` notes those pages on this device (localStorage `keptAtClose` {folder: [{name, file: the copy's
+  name in bak/ (`Outline.bakFile`), clash, at}]}), and `App.keptNote` shows a calm `.banner.kept` above that page's notes
+  each time it opens, until "See your version" (its History, right at that copy: `openHistory(app, o, file)`) or
+  "Dismiss". Closing itself never waits or asks. Back in the app, or saved after all, what this run noted goes again;
+  an earlier run's stays. `file` only names a copy of the very words on screen (`bakKey`), and `keptNote` says nothing when
+  that copy reads like the page. Not noted: a crash while the window shows. Test: `t54_review_dec30.mjs`.
 - A file still being written (Dec 22, 2026, a reader's comment, checked first): `save` answers `conflict` with
   `unsettled: true` when the file is cut off part way (`cut_off` in app.rs: emptied, cut inside a line of the version last
   read, stopping inside one of its notes, `merge::stops_inside_a_note`, or without the line break it ended with and some of its

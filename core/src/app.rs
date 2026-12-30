@@ -1875,10 +1875,11 @@ impl App {
         Ok(())
     }
 
-    /// Keep a copy of the editor's version before it's thrown away ("Load the new version").
-    pub fn backup_doc(&self, name: &str, doc: &Doc) -> Result<(), String> {
+    /// Keep a copy of the editor's version before it's thrown away ("Load the new version"). Returns
+    /// where it went (`backup`).
+    pub fn backup_doc(&self, name: &str, doc: &Doc) -> Result<String, String> {
         let rel = self.vault.page_info(name).path.ok_or("page has no path")?;
-        self.backup(&rel, &join_doc(doc)).map(|_| ())
+        self.backup(&rel, &join_doc(doc))
     }
 
     /// Replace one block's text, found by its line, if it still reads `base` on disk.
@@ -3306,8 +3307,7 @@ fn run(state: &mut Option<App>, cmd: &str, args: &serde_json::Value) -> Result<s
         }
         "backup" => {
             let doc: Doc = serde_json::from_value(args.get("doc").cloned().unwrap_or(Value::Null)).map_err(|e| e.to_string())?;
-            app.backup_doc(&s("name"), &doc)?;
-            Ok(json!(true))
+            Ok(json!(app.backup_doc(&s("name"), &doc)?))
         }
         // a sync app's conflict copy next to its page (Check this folder → Compare and merge)
         "compare_copy" => to_value(app.compare_copy(&s("copy"))?),

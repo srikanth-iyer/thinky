@@ -3579,7 +3579,8 @@ export class Outline {
       const run = { key, p, n: (this.bakN = (this.bakN || 0) + 1) };
       this.bakRun = run;
       // the newest version backed up is the one that counts (an older call may finish later)
-      p.then(() => { if (run.n > (this.bakDone || 0)) { this.bakDone = run.n; this.bakKey = key; } }, () => {})
+      // (bakFile: that copy's file name, so the page's History can open it: App.keptNote)
+      p.then((at) => { if (run.n > (this.bakDone || 0)) { this.bakDone = run.n; this.bakKey = key; this.bakFile = String(at).split('/').pop(); } }, () => {})
         .finally(() => { if (this.bakRun === run) this.bakRun = null; });
     }
     await this.bakRun.p;

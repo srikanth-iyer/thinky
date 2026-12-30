@@ -37,8 +37,9 @@ export function differs(v) {
   return p.join(', ') || 'Only spacing or line breaks differ';
 }
 
-/** The History of the page outline o shows (its ⋯ menu). */
-export async function openHistory(app, o) {
+/** The History of the page outline o shows (its ⋯ menu). file: open the version kept in this backup
+ *  file (its name in .thinky/bak) straight away; the list when it isn't there. */
+export async function openHistory(app, o, file = '') {
   if (document.querySelector('.hist-back')) return;
   o.stopEdit();
   o.clearSel();
@@ -206,7 +207,9 @@ export async function openHistory(app, o) {
     if (back.isConnected) body.innerHTML = `<p class="err">${esc(e?.message ?? e)}</p>`;
     return;
   }
-  if (back.isConnected) showList();
+  if (!back.isConnected) return;
+  const at = file ? list.findIndex((v) => v.id.startsWith('bak:') && v.id.split(/[:/]/).pop() === file) : -1;
+  if (at < 0) showList(); else showVersion(at);
 }
 
 /** A deleted page from the bin (Settings → "Deleted pages and pictures"; he asked, Nov 10), read-only,

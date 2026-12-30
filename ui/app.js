@@ -3,7 +3,7 @@
 // editor.js / render.js, floating bits in popups.js.
 
 import { call, today, nowTime, store, isApp, isAndroid, isWebDemo, listen, pageLinkUrl, own, setOwn, sameFolder } from './api.js';
-import { Outline, EDGE, PIN_H, findAgain, caretAgain, foldedIn, lineLook } from './editor.js';
+import { Outline, docKey, EDGE, PIN_H, findAgain, caretAgain, foldedIn, lineLook } from './editor.js';
 import { renderBlock, propsHtml, visibleProps, esc, pagesIn, setPropRules } from './render.js';
 import { Suggest, Preview, menu, confirmBox, promptBox, pickDate, place, closeFrom } from './popups.js';
 import { pagesView, tagsView, propsView, todosView, taskRow, taskClicks, taskDay, byDay, num, drawInParts } from './views.js';
@@ -390,6 +390,55 @@ class App {
   async canLeave(p) {
     await Promise.all(p.outlines.map((o) => { o.stopEdit(); return o.flush(); }));
     return !this.stuckIn(p);
+  }
+  /** The pages whose newest words are in no page file: a clash waiting for his choice, or a save that failed. */
+  waiting() { return this.outlines.filter((o) => !o.readonly && (o.conflict || (o.saveError && (o.dirty || o.saving)))); }
+  /** thinky is closing, or is put away (Android may then end it without a word), while `left` pages
+   *  aren't saved: remembered on this device, so each of them says so the next time it opens (keptNote);
+   *  before, the page just showed the file's version, as if his words were gone (the outside review of
+   *  Dec 30, 2026, 1.1). Called again when he comes back (with none: nothing was closed) or as one is
+   *  saved after all: only what this run of the app noted changes (`at`), never an earlier note. */
+  markKept(left) {
+    if (!left.length && !this.keptAt) return;
+    const all = store.get('keptAtClose', {}), folder = store.get('vault', '');
+    const list = (all[folder] || []).filter((x) => x.at !== this.keptAt);
+    this.keptAt = left.length ? Date.now() : 0;
+    for (const o of left) list.push({ name: o.name, file: (o.bakKey === docKey(o.doc) && o.bakFile) || '', clash: !!o.conflict, at: this.keptAt });
+    all[folder] = list.slice(-50);
+    store.set('keptAtClose', all);
+  }
+  /** Page o just opened: if thinky was closed while its newest words were in no page file, a calm note
+   *  above its notes says that they are kept, with a button that opens them in its History. It shows
+   *  each time the page opens until he looks or puts it away. Nothing is said when the page reads as he
+   *  left it (that save got through as the app went), and never that a copy is kept when none is known. */
+  async keptNote(o) {
+    const folder = store.get('vault', ''), same = (x) => x.name.toLowerCase() === o.name.toLowerCase();
+    const forget = () => { const all = store.get('keptAtClose', {}); all[folder] = (all[folder] || []).filter((k) => !same(k)); store.set('keptAtClose', all); };
+    const x = (store.get('keptAtClose', {})[folder] || []).filter((k) => same(k) && k.at !== this.keptAt).at(-1); // (the newest)
+    if (!x) return;
+    const v = x.file && await call('history_version', { name: o.name, path: o.path, id: 'bak:' + x.file }).catch(() => null); // (null: not there any more)
+    if (v && docKey(v.doc) === docKey(o.base)) { forget(); return; }
+    if (!o.el.isConnected) return; // (he went on to another page meanwhile)
+    const note = h('div', 'banner kept', `<span>${x.clash
+      ? 'thinky closed before you chose between two versions of this page. This is the other version.'
+      : 'Your last changes to this page couldn’t be saved before thinky closed.'} ${v ? 'Your version is kept.' : `No copy of ${x.clash ? 'yours' : 'them'} was found, but its History may have one.`}</span>
+      <span class="btn-row"><button class="btn" data-a="see">${v ? 'See your version' : 'Open History'}</button><button class="btn ghost" data-a="hide">Dismiss</button></span>`);
+    note.setAttribute('role', 'status');
+    note.onclick = (e) => {
+      const a = /** @type {HTMLElement | null} */ (/** @type {Element} */ (e.target).closest('[data-a]'))?.dataset.a;
+      if (!a) return;
+      forget();
+      for (const y of this.sameFileAs(o)) { // (the page may be open on the other side too)
+        const el = /** @type {HTMLElement | null} */ (y.host.querySelector('.banner.kept'));
+        if (!el) continue;
+        const gone = () => el.remove(), s = slide(el, true, (shut) => { el.hidden = shut; });
+        if (s) s.finished.then(gone, gone); else gone();
+      }
+      if (a === 'see') openHistory(this, o, x.file);
+    };
+    note.hidden = true; // (until it slides open)
+    o.banner.after(note);
+    slide(note, false, (shut) => { note.hidden = shut; });
   }
   /** Typing that couldn't be saved (e.g. the file is offline), on a page about to leave the screen:
    *  a copy goes to .thinky/bak first. */
@@ -862,6 +911,7 @@ class App {
     this.widgetTasksSoon();
     outline.behind = false; // (its save took in what the file had)
     this.sparkSaved(outline);
+    if (this.keptAt) this.markKept(this.waiting()); // (saved after all, while put away)
     // the same page open on the other side shows what was just saved
     for (const o of this.outlines) if (o !== outline && sameFile(o, outline)) { o.behind = true; this.catchUp(o, file); }
   }
@@ -1359,6 +1409,7 @@ class App {
     if (!pane) return null; // another page opened meanwhile (see journalsView)
     const o = new Outline(body, pv, this);
     pane.outlines.push(o);
+    this.keptNote(o);
     // the day's ⋯: its page menu, as on the day's own page (Delete page… among it; Nov 25, he asked for
     // a way to delete a day from the Journals list)
     sec.querySelector('.day-more').onclick = (e) => this.pageMenu(/** @type {HTMLElement} */ (e.currentTarget), pv, null, o);
@@ -1583,6 +1634,7 @@ class App {
     view.append(sheet);
     const outline = new Outline(body, pv, this, { zoomLine });
     pane.outlines.push(outline);
+    this.keptNote(outline);
     this.renderPageProps(propsBox, outline, pv.info.props);
     // (the properties as the file has them now, after an earlier version was put back: history.js)
     outline.refreshHead = () => this.freshProps(propsBox, outline, pv.info.props);
@@ -3431,8 +3483,13 @@ class App {
     // nowhere, so it gets a copy in .thinky/bak if he typed more since the last one (editor.js
     // backupPending; asked before the save starts, while it still knows the last save failed)
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible') refresh();
-      else { this.outlines.forEach((o) => { o.backupPending(true); o.flush(); }); this.tabs.save(true); if (this.vaultOpen) call('persist').catch(() => {}); }
+      if (document.visibilityState === 'visible') { this.markKept([]); refresh(); return; }
+      this.markKept(this.waiting());
+      // (the save made now may be the one that clashes or fails: looked at again once it and its copy are done)
+      const done = this.outlines.map(async (o) => { const p = o.backupPending(true); await o.flush(); await p; await o.backupPending(true); });
+      Promise.all(done).then(() => { if (document.visibilityState !== 'visible') this.markKept(this.waiting()); });
+      this.tabs.save(true);
+      if (this.vaultOpen) call('persist').catch(() => {});
     });
     window.addEventListener('focus', () => refresh());
     // without file notifications (the dev server), fall back to a slow check
@@ -3440,11 +3497,12 @@ class App {
     // a window left open and in front overnight gets no "came back" notice: once a minute the Journals
     // list is checked for a new day (only a date comparison, unless the date really changed)
     setInterval(() => { if (document.visibilityState === 'visible') this.newDay().catch(() => {}); }, 60000);
-    window.addEventListener('beforeunload', () => { this.outlines.forEach((o) => { o.backupPending(true); o.flush(); }); this.opening.forEach((w) => w.keep(true)); this.tabs.save(true); });
+    window.addEventListener('beforeunload', () => { this.markKept(this.waiting()); this.outlines.forEach((o) => { o.backupPending(true); o.flush(); }); this.opening.forEach((w) => w.keep(true)); this.tabs.save(true); });
     // finish saving before the window closes (and remember how far down each tab was)
     listen('lean-close', async () => {
       this.tabs.save(true);
       if (!(await this.saveAll())) await this.keepUnsaved();
+      this.markKept(this.outlines.filter((o) => !o.readonly && (o.conflict || o.dirty || o.saving)));
       call('quit').catch(() => {});
     });
   }

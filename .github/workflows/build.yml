@@ -405,7 +405,7 @@ jobs:
           - t15_edit t14_history t16_start t9_journals t16_reftools t16_brand t16_alias t16_safety t27_build45 t28_build46 t38_build61 t43_dec12 t45_own_looks t47_dec22_review
           - t14_blockmenu t11_reading t15_pages t12_pictures t13_update t19_build34 t6_looks t16_find t26_build44 t36_audit t39_menu_move t44_dec21_springs t48_new_user t49_dec22_again t50_starling t51_relaxed_pace
           - t5_long t8_phone t15_nav t15_looks t15_search t10_safety t10_shortcuts t16_settings t34_review t40_build62 t42_dec1_motion t52_animation_review
-          - t4_sync t13_tabs t3_pages t21_build37 t14_refs t1_editing t17_refedit t18_security t29_build48 t30_build50 t31_build51 t32_build52 t33_build54
+          - t4_sync t13_tabs t3_pages t21_build37 t14_refs t1_editing t17_refedit t18_security t29_build48 t30_build50 t31_build51 t32_build52 t33_build54 t54_review_dec30
           - t53_sweep_phone # (the glitch sweep uses every processor of its machine: alone on it)
           - t53_sweep_phone2
           - t53_sweep_laptop
