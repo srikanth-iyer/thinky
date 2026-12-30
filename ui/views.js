@@ -7,8 +7,23 @@ import { h, pageLink, ICON, BRAND, plural, slide, lively, heightOf, motionOn, SL
 import { tick } from './liquid.js';
 import { promptBox, menu } from './popups.js';
 import { makeChips } from './chips.js';
+import { fold, queryWords } from './search.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
+
+/** Do an item's words (`texts`) have every word typed in a filter box (`words`, search.js `queryWords`)?
+ *  As the search box compares them: small letters, no accents, in any order. Each item's words are
+ *  folded once, however many letters are typed. */
+const foldedOf = new WeakMap();
+const hasWords = (item, words, texts) => {
+  if (!words.length) return true;
+  let t = foldedOf.get(item);
+  if (t === undefined) foldedOf.set(item, t = fold(texts(item).join('\n')));
+  return words.every((w) => t.includes(w));
+};
+const pageTexts = (n) => [n.name, ...(n.aliases || [])];
+const tagTexts = ([t]) => [t];
+const taskTexts = (x) => [x.text, x.page, ...(x.under || [])];
 
 /** A row of filter buttons stays on one line; if it's wider than the screen (very large text) it
  *  scrolls sideways, and fades at the edge while more buttons are hidden there. */
@@ -74,11 +89,15 @@ export async function pagesView(app, view) {
     orphans: 'Not linked: only pages no note links to.', tree: 'Namespaces: groups of two or more pages named like “Garden/notes”, under “Garden”. The arrows fold and unfold them.' };
   const say = h('p', 'note chip-say');
   tools.querySelector('.chips').after(say);
-  const sayOn = () => { const on = Object.keys(SAYS).filter((k) => opt[k]); say.textContent = on.map((k) => SAYS[k]).join(' '); say.hidden = !on.length; };
-  sayOn();
+  const sayOn = () => {
+    const on = Object.keys(SAYS).filter((k) => opt[k]);
+    // (a filter lists every page it finds, in a namespace or not, so the groups wait until it is empty)
+    say.textContent = on.map((k) => (k === 'tree' && input.value.trim() ? 'Namespaces: one plain list while you filter. The groups come back when the box is empty.' : SAYS[k])).join(' ');
+    say.hidden = !on.length;
+  };
   tools.querySelectorAll('[data-o]').forEach((el) => {
     el.setAttribute('aria-pressed', String(!!opt[el.dataset.o]));
-    el.onclick = () => { opt[el.dataset.o] = !opt[el.dataset.o]; el.setAttribute('aria-pressed', String(opt[el.dataset.o])); store.set('pagesOpts', opt); sayOn(); draw(); };
+    el.onclick = () => { opt[el.dataset.o] = !opt[el.dataset.o]; el.setAttribute('aria-pressed', String(opt[el.dataset.o])); store.set('pagesOpts', opt); draw(); };
   });
   fitChips($('.chips', tools));
   let selecting = false;
@@ -101,9 +120,9 @@ export async function pagesView(app, view) {
     });
   };
   const list = () => {
-    const q = input.value.trim().toLowerCase();
+    const words = queryWords(input.value);
     const v = app.names.filter((n) => (opt.journals || !n.journal) && (opt.ghosts || n.exists) && (!opt.orphans || (n.exists && !n.refs && !n.journal))
-      && (!q || n.name.toLowerCase().includes(q)));
+      && hasWords(n, words, pageTexts));
     return order(v);
   };
   // ns (the Namespaces list only): { sub: pages under this one, open } → a fold arrow before it, and
@@ -116,6 +135,7 @@ export async function pagesView(app, view) {
     <span class="meta c-created" title="${n.created ? 'Created ' + esc(fullWhen(n.created)) : ''}">${shortWhen(n.created)}</span>
     <span class="meta c-changed" title="${n.changed ? 'Changed ' + esc(fullWhen(n.changed)) : ''}">${shortWhen(n.changed)}</span></a></li>`;
   const draw = () => {
+    sayOn();
     shown = list();
     // Namespaces (Build 34, he asked): only pages in one ("a/b" and its parents, "a"), under their
     // parents, each level in the columns' order
@@ -285,8 +305,8 @@ export async function tagsView(app, view) {
   const says = (p, n) => [p && plural(p, 'page'), n && plural(n, 'note')].filter(Boolean).join(' · ');
   const used = ([, p, n]) => (p || 0) + (n || 0);
   const draw = () => {
-    const q = input.value.trim().toLowerCase();
-    const list = tags.filter(([t]) => !q || t.toLowerCase().includes(q));
+    const words = queryWords(input.value);
+    const list = tags.filter((t) => hasWords(t, words, tagTexts));
     list.sort(opt.sort === 'count' ? (a, b) => used(b) - used(a) || a[0].localeCompare(b[0]) : (a, b) => a[0].localeCompare(b[0], undefined, { sensitivity: 'base', numeric: true }));
     ul.innerHTML = list.map(([t, p, n]) => `<li><a href="#" data-page="${esc(t)}">${esc(t)}<span class="meta">${says(p, n || 0)}</span></a></li>`).join('')
       || BRAND.empty(tags.length ? 'No tags match.' : 'No tags yet.', 'li');
@@ -603,13 +623,12 @@ export async function todosView(app, view) {
     return namesOf.get(x);
   };
   const ofKind = (x) => (opt.kind === 'all' ? !closed(x) : GROUPS[x.marker] === opt.kind);
-  const typed = (x, q) => !q || x.text.toLowerCase().includes(q) || x.page.toLowerCase().includes(q) || (x.under || []).some((n) => n.toLowerCase().includes(q));
   let counts = new Map(), written = new Map();
   // the buttons count the to-dos shown by Show and the words typed (so typing narrows the buttons too)
   const countChips = () => {
     counts = new Map(); written = new Map();
-    const q = input.value.trim().toLowerCase();
-    for (const x of tasks.filter((t) => ofKind(t) && typed(t, q))) {
+    const words = queryWords(input.value);
+    for (const x of tasks.filter((t) => ofKind(t) && hasWords(t, words, taskTexts))) {
       for (const n of names(x)) counts.set(n, (counts.get(n) || 0) + 1);
       for (const n of [x.page, ...pagesIn(x.text), ...(x.under || [])]) if (!written.has(n.toLowerCase())) written.set(n.toLowerCase(), n);
     }
@@ -637,9 +656,9 @@ export async function todosView(app, view) {
   /** keep: the same list again after a to-do in it changed: at least as many rows as it showed, so the place stays. */
   const draw = (keep = false) => {
     const had = keep ? drawn() : 0;
-    const q = input.value.trim().toLowerCase();
+    const words = queryWords(input.value);
     const t = num(today());
-    const list = tasks.filter((x) => ofKind(x) && typed(x, q) && chips.passes(names(x)));
+    const list = tasks.filter((x) => ofKind(x) && hasWords(x, words, taskTexts) && chips.passes(names(x)));
     /** @type {[string, any[]][]} */ // (heading, its to-dos)
     let groups;
     if (opt.sort === 'due') {
@@ -659,7 +678,7 @@ export async function todosView(app, view) {
       const sorted = list.slice().sort((a, b) => dir * (at(a) - at(b)) || a.page.localeCompare(b.page) || a.line - b.line);
       groups = [[opt.sort === 'oldest' ? 'Oldest first' : 'Newest first', sorted]];
     }
-    const filtering = q || chips.picks.size;
+    const filtering = words.length || chips.picks.size;
     fbtn.dataset.on = chips.picks.size ? 'true' : 'false';
     const secs = groups.filter(([, g]) => g.length);
     out.replaceChildren();

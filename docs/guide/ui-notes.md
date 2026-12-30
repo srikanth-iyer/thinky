@@ -302,7 +302,8 @@ search `docs/guide/`.
   is made again; more than `CHUNK` new rows, or nothing kept, falls back to the old way (all rows, in parts). `shownStart`/
   `shownEnd`: what the last render showed. t26 compares the page after each kind of change with the same page drawn from
   scratch (`o.shownEnd = -1; o.render()`): keep that check when touching `blockEl`/`viewEl`, and put anything new a row is
-  made from into `rowSig`. Long lists: views.js `drawInParts(host, items, html, {first, each, done})` (an invisible
+  made from into `rowSig`. The filter boxes of All pages, Tags and To-dos find what the search box finds (`hasWords`: its `fold` and
+  `queryWords`; a page's aliases too), each item's words folded once. Long lists: views.js `drawInParts(host, items, html, {first, each, done})` (an invisible
   `.more-tail` over the last 700px; an IntersectionObserver draws the next 300), used by `todosView` (group after group;
   `draw(keep)` draws at least as many rows as were showing, so ticking one far down keeps the place) and by today's
   `scheduledBox` (a group's rows only once it shows). Journals: `journalsView`'s `list.farObs` marks a `.sheet.day` that is off

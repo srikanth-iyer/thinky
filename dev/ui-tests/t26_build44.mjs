@@ -266,7 +266,7 @@ import fs from 'node:fs';
   await page.fill('.view input[type=search], .view .filter', 'thing 69');
   await sleep(300);
   c = await count();
-  check(c.rows === 11, 'the filter still finds rows that weren’t drawn yet', JSON.stringify(c));
+  check(c.rows === 17, 'the filter still finds rows that weren’t drawn yet (each word anywhere, so 169, 269… too: Dec 30, 2026)', JSON.stringify(c));
 
   // Journals: scroll a long way back, then type in today's notes
   await go(page, '#/journals');

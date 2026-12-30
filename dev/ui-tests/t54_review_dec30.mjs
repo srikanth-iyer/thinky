@@ -169,4 +169,49 @@ const FAIL = (r) => r.fulfill({ status: 500, contentType: 'application/json', bo
   await browser.close();
 }
 
+// ---------- the lists' filters ----------
+{
+  write('pages/Crémerie du coin.md', 'tags:: Pâtisserie fine\n\n- TODO goûter le fromage\n');
+  const { browser, page, errors } = await open();
+  const filter = page.locator('.view input.filter');
+  const names = () => page.locator('.pg-rows .pg-name').allTextContents().then((a) => a.map((t) => t.trim()));
+  console.log('All pages, Tags and To-dos filter as the search box searches');
+  await go(page, '#/pages');
+  for (const [typed, want, why] of [['cremerie', 'Crémerie du coin', 'without its accent'], ['coin crem', 'Crémerie du coin', 'its words in another order'], ['sb', 'Sourdough Bread', 'by its alias'], ['bread', 'Sourdough Bread', 'by its name']]) {
+    await filter.fill(typed);
+    await sleep(250);
+    const n = await names();
+    check(n.includes(want), `All pages: “${typed}” finds “${want}” (${why})`, n.join(' | '));
+  }
+  await filter.fill('cremerie bread');
+  await sleep(250);
+  check((await names()).every((n) => /No pages match/.test(n)) , 'words of two different pages find neither', (await names()).join(' | '));
+  await go(page, '#/tags');
+  await filter.fill('fine patis');
+  await sleep(150);
+  check((await page.locator('.view .rows li a').allTextContents()).some((t) => t.includes('Pâtisserie fine')), 'Tags: the same', (await page.locator('.view .rows').textContent()).slice(0, 200));
+  await go(page, '#/todos');
+  await filter.fill('fromage gouter');
+  await sleep(150);
+  check(await page.locator('.todo-item', { hasText: 'goûter le fromage' }).count() === 1, 'To-dos: the same');
+  await filter.fill('gouter coin'); // (a word of the to-do and one of its page's name)
+  await sleep(150);
+  check(await page.locator('.todo-item', { hasText: 'goûter le fromage' }).count() === 1, 'To-dos: a word of the to-do and one of its page’s name');
+
+  console.log('Namespaces while a filter is typed');
+  await go(page, '#/pages');
+  await page.locator('.chips [data-o="tree"]').click();
+  const say = page.locator('.chip-say');
+  const before = await say.textContent();
+  await filter.fill('spice');
+  await sleep(250);
+  check(/while you filter/.test(await say.textContent()), 'the line under the buttons says that the list is a plain one meanwhile', await say.textContent());
+  await filter.fill('');
+  await sleep(250);
+  check(await say.textContent() === before && await page.locator('.tree-rows').count() === 1, 'and the groups come back with their words once the box is empty', await say.textContent());
+  await page.locator('.chips [data-o="tree"]').click();
+  check(errors.length === 0, 'no script errors (filters)', errors.join('\n'));
+  await browser.close();
+}
+
 process.exit(failures() ? 1 : 0);
