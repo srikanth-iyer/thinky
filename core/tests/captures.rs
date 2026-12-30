@@ -95,6 +95,17 @@ fn highlights_go_to_their_article() {
     assert_eq!(verdict("[How bees talk · Field Notes](https://fieldnotes.org/bees)", &[]), "stay: a link no rule covers");
 }
 
+/// A note that others point at keeps its id as it is filed (it went to an empty note under it).
+#[test]
+fn a_highlight_keeps_its_id() {
+    let day = format!("- **10:00** {Q} Including link: \"warm dough\"\n  https://kw.org/bread#:~:text=warm\n  try this [kw.org](https://kw.org/)\n  ```\n  map:: x\n  ```\n  id:: 6528aaaa-bbbb-4ccc-8ddd-eeeeffff7788\n");
+    let (v, mut app) = vault("ids", &[("journals/2026_12_20.md", &day), ("pages/Bread.md", "source:: https://kw.org/bread\n\n- x\n")]);
+    let p = app.captures(TODAY);
+    app.file_captures(TODAY, &ids(&p), &HashMap::new());
+    let b = get(&v, "pages/Bread.md");
+    assert!(b.contains("#:~:text=warm)\n\t  id:: 6528aaaa-bbbb-4ccc-8ddd-eeeeffff7788\n\t\t- try this [kw.org](https://kw.org/)\n\t\t  ```\n\t\t  map:: x\n\t\t  ```\n"), "{b}");
+}
+
 #[test]
 fn only_captures_count() {
     let (_v, app) = vault("only", &[("journals/2026_12_20.md", "- [[Garden plan]]: #seeds https://a.org\n- **10:00** just a time\n- TODO **10:00** [[quick capture]]: x\n- [[Garden plan]] refs\n\t- **11:42** [[quick capture]]: #inbox [a.org](https://a.org)\n- **9:05** [[quick capture]]: no tag [[A]] https://a.org\n"), ("journals/2026_08_01.md", "- **9:00** [[quick capture]]: old [[A]] https://a.org\n")]);

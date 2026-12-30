@@ -1210,7 +1210,7 @@ button.link { border: 0; background: none; padding: 0; font: inherit; color: var
 /* Move to page (Build 61): the pages to pick from, under the filter; the lit one is what Enter picks */
 .modal .pp-list { margin: 8px -6px 0; max-height: min(46vh, 340px); overflow-y: auto; overscroll-behavior: contain; }
 /* File quick captures (captures.js) */
-.modal .pp-list:is(.cap-list, .cap-ask) { margin: 0; max-height: min(56vh, 520px); }
+.modal :is(.cap-list, .cap-ask) > .pp-list { margin: 0; max-height: min(56vh, 520px); }
 .cap-list .sec { margin-top: 20px; }
 .cap-list .sec-h { margin-bottom: 4px; }
 .cap-stays, .cap-stays .bc { cursor: default; }

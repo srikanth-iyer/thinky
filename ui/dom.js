@@ -823,6 +823,7 @@ export function fadeAway(el, cls = '', anim = null) {
     host.inert = true;
     host.setAttribute('aria-hidden', 'true');
     document.body.append(host);
+    el.querySelectorAll('.pp-list').forEach((x, k) => { if (x.scrollTop) g.querySelectorAll('.pp-list')[k].scrollTop = x.scrollTop; }); // (a long list showed its top as it faded)
     const bye = () => host.remove();
     // (Build 41) anim(copy): the copy's own closing movement (it folds back into its button): the copy
     // goes when that ends

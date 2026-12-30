@@ -121,6 +121,21 @@ for (const [size, opts] of [['laptop', {}], ['phone', { viewport: { width: 390, 
     await sleep(300);
     await page.keyboard.press('Control+z');
     check(await same(typed), 'put right, it is undone');
+    // while an Undo runs its pages are about to be drawn anew: no note opens for typing meanwhile (what was typed clashed with thinky's own change)
+    await file();
+    await page.route('**/api/undo_captures', async (r) => { await sleep(500); await r.continue(); });
+    await page.keyboard.press('Control+z');
+    await sleep(100);
+    await page.locator('.outline .blk > .bc', { hasText: 'a note of my own' }).first().click();
+    await sleep(150);
+    check(!(await page.$('textarea.ed')), 'no note opens while an Undo of a filing runs');
+    check(await same(typed), 'and it is undone');
+    await page.unroute('**/api/undo_captures');
+    await sleep(500);
+    await page.locator('.outline .blk > .bc', { hasText: 'a note of my own' }).first().click();
+    check(!!(await page.waitForSelector('textarea.ed').catch(() => null)), 'after it one opens as ever');
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
     // a later change left behind on another page can't go first: the filing keeps only its own Undo
     await file();
     await go(page, '#/page/Chart%20tools');
@@ -214,6 +229,13 @@ for (const [size, opts] of [['laptop', {}], ['phone', { viewport: { width: 390, 
   await page.click('.modal [data-v="back"]');
   await sleep(600);
   check((await page.textContent('.modal [data-v="file"]')) === 'File 1' && await page.isVisible('.cap-list'), 'Back: the plan as it was');
+  // (pressed while the two still slide, the plan stayed shut)
+  await page.locator('.modal [data-v="ask"]').click();
+  await page.waitForSelector('.modal [data-v="back"]');
+  await sleep(60);
+  await page.click('.modal [data-v="back"]');
+  await sleep(700);
+  check(await page.isVisible('.cap-list .cap-row') && !(await page.isVisible('.cap-ask')), 'Back at once: the plan too');
   answer = '1: [[Chart tools]] - it draws charts';
   await page.keyboard.press('Escape');
   const real = errors.filter((e) => !/status of 400/.test(e)); // (the refusals above, answered as errors)

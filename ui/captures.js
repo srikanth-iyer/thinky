@@ -4,7 +4,7 @@
 // the ones no rule covers can be sent to the AI, once he has seen what goes; its pages start unticked. Opened from today's ⋯ menu
 // (Journals) and the command list; loaded the first time it's used.
 import { call, today } from './api.js';
-import { ICON, slide, pageLink } from './dom.js';
+import { ICON, slide, smoothDetails, pageLink } from './dom.js';
 import { placesOn, placesRequest, suggestPlaces, providers, aiSettings } from './ai.js';
 import { modal } from './popups.js';
 import { esc, renderBlock } from './render.js';
@@ -22,7 +22,7 @@ export async function fileCaptures(app) {
   let plan;
   try { plan = await call('captures', { today: today() }); } catch (e) { app.toast(said(e), 6000); return; }
   let did = ''; // (what the last filing in this box did, while it can be undone)
-  await modal('<h2>File quick captures</h2><div class="note cap-note" role="status"></div><div class="pp-list cap-list"></div><div class="pp-list cap-ask" hidden></div><div class="cap-done" role="status" hidden></div><div class="btn-row end"></div>', (box, close) => {
+  await modal('<h2>File quick captures</h2><div class="note cap-note" role="status"></div><div class="cap-list"><div class="pp-list"></div></div><div class="cap-ask" hidden><div class="pp-list"></div></div><div class="cap-done" role="status" hidden></div><div class="btn-row end"></div>', (box, close) => {
     const $ = (q) => /** @type {HTMLElement} */ (box.querySelector(q));
     const note = $('.cap-note'), list = $('.cap-list'), ask = $('.cap-ask'), done = $('.cap-done'), foot = $('.btn-row');
     let places = {}; // (what the AI suggested: id → {page, why})
@@ -38,7 +38,7 @@ export async function fileCaptures(app) {
       const can = plan.pages.reduce((s, p) => s + p.rows.length, plan.tidy.length + sug.length);
       note.innerHTML = can ? `Nothing moves until you press File. Untick what should wait.${plan.names.length ? ` Names put right: ${esc(plan.names.join(', '))}.` : ''}`
         : `Nothing to file in the last ${plan.days_back} days.${plan.stay.length ? ' These have no rule, so they stay.' : ''}`;
-      list.innerHTML = plan.pages.map((p) => group('page', `To ${pageLink(p.page)}${p.new ? ' <span class="n">new page</span>' : ''}`, p.rows)).join('')
+      list.firstElementChild.innerHTML = plan.pages.map((p) => group('page', `To ${pageLink(p.page)}${p.new ? ' <span class="n">new page</span>' : ''}`, p.rows)).join('')
         + group('sug', 'Suggested by AI, tick the ones to file', sug, 'File', (r) => row(r, 'File', places[r.id]))
         + group('tidy', 'Stay in their day, without the capture’s marks', plan.tidy)
         + group('stay', 'Stay exactly as they are', stay, '', (r) => row(places[r.id] ? { ...r, why: `the AI found no place: ${places[r.id].why}` } : r, ''));
@@ -48,7 +48,7 @@ export async function fileCaptures(app) {
       count();
     };
     // from the plan to what would be sent, or to what was done, and back: one slides shut as the other opens
-    const turn = (to) => { for (const el of [list, ask, done]) if (el.hidden === (el === to)) slide(el, el !== to, (s) => { el.hidden = s; }); };
+    const turn = (to) => { for (const el of [list, ask, done]) if ((/** @type {any} */ (el).sliding ? /** @type {any} */ (el).slideShut : el.hidden) === (el === to)) slide(el, el !== to, (s) => { el.hidden = s; }); };
     /** The captures the AI can be asked about (as many as the core sends at once). */
     const toAsk = () => plan.stay.filter((r) => r.ask && !places[r.id]).slice(0, 40);
     let asked = 0; // (gone back, or asked again: an older answer is dropped)
@@ -70,7 +70,7 @@ export async function fileCaptures(app) {
       if (me !== asked || !box.isConnected) return;
       shown = pages;
       note.textContent = `${again}These go to ${who} when you press Send. Untick any to keep back.${own ? ` ${own} more ${own === 1 ? 'looks' : 'look'} personal and ${own === 1 ? 'isn’t' : 'aren’t'} sent.` : ''}`;
-      ask.innerHTML = `${captures.map(([id, words]) => `<label class="todo-item cap-row"><input type="checkbox" class="todo" data-id="${esc(id)}" checked><span class="bc">${esc(words)}</span></label>`).join('')}<details class="cap-pages"><summary>And ${pages.length === 1 ? 'the name' : 'the names'} of ${many(pages.length, 'page')}, with ${pages.length === 1 ? 'its description' : 'their descriptions'}</summary><ul class="note small">${pages.map(([, line]) => `<li>${esc(line)}</li>`).join('')}</ul></details>`;
+      ask.firstElementChild.innerHTML = `${captures.map(([id, words]) => `<label class="todo-item cap-row"><input type="checkbox" class="todo" data-id="${esc(id)}" checked><span class="bc">${esc(words)}</span></label>`).join('')}<details class="cap-pages"><summary>And ${pages.length === 1 ? 'the name' : 'the names'} of ${many(pages.length, 'page')}, with ${pages.length === 1 ? 'its description' : 'their descriptions'}</summary><ul class="note small">${pages.map(([, line]) => `<li>${esc(line)}</li>`).join('')}</ul></details>`;
       foot.innerHTML = '<button class="btn ghost" data-v="back">Back</button><button class="btn" data-v="send"></button>';
       count();
       turn(ask);
@@ -99,14 +99,14 @@ export async function fileCaptures(app) {
       list.querySelector('[data-g="sug"]')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     };
     const file = async () => {
-      const ids = ticked();
+      if (app.moving) { app.toast('The last move is still being saved. Try again in a moment.', 4000); return; }
+      const ids = ticked(), free = app.holdEdits(); // (the box may be closed while it runs)
       for (const b of foot.querySelectorAll('button')) b.disabled = true;
       let r;
       try { r = await call('file_captures', { today: today(), ids, places: Object.fromEntries(ids.filter((i) => places[i]?.page).map((i) => [i, places[i].page])) }); } catch (e) { r = { filed: 0, tidied: 0, pages: [], problems: [said(e)], undo: null }; }
       if (r.undo) app.filed(r.undo);
       did = !r.undo ? '' : r.filed + r.tidied ? `${many(r.filed + r.tidied, 'capture')} filed.` : 'The filing stopped half-way.';
-      await app.refreshNames();
-      app.redrawAll();
+      try { await app.refreshNames(); app.redrawAll(); } finally { free(); }
       await app.countCaptures();
       if (!box.isConnected) { if (r.problems.length) app.toast(r.problems.join(' '), 9000); return; } // (closed meanwhile)
       note.textContent = [r.filed ? `${many(r.filed, 'capture')} filed.` : '', r.tidied ? `${r.tidied} tidied in ${r.tidied === 1 ? 'its' : 'their'} day.` : ''].filter(Boolean).join(' ') || 'Nothing was filed.';
@@ -127,6 +127,7 @@ export async function fileCaptures(app) {
       turn(list);
       /** @type {HTMLElement} */ (foot.lastElementChild).focus();
     };
+    smoothDetails(ask);
     list.onchange = ask.onchange = count;
     box.onkeydown = (e) => { if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') { e.preventDefault(); /** @type {HTMLElement} */ (foot.querySelector('[data-v="undo"]:not(:disabled)'))?.click(); } };
     box.onclick = (e) => {

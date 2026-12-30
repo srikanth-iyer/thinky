@@ -229,12 +229,13 @@ fn names_in(whole: &str) -> (Vec<String>, Vec<String>) {
     (pages, tags)
 }
 
-/// A highlight: (its words, its link, his own words after it, its article's title and site when the link names them).
+/// A highlight: (its words, its link, his own words after it, its article's title and site when the link names them, its own property lines: an `id::` that other notes point at stays on it).
 struct Passage {
     words: String,
     link: String,
     said: String,
     title: Option<(String, String)>,
+    props: String,
 }
 /// Edge's share on a phone: `Including link: "words"`, then the address on a line of its own.
 fn edge_passage(rest: &str) -> Option<Passage> {
@@ -243,7 +244,13 @@ fn edge_passage(rest: &str) -> Option<Passage> {
     let after = t[i + 2..].trim_start();
     let link = after.split_whitespace().next()?;
     // (the "[site](https://site/)" the phone adds at its end isn't his; any other link is)
-    let mut said = after[link.len()..].trim();
+    let mut code = false; // (a line like one between ``` marks is his text)
+    let (props, said): (Vec<&str>, Vec<&str>) = after[link.len()..].lines().partition(|l| {
+        code ^= l.trim().starts_with("```");
+        !code && crate::parse::property(l.trim()).is_some()
+    });
+    let (props, said) = (props.iter().map(|l| format!("\n{}", l.trim())).collect(), said.join("\n"));
+    let mut said = said.trim();
     let site = host(link);
     let theirs = |tail: &str| {
         let Some((name, url)) = tail[1..].strip_suffix(')').and_then(|t| t.split_once("](")) else { return false };
@@ -254,7 +261,7 @@ fn edge_passage(rest: &str) -> Option<Passage> {
     if let Some(k) = said.rfind('[').filter(|k| theirs(&said[*k..])) {
         said = said[..k].trim();
     }
-    host(link).contains('.').then(|| Passage { words: t[..i].to_string(), link: link.to_string(), said: said.to_string(), title: None })
+    host(link).contains('.').then(|| Passage { words: t[..i].to_string(), link: link.to_string(), said: said.to_string(), title: None, props })
 }
 /// The extension's and the capture box's: "words [Title · Site](address#:~:text=…)".
 fn named_passage(rest: &str) -> Option<Passage> {
@@ -267,7 +274,7 @@ fn named_passage(rest: &str) -> Option<Passage> {
         return None;
     }
     let (title, site) = t[k + 1..i].rsplit_once(" · ")?;
-    Some(Passage { words: words.to_string(), link: link.to_string(), said: String::new(), title: Some((title.trim().to_string(), site.trim().to_string())) })
+    Some(Passage { words: words.to_string(), link: link.to_string(), said: String::new(), title: Some((title.trim().to_string(), site.trim().to_string())), props: String::new() })
 }
 
 /// Whether `bs` has the first of `notes` with the others under it. `any_time`: whatever the time in front of it.
@@ -367,7 +374,7 @@ impl App {
         let highlight = |p: Passage, made: &mut Vec<String>| match self.article_page(&p) {
             Err(why) => (Go::Stay(false), why),
             Ok((page, front)) => {
-                let mut notes = vec![(1, format!("**{}** {} [↗]({})", f.time, p.words, safe_url(&p.link)))];
+                let mut notes = vec![(1, format!("**{}** {} [↗]({}){}", f.time, p.words, safe_url(&p.link), p.props))];
                 if !p.said.is_empty() {
                     notes.push((2, right_names(&p.said, &rules.names, made)));
                 }

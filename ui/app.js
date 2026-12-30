@@ -368,6 +368,7 @@ class App {
     this.opening = new Set(); // notes waiting to open (editAfterSave): { done, keep }, for saveAll
     this.keyMap = { ...DEFAULT_KEYS };
     this.filing = null; // (the quick captures filed last, while Undo can still take them back: filed below)
+    /** @type {boolean | undefined} */ this.moving; // notes are being moved to another page (move.js)
     this.steps = []; this.redoSteps = []; // which outline each Undo step is in, newest last (undo below)
     // Kept on the app later, when first needed (each is undefined until then). They are listed here
     // only so the type checker knows what they hold: a line like `this.attach;` just reads the
@@ -1050,9 +1051,12 @@ class App {
    *  one of its pages was changed since). shortcut: no Redo of it, filing again is two presses. */
   async undoFiling(id = this.filing) {
     if (this.undoing) return 0;
+    if (this.moving) { this.toast('The last move is still being saved. Try again in a moment.', 4000); return 0; } // (each unlocks the pages as it ends)
     this.undoing = true;
+    let free = () => {};
     try {
       if (!(await this.readyToRename('undone'))) return 0;
+      free = this.holdEdits();
       const n = await call('undo_captures', { undo: id });
       this.filing = null;
       this.steps = [];
@@ -1066,8 +1070,10 @@ class App {
       // (refused: all is as it was, the pages' own steps too. Else it stopped half-way, or was undone already)
       if (!/changed since/.test(said(e))) { this.filing = null; await this.refreshNames(); this.redrawAll(); await this.countCaptures(); }
       return 0;
-    } finally { this.undoing = false; }
+    } finally { free(); this.undoing = false; }
   }
+  /** No note on the screen opens for typing until the answer is called: its page is about to be drawn anew from its file. */
+  holdEdits() { const outs = this.outlines; for (const o of outs) o.locked = true; return () => { for (const o of outs) { o.locked = false; if (o.missed) o.reload(); } }; } // (missed: its file changed meanwhile)
 
   // the back and forward arrows (laptop strip and phone bar): greyed out when there is nowhere to go.
   // The strip's are each side's own; the phone bar's, the active side's.
