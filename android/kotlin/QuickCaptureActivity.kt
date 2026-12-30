@@ -5,7 +5,8 @@
 // Looks like the app: a small rounded card near the bottom of the screen in the colours of the look
 // the app last used (sent with setWidgetColors). Build 39 (he picked "A · compact composer"): a small
 // "to …" line, the words, then one row of tool chips (each its own fill and edge, 6dp apart) and a
-// round Add, greyed until there's something to add; a shared picture shows as a preview.
+// round Add, greyed until there's something to add; a shared picture shows as a preview above the
+// words that came with it, and more can be typed: one note, as in the Windows box.
 // Adding goes through the app's own code (LeanCore → src-tauri/src/android_capture.rs →
 // outline_core::capture), on a helper thread; if that fails the pop-up stays open with the reason
 // and the text, so nothing typed is lost. A tap outside closes it only while there's nothing to add,
@@ -50,6 +51,8 @@ class QuickCaptureActivity : AppCompatActivity() {
   }
   private var image: Uri? = null
   private var busy = false
+  /** A shared picture is still being looked at: Add waits, so the words never go in without it. */
+  private var checking = false
   /** Where notes go, for the "to …" line and the message after adding. */
   @Volatile private var where = ""
   /** The word a to-do starts with there (TODO, or LATER with :preferred-workflow :now: LeanCore.where). */
@@ -156,7 +159,8 @@ class QuickCaptureActivity : AppCompatActivity() {
         val (shared, sharedUrl) = try { LeanCore.share(subject, body) } catch (e: Throwable) { plainShare to "" }
         runOnUiThread {
           if (isFinishing || isDestroyed) return@runOnUiThread
-          if (input.text.isEmpty()) { input.setText(shared); input.setSelection(input.text.length) }
+          // (with a picture, a title alone isn't words of his: phones call a screenshot "Screenshot (Dec 30…)")
+          if (input.text.isEmpty() && (picture == null || body.isNotEmpty())) { input.setText(shared); input.setSelection(input.text.length) }
           addState()
         }
         // a web page: its passages already in the notes, under the words (he asked, Nov 12: "Can't I
@@ -170,23 +174,24 @@ class QuickCaptureActivity : AppCompatActivity() {
       val candidate = picture
       if (candidate != null) {
         // a picture: checked first (is it another app's? its provider is asked, off the screen's
-        // thread); meanwhile neither the text box nor the keyboard shows. Then the picture (and its
-        // name) instead of the text box, or, refused, the shared words as for a text share.
-        input.visibility = View.GONE
-        findViewById<View>(R.id.qc_tools).visibility = View.GONE
+        // thread). Then the picture (and its name) above the text box, for a caption (the keyboard
+        // comes with a tap there), or, refused, the shared words as for a text share.
+        checking = true
         Thread {
           val ok = sharedPicture(candidate)
           val name = if (ok) fileName(candidate) else ""
           runOnUiThread {
             if (isFinishing || isDestroyed) return@runOnUiThread
+            checking = false
             if (ok) {
               image = candidate
+              input.setHint("Add a caption…")
+              input.maxLines = 4 // (the picture, the words and the buttons fit above the keyboard)
               findViewById<TextView>(R.id.qc_where).text = whereLine()
               findViewById<TextView>(R.id.qc_caption).apply { text = name; visibility = View.VISIBLE }
               showPreview(candidate)
             } else {
-              input.visibility = View.VISIBLE
-              findViewById<View>(R.id.qc_tools).visibility = View.VISIBLE
+              if (body.isEmpty() && input.text.isEmpty()) input.setText(subject) // (with a text, the share fills it in above)
               input.requestFocus()
               window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
             }
@@ -288,7 +293,7 @@ class QuickCaptureActivity : AppCompatActivity() {
     val b = findViewById<ImageButton>(R.id.qc_add)
     val something = image != null || findViewById<EditText>(R.id.qc_input).text.isNotBlank()
     setFinishOnTouchOutside(!something && !busy)
-    val on = !busy && something
+    val on = !busy && !checking && something
     b.isEnabled = on
     b.background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(if (on) accentColor else idle) }
     b.backgroundTintList = null
@@ -360,7 +365,7 @@ class QuickCaptureActivity : AppCompatActivity() {
     return uri.lastPathSegment ?: "image.png"
   }
 
-  /** Adds the note (or picture) away from the screen's thread, so a big picture never freezes
+  /** Adds the note (or the picture with its words) away from the screen's thread, so a big picture never freezes
    *  the pop-up. On failure the pop-up stays open with the reason, so nothing is lost. */
   private fun add(text: String) {
     if (busy) return
@@ -375,7 +380,7 @@ class QuickCaptureActivity : AppCompatActivity() {
     findViewById<TextView>(R.id.qc_error).visibility = View.GONE
     Thread {
       val result: Result<String> = try {
-        Result.success(if (img != null) LeanCore.addPicture(this, img, fileName(img), savedLink) else LeanCore.addText(this, text.trim()))
+        Result.success(if (img != null) LeanCore.addPicture(this, img, fileName(img), savedLink, text.trim()) else LeanCore.addText(this, text.trim()))
       } catch (e: Throwable) {
         if (e is LeanCore.Failed && e.link != null) savedLink = e.link
         Result.failure(e)

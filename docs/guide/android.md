@@ -45,7 +45,8 @@ always shown, nothing added until Add): since Build 39 a compact card near the b
 (he picked "A · compact composer"): a small "Add to <page>" line with the 16dp logo, the words with no box of
 their own (one line, grows to 8), one row of tool chips ([[ ]], #, to-do, new line, paste; each its own fill
 and 1dp edge, 6dp apart, 36dp tall) and a round 44dp Add (content-desc "Add", greyed until there's
-something to add, `addState`); a preview of a shared picture (EXIF-turned). They read what the app stores via `setWidgetConfig`,
+something to add, `addState`); a preview of a shared picture (EXIF-turned), with the words shared with it (a title alone
+isn't taken) and the text box under it for a caption, all one note (`android_capture.rs` `add_picture`, Dec 30, 2026). They read what the app stores via `setWidgetConfig`,
 `setCaptureConfig`, `setWidgetTasks` (`{day, tasks}`: a list worked out on another day isn't shown) and
 `setWidgetColors` (called by `App.setSkin` at every start and look change, with `lookColors()`: the
 colours as seen, #rrggbb, which `Color.parseColor` always reads; `JournalWidget.paint` /

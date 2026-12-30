@@ -242,7 +242,7 @@ for i in 1 2 3 4 5 6 7 8 9 10; do
   sleep 1
 done
 log "the shared picture's address: $SHARE_URI"
-run adb shell am start -n "$PKG/.QuickCaptureActivity" -a android.intent.action.SEND -t image/png --eu android.intent.extra.STREAM "$SHARE_URI"
+run adb shell am start -n "$PKG/.QuickCaptureActivity" -a android.intent.action.SEND -t image/png --eu android.intent.extra.STREAM "$SHARE_URI" --es android.intent.extra.TEXT "'Words with the picture'" # (with words, as a web page's picture has)
 sleep 4; shot 10-share-picture
 run python3 scripts/ui_tap.py Add --exact
 sleep 3
@@ -571,6 +571,7 @@ NSHARED=$(echo "$SHARED" | grep -c .)
 SAME=0
 for f in $SHARED; do adb exec-out cat "/sdcard/vault/assets/$f" > $OUT/asset.png 2>/dev/null; cmp -s $OUT/asset.png /tmp/shared.png && SAME=$((SAME + 1)); done
 log "shared pictures in assets: $NSHARED, the same as the picture: $SAME"
+result "words shared with a picture are in its note" "{ dev '/sdcard/vault/Diary/$TODAY.md'; dev '/sdcard/vault/pages/quick capture.md'; } | grep -A1 'Words with the picture' | grep -q 'assets/shared_'"
 result "a picture shared twice is kept twice, never written over" "[ '$NSHARED' = 2 ] && [ '$SAME' = 2 ]"
 result "a file:// address is never opened by the share pop-up" "[ -s $OUT/ui-fileshare.xml ] && ! grep -q 'Add a picture' $OUT/ui-fileshare.xml && [ '$NSHARED' = 2 ]"
 result "adding keeps a page's missing last line break" "python3 -c 'import sys; d=open(sys.argv[1],\"rb\").read(); sys.exit(0 if d.startswith(b\"- written before the share\\n- \") and not d.endswith(b\"\\n\") else 1)' $OUT/quick-capture.md"

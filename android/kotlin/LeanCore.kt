@@ -103,9 +103,10 @@ object LeanCore {
   fun addSelected(ctx: Context, text: String): String = call(base(ctx).put("text", text).put("plain", true)).optString("rel")
 
   /** A shared picture: copied into assets/ by the core (Logseq's name; its own extension, else its
-   *  type's), then linked in the media template. `link`: one copied by an earlier try. */
-  fun addPicture(ctx: Context, uri: Uri, name: String, link: String?): String {
-    if (link != null) return call(base(ctx).put("link", link)).optString("rel")
+   *  type's), then linked in the media template, or under `text`, the words that came with it or were
+   *  typed, in the same note. `link`: one copied by an earlier try. */
+  fun addPicture(ctx: Context, uri: Uri, name: String, link: String?, text: String): String {
+    if (link != null) return call(base(ctx).put("link", link).put("text", text)).optString("rel")
     val typeExt: String = (try {
       ctx.contentResolver.getType(uri)?.let { android.webkit.MimeTypeMap.getSingleton().getExtensionFromMimeType(it) }
     } catch (e: Exception) { null }) ?: ""
@@ -124,6 +125,6 @@ object LeanCore {
     } catch (e: Failed) { throw e } catch (e: Throwable) {
       throw Failed("Couldn't read the picture (${e.message ?: e.javaClass.simpleName}), so nothing was added.")
     }
-    return call(base(ctx).put("name", name).put("typeExt", typeExt), bytes).optString("rel")
+    return call(base(ctx).put("name", name).put("typeExt", typeExt).put("text", text), bytes).optString("rel")
   }
 }

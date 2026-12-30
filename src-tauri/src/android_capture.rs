@@ -9,7 +9,8 @@
 //! in  {cache, data, vault, y, m, d, time, text, plain?} for words (plain: words selected in another
 //!     app, kept as plain words and lines, at most SELECTED_MAX characters; typed words that start with
 //!     the workflow's to-do word, as the to-do button puts it, are added as a to-do: `todo_words`), or {…, name, typeExt} + the picture's
-//!     bytes, or {…, link} for a picture copied by an earlier try (not copied twice), or
+//!     bytes, or {…, link} for a picture copied by an earlier try (not copied twice), both with the words
+//!     shared or typed with it, if any, as `text` (one note: `add_picture`), or
 //!     {…, cmd: "where"} for where notes go, or {…, cmd: "kept", url} for the passages of that web
 //!     page already in the notes, or {cmd: "share", subject, body} for the words a share starts with
 //!     (no folder needed: `share_text`);
@@ -143,7 +144,7 @@ pub fn capture(a: &Value, bytes: Option<&[u8]>) -> Value {
             };
             outline_core::capture::capture_to_usual(&root, &text, "", todo, today, &time)
         }
-        None => outline_core::capture::capture_media_to_usual(&root, &s("link"), today, &time),
+        None => add_picture(&root, &s("link"), &s("text"), today, &time),
         Some(bytes) => {
             // as the Windows box does: config.edn readable before anything is copied
             if let Err(e) = outline_core::capture::read_config_to_add(&root) {
@@ -156,7 +157,7 @@ pub fn capture(a: &Value, bytes: Option<&[u8]>) -> Value {
                 Err(e) => return json!({ "ok": false, "error": format!("{e} Nothing was added.") }),
             };
             let link = outline_core::app::asset_markdown(&name, &rel);
-            return match outline_core::capture::capture_media_to_usual(&root, &link, today, &time) {
+            return match add_picture(&root, &link, &s("text"), today, &time) {
                 Ok(rel) => json!({ "ok": true, "rel": rel }),
                 Err(e) => json!({ "ok": false, "error": e, "link": link }),
             };
@@ -165,6 +166,24 @@ pub fn capture(a: &Value, bytes: Option<&[u8]>) -> Value {
     match res {
         Ok(rel) => json!({ "ok": true, "rel": rel }),
         Err(e) => json!({ "ok": false, "error": e }),
+    }
+}
+
+/// A picture already copied into assets/ (`link`: its Markdown) added with the words shared or typed with
+/// it, as one note: the words, then the picture under them, in the quick capture template for words, as
+/// the Windows box adds a note with a picture in it. Without words: the template for pictures. (Before
+/// Dec 30, 2026 the words shared with a picture were dropped without a word: an outside review, 3.3.)
+fn add_picture(root: &std::path::Path, link: &str, words: &str, today: outline_core::date::Date, time: &str) -> Result<String, String> {
+    let words = words.trim();
+    if words.is_empty() {
+        return outline_core::capture::capture_media_to_usual(root, link, today, time);
+    }
+    // the to-do button's word with nothing after it: the picture is the to-do ("TODO ![…](…)")
+    let only_todo = !words.contains(char::is_whitespace) && outline_core::task::marker(&format!("{words} x")).is_some();
+    let text = format!("{words}{}{link}", if only_todo { " " } else { "\n" });
+    match todo_words(root, &text)? {
+        Some(rest) => outline_core::capture::capture_to_usual(root, &rest, "", true, today, time),
+        None => outline_core::capture::capture_to_usual(root, &text, "", false, today, time),
     }
 }
 
@@ -279,6 +298,42 @@ mod tests {
         let r = capture(&args(&v, json!({ "link": "![x](../assets/x_1.png)" })), None);
         assert_eq!(r, json!({ "ok": true, "rel": "pages/Inbox (2).md" }));
         assert_eq!(std::fs::read_dir(v.join("assets")).unwrap().count(), 1);
+        let _ = std::fs::remove_dir_all(&v);
+    }
+
+    /// An outside review of 0.8.4 (Dec 30, 2026, 3.3): words shared with a picture, or typed under it, were
+    /// dropped. They go into the same note, above the picture.
+    #[test]
+    fn a_picture_keeps_the_words_that_came_with_it() {
+        let v = vault("caption", "{}");
+        let note = |more: Value, bytes: Option<&[u8]>| -> String {
+            let r = capture(&args(&v, more), bytes);
+            assert_eq!(r["ok"], true, "{r}");
+            let file = v.join(r["rel"].as_str().unwrap());
+            let text = std::fs::read_to_string(&file).unwrap();
+            std::fs::remove_file(&file).unwrap(); // (each note alone in its file)
+            assert_eq!(outline_core::parse_page(&text, &[]).blocks.len(), 1, "one note: {text:?}");
+            text
+        };
+        // words and a picture's bytes
+        let text = note(json!({ "name": "cat.png", "text": " Our cat, asleep\n" }), Some(b"png"));
+        assert!(text.starts_with("- [[quick capture]] **09:15**: Our cat, asleep\n  ![cat](../assets/cat_"), "{text:?}");
+        // the same for a picture copied by a try that then failed
+        const PIC: &str = "![x](../assets/x_1.png)";
+        let text = note(json!({ "link": PIC, "text": "two\nlines" }), None);
+        assert!(text.ends_with("two\n  lines\n  ![x](../assets/x_1.png)\n"), "{text:?}");
+        // the to-do button: a to-do, also with no other words than the picture
+        let text = note(json!({ "link": PIC, "text": "TODO print this" }), None);
+        assert!(text.starts_with("- TODO ") && text.contains("print this\n  ![x]") && text.matches("TODO").count() == 1, "{text:?}");
+        let text = note(json!({ "link": PIC, "text": "TODO" }), None);
+        assert!(text.starts_with("- TODO ") && text.contains(PIC) && text.matches("TODO").count() == 1, "{text:?}");
+        // a picture shared from a web page: the page's link and the picture, both whole
+        let text = note(json!({ "link": PIC, "text": "[A page · example.com](https://example.com/a)" }), None);
+        assert!(text.contains("[A page · example.com](https://example.com/a)") && text.contains(PIC), "{text:?}");
+        let text = note(json!({ "link": PIC, "text": "see https://example.com/a now" }), None);
+        assert!(text.contains("(https://example.com/a)") && text.contains(PIC) && text.contains("see"), "{text:?}");
+        // no words: the template for pictures, as before
+        assert!(note(json!({ "link": PIC, "text": "  " }), None).ends_with(&format!(": {PIC}\n")));
         let _ = std::fs::remove_dir_all(&v);
     }
 
