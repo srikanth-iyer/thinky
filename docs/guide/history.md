@@ -598,3 +598,7 @@ Then five things the sweep had allowed (he asked, Dec 28: "Fix this and the othe
 that bar can be seen through, and the notes, the rows held at the top and Starling's light glide with it (find.js `still`; dom.js `room`; app.css `--cut`, `.pins-in::before`), the held rows looked for anew in every frame, as while scrolling (find.js `late`, App.pinNow);
 in Dew on a phone it lies on the card of the held rows, so no line shows between it and the top bar (`#findbar::before`); the mark of a note's menu fades (`.menu-off`);
 the pages under Favourites and Recent glide to their new places (app.js `renderSideLists`); a day's arrow and ⋯ don't keep the colour of a thing pointed at after a tap (`hover: hover`).
+Build 73 (0.8.4, asked for Dec 30): how search and the commands open in Dew (`OPEN`, `--pop-soft`, `.sb-glass`; `Search.turn` from one to the other; looks.md, t50_liquid). From the side menu one
+dimming takes over from the other on one curve in every look (app.css `body.to-search`); in a glass look a phone's `#side` has no transition of its own, and its spring ends once it is out of sight
+(app.js `settleTo`); a copy that fades away leaves its sheet of glass behind (dom.js `fadeAway`). The sweep films these openings and looks for words over see-through glass, two dimmings
+that add up, words that still move once they show, and anything that changes late (`grows`, `dims`, `settles`).

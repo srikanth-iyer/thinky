@@ -14,6 +14,15 @@ From Build 41 these versions are the app's own: they show in Settings → About 
 title on GitHub, and updates compare them, so a release is newer when its version is higher, whichever part
 went up. Builds 35 to 40 still update to it (each release keeps a signature file made their way).
 
+## Build 73 · version 0.8.4 (December 2026)
+
+- Dew and Dew night: the commands and search windows open cleanly (asked for, Dec 30). The notes no longer show between a window's words as it opens, search from the
+  side menu starts exactly on the menu's search bar, and going from search to the commands and back the glass changes its size and the words follow.
+- Dew and Dew night: the end of an opening is calm. The words of these two windows stay still while the glass behind them swells (their letters shimmered), and on a phone
+  the side menu's shadow no longer comes back at the left edge and the top bar of a scrolled page no longer changes its shade at once.
+- Dew and Dew night: a lighter bounce for the menus, the calendar, search, the commands and dialogs: 2% past their size instead of up to 9%, and at rest after about 0.4 s instead of 0.8.
+- Every look, on a phone: the page behind goes straight to its new shade as search or the commands open from the side menu (it dipped and came back, a blink), and the "+" fades back in.
+
 ## Build 72 · version 0.8.3 (December 2026)
 
 - Dew and Dew night: every dot that shows under a note moves as it opens and shuts, however long the list and however deep (only the first 8 right

@@ -1,0 +1,4 @@
+Build 73 (0.8.4)
+• Dew and Dew night: the commands and search windows open cleanly and stay calm to the end
+• Dew and Dew night: a lighter, quicker bounce for menus, the calendar, search and dialogs
+• Every look: the page behind no longer blinks as search or the commands open from the side menu
