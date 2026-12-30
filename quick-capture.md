@@ -1,0 +1,15 @@
+- written before the share
+- [[quick capture]] **22:32**: Shared from another app
+- [[quick capture]] **22:32**: Selected words [​[Not A Link]​] #​nottag
+- [[quick capture]] **22:32**: Burst selection 1
+- [[quick capture]] **22:32**: Burst selection 2
+- [[quick capture]] **22:32**: Burst selection 3
+- [[quick capture]] **22:32**: Burst selection 4
+- [[quick capture]] **22:32**: Burst selection 5
+- [[quick capture]] **22:32**: Burst selection 6
+- [[quick capture]] **22:32**: Burst selection 7
+- [[quick capture]] **22:32**: Burst selection 8
+- [[quick capture]] **22:32**: Burst selection 9
+- [[quick capture]] **22:32**: Words with the picture
+  ![shared](../assets/shared_1798669963796.png)
+- [[quick capture]] **22:32**: ![shared](../assets/shared_1798669972811.png)
