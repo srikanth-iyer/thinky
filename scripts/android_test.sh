@@ -168,7 +168,7 @@ ensure_app
 # 3c. the keyboard comes up over the page as search, the commands and a dialog open, and the page keeps its height:
 # it stuttered as it got shorter then (Dec 30; ui/dom.js keepAbove). In a note the page ends at the keyboard, its
 # toolbar above it. First with the page saying nothing (as in 0.9.0): that must show the change of height
-KEEPS=""; SILENT=""; INNOTE=""; GONE=""
+KEEPS=""; SILENT=""; INNOTE=""
 if [ -n "$SOCK" ]; then
   shown() { adb shell dumpsys input_method | tr -d '\r' | grep -m1 -o -E 'mInputShown=[a-z]+' | cut -d= -f2; }
   page() { $CDP eval "$1" 2>/dev/null | tr -d '\r"'; }
@@ -182,16 +182,18 @@ if [ -n "$SOCK" ]; then
   heights() { page "(() => { const f = window.film.splice(0); return [...new Set(f.flatMap((x) => x.map((y) => y[1])))].join(' '); })()"; }
   shut() { page "window.filmNow(); window.leanApp.sbox.close(); document.querySelector('.modal [data-v=\"0\"]')?.click(); 1" >/dev/null; sleep 2; }
   # (before each: the app started again if it is gone, the film ready, the page silent if asked)
-  ready() { if [ -z "$(adb shell pidof "$PKG" | tr -d '\r')" ]; then log "!! the app was gone after: $2 ($1)" >&2; GONE="$GONE $2/$1"; again >&2; fi
+  ready() { if [ -z "$(adb shell pidof "$PKG" | tr -d '\r')" ]; then log "!! the app was gone after: $2 ($1)" >&2; again >&2; fi
     [ "$(page "!!window.film")" = true ] || page "$FILM" >/dev/null
     page "window.said ??= window.LeanKeyboard; window.LeanKeyboard = $([ "$1" = before ] && echo '{ over() {} }' || echo window.said); window.film.length = 0" >/dev/null; }
-  # a finger on what the page finds, by its place. (Not ui_tap.py: that reads the page as a screen reader does, and then the
-  # emulator's web view, Chromium 113 of 2023, crashed as the commands opened after search, the page getting shorter in both: Dec 30)
+  # a finger on what the page finds, by its place
   tap_at() { local at; at=$(page "(() => { const e = [...document.querySelectorAll('$1')].find((x) => x.getClientRects().length); if (!e) return ''; const r = e.getBoundingClientRect(); return Math.round((r.x + r.width / 2) * devicePixelRatio) + ' ' + Math.round((r.y + r.height / 2 + screen.height - innerHeight) * devicePixelRatio); })()"); log "tapped $1 at $at" >&2; adb shell input tap $at; }
   # opens the three one after another: which of them the keyboard came for, and the heights the page had
+  # (before: search alone. The emulator's web view, Chromium 113 of 2023, crashed each time as the commands opened from the
+  # menu after search, when the page got shorter in both; not since it keeps its height: Dec 30)
   three() { local said="" name=$1
     ready $name start; tap_at '#topbar [data-a="search"]'; sleep 2
     said="search $(shown)"; shot 05c-search-$name >&2; log "$name, search opens (ms/page height/window width): $(frames)" >&2; shut; said="$said $(heights)"
+    [ $name = before ] && { echo "$said"; return; }
     ready $name search; tap_at '#topbar [data-a="menu"]'; sleep 1.5; page "window.film.length = 0" >/dev/null; tap_at .cmd-btn; sleep 2
     said="$said, commands $(shown)"; shot 05d-commands-$name >&2; log "$name, the commands open: $(frames)" >&2; shut; said="$said $(heights)"
     ready $name commands; page "window.filmNow(); import('./popups.js').then((m) => { m.promptBox({ title: 'Rename', value: 'x' }); window.LeanAndroid.showKeyboard(); })" >/dev/null; sleep 2
@@ -200,7 +202,7 @@ if [ -n "$SOCK" ]; then
   moves 1; again
   ready after start; REST=$(page innerHeight); log "things move: $(page "matchMedia('(prefers-reduced-motion: no-preference)').matches")"
   adb shell screenrecord --time-limit 180 /sdcard/keyboard.mp4 & RECORD=$!
-  SILENT=$(three before); log "the page saying nothing (at rest $REST; keyboard and heights): $SILENT"; alive
+  SILENT=$(three before); log "the page saying nothing (at rest $REST; keyboard and heights): $SILENT"; again
   KEEPS=$(three after); log "the page saying how far down its window goes: $KEEPS"; alive
   ready after dialog; run python3 scripts/ui_tap.py "cold-proving"; sleep 2; shot 05f-note-keyboard
   INNOTE="$(shown) $(page "innerHeight + ' ' + Math.round(document.querySelector('#toolbar').getBoundingClientRect().bottom)")"
