@@ -11,7 +11,7 @@
 //            drop hands back to it
 //   edges    the empty edge of the page changes colour as the page scrolls
 //   words    in a glass look, a window's words show while its glass is still see-through (the notes read through them), or while they
-//            are pressed flat
+//            are pressed flat, or don't move with it
 //   left     after opening and closing something, the screen isn't what it was (squares of 8 px, by more than 4 of 255); or it
 //            never comes to rest, or changes again half a second after it did
 // And its resting screens are compared with pictures he approved (approved/, one file a look and size: each screen shrunk to a dot
@@ -239,12 +239,13 @@ function faults(frames, { dims, swaps, settles, again, scrolls, glass, page, atO
       });
       if (bad) { out.push([`words: ${bad} shows ${box.shown < .9 ? 'with the notes behind it' : 'pressed flat'}`, i]); break; }
     }
+    if (!swaps) for (const [i, f] of frames.entries()) { // (he saw two things, a pane and then its words, Dec 30: they are one, and stay where they are in it)
+      const glassOf = (t) => [...t].findLast(([n]) => /^menu (div|i) “\d+”$/.test(n))?.[1], box = glassOf(f.things), last = glassOf(end);
+      const bad = box && last && words.find((n) => { const w = f.things.get(n), e = end.get(n); return w && w.shown > .1 && ['x', 'y'].some((k, j) => Math.abs((w[k] - box[k]) / box[j ? 'h' : 'w'] - (e[k] - last[k]) / last[j ? 'h' : 'w']) > .02); });
+      if (bad) { out.push([`words: ${bad} doesn't move with its window`, i]); break; }
+    }
   }
   if (settles) { // (glass looks) his phone showed what these films did, and no check said (Dec 30): the last of the bounce
-    for (const n of names) for (let i = 1; i < frames.length && /^menu (?!(div|i) “\d+”)/.test(n); i++) {
-      const a = frames[i - 1].things.get(n), b = frames[i].things.get(n);
-      if (a?.shown > .9 && b && ['x', 'y', 'w', 'h'].some((k) => Math.abs(a[k] - b[k]) > .02)) { out.push([`words: ${n} still moves when it is there: its letters shimmer`, i]); break; }
-    }
     const last = frames.findLastIndex((f) => f.changed);
     if (last > 45) out.push([`blinks: something changes ${last * FRAME} ms after it was pressed, long after the window lies still`, last]);
   }

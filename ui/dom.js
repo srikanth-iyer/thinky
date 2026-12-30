@@ -805,6 +805,12 @@ export function fadeAway(el, cls = '', anim = null) {
     const open = '[data-growing]', part = (/** @type {any} */ e) => (e.matches(open) ? e : e.querySelector(open)), mid = part(el); // (closed while it still opens, grow)
     const g = el.cloneNode(true);
     if (mid) { const { clipPath, scale } = getComputedStyle(mid); part(g).now = { clipPath, scale }; } // (the copy folds back from the size it has now: it jumped to its whole size first)
+    // (a glass look's window that still springs open: its copy starts at the size it has, glass and words as faint as they are. It was whole for a moment first)
+    const win = /** @type {HTMLElement} */ (el.querySelector(':scope > :is(.modal, .search-box)')), copy = /** @type {HTMLElement} */ (g.querySelector(':scope > :is(.modal, .search-box)'));
+    if (win && getComputedStyle(win).scale !== 'none') {
+      if (!mid) copy.style.scale = getComputedStyle(win).scale;
+      [win, ...win.children].forEach((e, i) => { /** @type {HTMLElement} */ ([copy, ...copy.children][i]).style.opacity = getComputedStyle(e).opacity; });
+    }
     g.removeAttribute('id');
     for (const x of g.querySelectorAll('.lq')) x.remove(); // (search closed as it pours out: its glass has lost its shape with its name, and showed as a square)
     for (const x of g.querySelectorAll('[id]')) x.removeAttribute('id');

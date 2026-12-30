@@ -58,7 +58,10 @@ search `docs/guide/`.
 - The glass looks are liquid (`--liquid: 1`, ui/liquid.js): drops within 15 px of each other join into one outline, and what
   opens uses one spring (0.55 s, bounce 0.3: `SOFT` there, `--soft` for what the stylesheet moves; change both together).
   Windows and pop-ups (menus, the calendar, search, the commands, dialogs) open with a lighter one (0.37 s, bounce 0.24: `OPEN` there, `--pop-soft` in skins.css; Dec 30); the side menu, the dots and the "+" keep `SOFT`.
-  Search's and the commands' glass is a piece of its own behind their words (`.sb-glass`, search.js): it alone swells, so the letters stay still.
+  Search's and the commands' glass is a piece of its own behind their words (`.sb-glass`, search.js): going from the one to the other it alone changes size.
+  A window grows with its words in it, as one picture (`will-change: scale`: letters drawn anew in each frame shimmer): search out of its button or the menu's search bar (`leap`), one with no
+  button (the commands, a dialog) out of its own middle, from half its size (`lq-mid`). The dimming, and on a phone the notes, keep a layer of their own (`will-change: opacity`, `#app::before`):
+  one that changed hands as a window came to rest made the notes behind it blink on a phone, which no film shows (t50_liquid asks the browser for its layers).
   With a mouse one sheet of glass is cut to the joined outline each frame, because two blurred sheets show a seam and an SVG "goo" filter
   on their parent switches the blur off. While a sheet is there the pop-up (`.lq-own`), the drawer and the bar
   (`body.lq-drawer`, `.lq-joined`) have no glass of their own. Less motion: the joined shape only, at once. More contrast and

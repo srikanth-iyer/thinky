@@ -257,18 +257,19 @@ export class SearchBox {
   }
   /** The other mode, the box open already. A glass look: its glass goes from the size it had to the new one, then the words come. */
   async turn(mode) {
+    if (mode === this.mode && this.box.getAnimations().length) { this.setMode(mode); return; } // (asked for again while it opens: it goes on)
     const was = (this.glass.offsetWidth ? this.glass : this.box).getBoundingClientRect(), strip = this.inplace, glass = liquidOn() && motionOn();
     if (glass && strip && mode === 'commands') fadeAway(this.el, 'search-ghost', (g) => { const b = g.querySelector('.search-box'); return b && grow(b, this.spot(b), true); });
     if (glass) { // (what still moves it stops: it goes on from the size it has)
       still(this.box);
-      this.glass.growing?.cancel();
+      for (const e of /** @type {any[]} */ ([this.glass, this.box])) { e.growing?.cancel(); e.growing = null; e.style.transformOrigin = ''; } // (null: its own end, a moment later, would undo what starts here)
       this.box.classList.remove('lq-leap'); this.box.classList.add('lq-still');
     }
     this.setMode(mode);
     if (mode === 'commands') await loadCommands(); // (its list is there now: setMode asked first)
     if (!this.isOpen || this.mode !== mode || !glass) return;
     if (strip && !this.inplace) this.box.classList.remove('lq-still'); // (out of the strip to the middle of the window: it comes as if just opened)
-    else if (!strip && Math.abs(this.box.offsetHeight - was.height) > 1) leap(this.box, spotIn(this.box, was));
+    else if (!strip && Math.abs(this.box.offsetHeight - was.height) > 1) leap(this.box, { ...spotIn(this.box, was), list: true });
   }
   /** The bar's search button (a glass look's search leaves it and goes back into it as a drop). */
   button() { return /** @type {HTMLElement[]} */ ([...document.querySelectorAll('[data-a="search"]')]).find((x) => x.offsetParent && x.offsetWidth < 60); }
@@ -277,8 +278,8 @@ export class SearchBox {
   /** cancel: closed without picking (Esc, a click outside): the note that was being edited is again. */
   close(cancel = false) {
     if (!this.isOpen) return;
-    const inplace = this.inplace, b = this.from && this.button(), from = b && spotIn(this.box, b.getBoundingClientRect());
-    fadeAway(this.el, 'search-ghost', inplace || from ? (g) => { const b = g.querySelector('.search-box'); return b && grow(b, from ?? this.spot(b), true); } : null);
+    const inplace = this.inplace, to = this.from && this.button()?.getBoundingClientRect(); // (measured in the copy: the box itself may still be small)
+    fadeAway(this.el, 'search-ghost', inplace || to ? (g) => { const b = g.querySelector('.search-box'); return b && grow(b, to ? spotIn(b, to) : this.spot(b), true); } : null);
     this.el.hidden = true;
     this.glass.growing?.cancel(); /** @type {any} */ (this.box).growing?.cancel(); // (used again: the next time it opens from its button, not from part way)
     this.setInPlace(false);

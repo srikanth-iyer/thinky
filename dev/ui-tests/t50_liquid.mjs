@@ -127,15 +127,32 @@ const menu = (page) => page.evaluate(() => /** @type {HTMLElement} */ (document.
     const wait = (ms) => new Promise((ok) => setTimeout(ok, ms)), $ = (q) => /** @type {HTMLElement} */ (document.querySelector(q)), box = $('.search-box'), app = /** @type {any} */ (window).leanApp;
     $('#topbar [data-a="menu"]').click(); await wait(1300);
     const bar = $('#side .searchbtn').getBoundingClientRect(); $('#side .searchbtn').focus(); // (as a finger's press does)
-    const glass = $('.sb-glass'); $('#side .searchbtn').click(); glass.getAnimations()[0].currentTime = 0;
-    const r = glass.getBoundingClientRect(), off = Math.max(...['left', 'top', 'right', 'bottom'].map((k) => Math.abs(r[k] - bar[k])));
+    const glass = $('.sb-glass'); $('#side .searchbtn').click(); box.getAnimations()[0].currentTime = 0;
+    const r = glass.getBoundingClientRect(), mid = (r) => r.top + r.height / 2, off = Math.max(Math.abs(r.left - bar.left), Math.abs(r.right - bar.right), Math.abs(mid(r) - mid(bar)));
     await wait(900); app.closeSearch(); await wait(500);
-    app.openCommands(); await wait(900);
+    app.openCommands(); const at = (e) => e.getBoundingClientRect(), whole = [box.offsetWidth, box.offsetHeight];
+    for (const a of document.getAnimations()) { a.pause(); a.currentTime = 100; }
+    const b0 = at(box), i0 = at($('.search-box input')), one = { grows: b0.width / whole[0], words: i0.width / $('.search-box input').offsetWidth, off: Math.abs(b0.left + b0.width / 2 - innerWidth / 2), shown: +getComputedStyle($('.search-box input')).opacity };
+    for (const a of document.getAnimations()) a.play(); await wait(900);
     let least = 1, on = true; (function f() { least = Math.min(least, +getComputedStyle(glass).opacity); if (on) requestAnimationFrame(f); })();
     $('.sb-mode').click(); await wait(200); $('.sb-mode').click(); await wait(900); on = false;
-    return { off, least, body: document.body.className, box: box.className, from: glass.style.transformOrigin };
+    return { off, least, body: document.body.className, box: box.className, from: glass.style.transformOrigin + box.style.transformOrigin, one };
   });
-  check(res.off < 1, 'the menu\'s search starts exactly over its bar', String(res.off));
+  // what covers the whole screen (the notes, the dimming) is on the same layers as the window opens and once it is open: a new one at the end is drawn from nothing, and the
+  // notes behind it blinked on his phone (Dec 30). No film shows it: each of its frames waits until all is drawn
+  const cdp = await page.context().newCDPSession(page); let layers = []; cdp.on('LayerTree.layerTreeDidChange', (e) => { layers = e.layers ?? layers; }); await cdp.send('DOM.enable'); await cdp.send('LayerTree.enable');
+  const big = () => layers.filter((l) => l.drawsContent && l.width >= 390 && l.height >= 844).map((l) => l.layerId);
+  await page.evaluate(() => /** @type {any} */ (window).leanApp.closeSearch()); await sleep(900);
+  for (const [what, menu, q] of [['the commands', false, ''], ['search from the menu', true, '#side .searchbtn'], ['a dialog', false, 'dialog'], ['the side menu', true, 'none']]) {
+    const rest = big();
+    if (menu && q !== 'none') { await page.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('#topbar [data-a="menu"]')).click()); await sleep(1300); }
+    await page.evaluate(async (q) => { if (q === 'none') /** @type {HTMLElement} */ (document.querySelector('#topbar [data-a="menu"]')).click(); else if (q === 'dialog') { const { promptBox } = await import(/** @type {any} */ ('/popups.js')); promptBox({ title: 'A name' }); } else if (q) /** @type {HTMLElement} */ (document.querySelector(q)).click(); else /** @type {any} */ (window).leanApp.openCommands(); }, q);
+    await sleep(120); const first = big(); await sleep(1200); const late = big().filter((l) => !first.includes(l));
+    check(first.some((l) => !rest.includes(l)) && !late.length, `${what}: nothing behind it is drawn on a new layer as it comes to rest`, `${first.length - rest.length} more at first, ${late.length} new later`);
+    await page.keyboard.press('Escape'); await sleep(900);
+  }
+  check(res.off < 1, 'the menu\'s search starts as wide as its bar, over the middle of it', String(res.off));
+  check(res.one.grows > .6 && res.one.grows < .95 && Math.abs(res.one.grows - res.one.words) < .01 && res.one.off < 1 && res.one.shown > .05, 'the commands spring from their own middle, words and all (he asked, Dec 30)', JSON.stringify(res.one));
   check(res.least === 1 && !/lq-leap/.test(res.box) && !res.from && !/to-search/.test(res.body), 'commands, search, commands, quickly: its glass never fades, and nothing is left over', JSON.stringify(res));
   check(errors.length === 0, 'no errors', errors.join(' | '));
   await browser.close();

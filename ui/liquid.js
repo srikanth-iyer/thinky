@@ -216,9 +216,12 @@ function beside(r) {
  *  the phone's graphics do by themselves: cutting its glass to a shape, or fading it, let the notes show sharp through it for
  *  a moment, and that flickered. */
 export function leap(el, from, back = false) {
-  const W = el.offsetWidth, H = el.offsetHeight, icon = el.querySelector('.pop-hic'), skin = el.querySelector(':scope > .sb-glass') ?? el; // (search: only its glass, behind its words)
-  // (from a bar, not a button: the menu's search bar. It starts exactly over that: it began beside it, a second bar, Dec 30)
-  const wide = !icon && from.w > 100, start = (x, w, all) => (wide ? [w / all, w === all ? 0 : x / (1 - w / all)] : [Math.min(.6, Math.max(.2, w / all)), x + w / 2]);
+  const W = el.offsetWidth, H = el.offsetHeight, icon = el.querySelector('.pop-hic'), glass = el.querySelector(':scope > .sb-glass');
+  // search is one thing, words and all, out of its button or the menu's search bar (it starts as wide as that, over its middle). From one list to
+  // the other only its glass goes from size to size, behind the words: they would be pressed flat
+  const list = !!from.list, s = glass && !list ? Math.max(.3, from.w / W) : 0, bar = !!s && from.w > 100;
+  const skin = (back ? glass?.now && glass : list && glass) || el;
+  const start = (x, w, all) => (bar ? [s, (x + w / 2 - s * all / 2) / (1 - s)] : s ? [s, x + w / 2] : list ? [w / all, w === all ? 0 : x / (1 - w / all)] : [Math.min(.6, Math.max(.2, w / all)), x + w / 2]);
   const [w0, x0] = start(from.x, from.w, W), [h0, y0] = start(from.y, from.h, H);
   const size = [], held = [], add = (x, y) => { size.push({ scale: `${x.toFixed(4)} ${y.toFixed(4)}` }); held.push({ scale: `${(1 / x).toFixed(4)} ${(1 / y).toFixed(4)}` }); };
   const [x1, y1 = x1] = (parseFloat(skin.now?.scale) ? skin.now.scale.split(' ') : [1]).map(Number); // (closed while it still opens: from there, dom.js fadeAway)
@@ -227,9 +230,13 @@ export function leap(el, from, back = false) {
   if (!back) add(1, 1);
   skin.style.transformOrigin = `${x0}px ${y0}px`;
   const time = back ? { duration: 260, easing: 'cubic-bezier(.4, 0, .7, 1)' } : { duration: (size.length - 1) * 1000 / 60 };
-  if (back) size.at(-1).opacity = 0, size.at(-5).opacity = 1;
+  // (search's glass fades by itself: with the box fading, it would lose sight of what is behind it)
+  if (back && glass) glass.animate([{ opacity: 1 }, { opacity: 1, offset: .8 }, { opacity: 0 }], time);
+  else if (back) size.at(-1).opacity = 0, size.at(-5).opacity = 1;
   const a = skin.animate(size, time);
   if (icon) { icon.style.transformOrigin = '50% 50%'; icon.animate(held, time); } // (the button's own icon stays as it is)
+  if (bar && !back) glass.animate([{ opacity: 0 }, {}], 80); // (bigger than the bar it starts over)
+  el.style.setProperty('--words-wait', list ? '.16s' : '0s'); // (words that stand still wait for the glass)
   el.classList.toggle('lq-leap', !back);
   if (!back) growing(skin, a), a.finished.then(() => { skin.style.transformOrigin = ''; el.classList.remove('lq-leap'); join(el, from); }, () => { if (skin.growing === a) { skin.style.transformOrigin = ''; el.classList.remove('lq-leap'); } }); // (closed meanwhile: used again, it starts clean)
   return a;
