@@ -14,6 +14,13 @@ From Build 41 these versions are the app's own: they show in Settings → About 
 title on GitHub, and updates compare them, so a release is newer when its version is higher, whichever part
 went up. Builds 35 to 40 still update to it (each release keeps a signature file made their way).
 
+## Build 75 · version 0.9.1 (December 2026)
+
+- Android, every look: search, the commands and dialogs open calmly as the keyboard comes up (asked for, Dec 30). The page behind keeps its size and the keyboard slides over it;
+  before, the page got shorter in one jump in the middle of the opening. Where a window needs the room the keyboard takes, and while you write in a note, the page ends at the keyboard as before.
+- On a phone, the filter box in a note's menu is no longer cut off at its right edge.
+- The phone tests act out the keyboard, and the test on an Android emulator opens search, the commands and a dialog with a real one.
+
 ## Build 74 · version 0.9.0 (December 2026)
 
 - File quick captures (asked for, Dec 30): in today's ⋯ menu in Journals, with how many wait, and in the command list. It shows where each capture of the last 90 days belongs, by your

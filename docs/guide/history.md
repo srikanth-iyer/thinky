@@ -606,3 +606,5 @@ Build 74 (0.9.0, asked for Dec 30): File quick captures with Suggest places (ui-
 undone in one step (ui-notes.md, `move.js` `joinCut`; t55_undo_cut, t55_undo_cut2); six fixes from an outside review (t54_review_dec30: the note about words kept as thinky closed, notes-safety.md;
 a shared picture's words, android.md; Ctrl+Enter in the Windows box, shell.md; the filters of All pages, Tags and To-dos, All pages drawn in parts, ui-notes.md; `check` outside the lock);
 and Dew's windows as one picture out of their middle, the dimming and the notes behind on layers of their own (looks.md, t50_liquid).
+Build 75 (0.9.1, asked for Dec 30): the page keeps its size as a phone's keyboard comes up over search, the commands and dialogs (android.md; dom.js `keepAbove`, MainActivity.kt `keepTo`);
+the tests act the keyboard out (build-and-release.md; `keyboard.mjs`, t15_search, android_test.sh 3c); `.nm-find` fits in a phone's note menu.

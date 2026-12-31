@@ -1,0 +1,3 @@
+Build 75 (0.9.1)
+• Search, the commands and dialogs open calmly as the keyboard comes up: the page behind keeps its size
+• The filter box in a note's menu is no longer cut off at its right edge
