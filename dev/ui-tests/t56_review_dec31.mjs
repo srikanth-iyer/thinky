@@ -21,14 +21,20 @@ for (const [size, opts] of [process.env.PART === '2' ? ['phone', { viewport: { w
   const toast = () => page.evaluate(() => { const t = document.querySelector('#toast'); return t && !t.hidden ? t.textContent : ''; });
   const quiet = () => page.evaluate(() => window.leanApp.hideToast());
   const rescan = () => page.evaluate(() => window.leanApp.rescan());
+  /** Until thinky has nothing left to save, read or move: on a slow machine (GitHub's, Jan 1) words can be in the file a while before their
+   *  save is over, and a page still saving isn't read again yet. */
+  const idle = () => page.waitForFunction(() => { const a = window.leanApp; return !a.moving && !a.undoing && !a.scanning && a.outlines.every((o) => !o.dirty && !o.saving); }, null, { timeout: 20000 });
+  const inFile = async (file, ok) => { await readWhen(file, ok); await idle(); };
   /** The Journals list with the three days as they start, and no steps to undo. */
-  const fresh = async () => { write(T, T0); write(Y, Y0); write(B, B0); await rescan(); await go(page, '#/page/Maths'); await go(page, '#/journals'); await page.waitForSelector('.sheet.today .outline'); await sleep(500); };
+  const fresh = async () => { write(T, T0); write(Y, Y0); write(B, B0); await rescan(); await idle(); await go(page, '#/page/Maths'); await go(page, '#/journals'); await page.waitForSelector('.sheet.today .outline'); await sleep(500); };
   /** Types words at the end of a note, and waits until they are in its file. */
-  const type = async (note, words, file) => { await editBlock(page, note); await page.keyboard.type(words); await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await readWhen(file, (t) => t.includes(words)); };
+  const type = async (note, words, file) => { await editBlock(page, note); await page.keyboard.type(words); await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await inFile(file, (t) => t.includes(words)); };
   /** The phone, or Claude, adds a note to a file; thinky takes it in. */
-  const elsewhere = async (file, note = '- from elsewhere\n') => { await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); /* (a page in use is read again only once he stops) */ write(file, read(file) + note); await rescan(); await sleep(200); };
+  const elsewhere = async (file, note = '- from elsewhere\n') => { await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); /* (a page in use is read again only once he stops) */
+    await idle(); write(file, read(file) + note); await rescan(); await idle(); await sleep(200); };
   /** Undo as he does it: Ctrl+Z, or the button above the phone's keyboard, with a note open. */
   const undo = async (redo = false) => {
+    await idle();
     await quiet();
     if (size === 'laptop') await page.keyboard.press(redo ? 'Control+Shift+z' : 'Control+z');
     else {
@@ -36,7 +42,9 @@ for (const [size, opts] of [process.env.PART === '2' ? ['phone', { viewport: { w
       check(keys.up, 'the keyboard is up');
       await page.locator(`#toolbar [data-t="${redo ? 'redo' : 'undo'}"]`).tap();
     }
-    await sleep(1300);
+    await sleep(300);
+    await idle();
+    await sleep(100);
   };
   const files = () => [T, Y, B].map(read).join('---\n');
   const says = async (re, msg) => check(re.test(await toast()), msg, await toast());
@@ -62,7 +70,7 @@ for (const [size, opts] of [process.env.PART === '2' ? ['phone', { viewport: { w
   await page.keyboard.type(' NEW');
   write(T, T0 + '- from elsewhere\n');
   await page.keyboard.press('Escape');
-  await readWhen(T, (t) => t.includes('NEW') && t.includes('elsewhere'));
+  await inFile(T, (t) => t.includes('NEW') && t.includes('elsewhere'));
   await sleep(300);
   was = files();
   await undo();
@@ -136,6 +144,7 @@ for (const [size, opts] of [process.env.PART === '2' ? ['phone', { viewport: { w
       const { dropElsewhere } = await import('/move.js'), [S, o] = [from, to].map((n) => window.leanApp.outlines.find((x) => x.name === n));
       await dropElsewhere(S, { a: 1, z: 2, depth: 0, blocks: S.blocks, changes: S.changes }, { o, t: { own: false, B: null, end: o.blocks.length, d: 0, blocks: o.blocks } });
     }, [title(0), title(1)]);
+    await idle();
     check(read(Y) === `${Y0}- today two\n`, 'moved', files());
     await elsewhere(T);
     was = files();
@@ -152,11 +161,11 @@ for (const [size, opts] of [process.env.PART === '2' ? ['phone', { viewport: { w
     await editBlock(page, 'today one');
     await page.keyboard.press('Escape');
     await page.keyboard.press('Control+x');
-    await readWhen(T, (t) => !t.includes('today one'));
+    await inFile(T, (t) => !t.includes('today one'));
     if (day === T) await elsewhere(T);
     await editBlock(page, 'yday two');
     await page.keyboard.press('Control+v');
-    await readWhen(Y, (t) => t.includes('today one'));
+    await inFile(Y, (t) => t.includes('today one'));
     await page.keyboard.press('Escape');
     if (day === Y) { await page.keyboard.press('Escape'); write(Y, '- from elsewhere\n' + read(Y)); await rescan(); await sleep(200); }
     await undo();
@@ -177,7 +186,7 @@ for (const [size, opts] of [process.env.PART === '2' ? ['phone', { viewport: { w
     await page.keyboard.type(' NEW');
     await page.keyboard.press('Escape');
     await page.keyboard.press('Escape');
-    await readWhen('pages/Src.md', (t) => t.includes('NEW'));
+    await inFile('pages/Src.md', (t) => t.includes('NEW'));
     await page.evaluate(() => window.leanApp.dropLive(document.querySelector('.refnote.live').parentElement));
     await undo();
     check(read('pages/Target.md') === '- own one OLD\n', 'the page’s own older change isn’t undone in its place', read('pages/Target.md'));
@@ -199,9 +208,11 @@ for (const [size, opts] of [process.env.PART === '2' ? ['phone', { viewport: { w
       await page.keyboard.press('Escape');
       await page.keyboard.press('Control+x');
       await sleep(1000);
+      await idle();
       await at(to);
       await page.keyboard.press('Control+v');
       await sleep(1000);
+      await idle();
       await page.keyboard.press('Escape');
       await page.keyboard.press('Escape');
       const now = () => [read('pages/Src.md'), read('pages/Target.md')].join('---\n');
@@ -222,7 +233,7 @@ for (const [size, opts] of [process.env.PART === '2' ? ['phone', { viewport: { w
     await page.keyboard.press('End');
     await page.keyboard.type(' RIGHT');
     await page.keyboard.press('Escape');
-    await readWhen('pages/Alone.md', (t) => t.includes('RIGHT'));
+    await inFile('pages/Alone.md', (t) => t.includes('RIGHT'));
     await elsewhere('pages/Alone.md');
     await page.evaluate(() => window.leanApp.tabs.activate(0));
     await undo();
@@ -278,7 +289,7 @@ for (const [size, opts] of [process.env.PART === '2' ? ['phone', { viewport: { w
   write(T, `${T0}- **18:04** ${Q} [[Garden plan]] cold frames https://growveg.example/x\n- **18:05** ${Q} a chart tool https://charts.example/x\n- **18:06** ${Q} my visa papers https://a.example/visa\n- **18:07** ${Q} only a thought\n`);
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
-  await readWhen(T, (t) => t.includes('NEW') && t.includes('18:04'));
+  await inFile(T, (t) => t.includes('NEW') && t.includes('18:04'));
   await sleep(300);
   check((await menu()) === '1', 'also when it came in with what he typed, as that was saved', await menu());
   await page.evaluate(() => localStorage.setItem('ai', JSON.stringify({ provider: 'ollama', base: 'http://127.0.0.1:9/v1', textModel: 'made-up' })));
