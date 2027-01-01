@@ -608,3 +608,5 @@ a shared picture's words, android.md; Ctrl+Enter in the Windows box, shell.md; t
 and Dew's windows as one picture out of their middle, the dimming and the notes behind on layers of their own (looks.md, t50_liquid).
 Build 75 (0.9.1, asked for Dec 30): the page keeps its size as a phone's keyboard comes up over search, the commands and dialogs (android.md; dom.js `keepAbove`, MainActivity.kt `keepTo`);
 the tests act the keyboard out (build-and-release.md; `keyboard.mjs`, t15_search, android_test.sh 3c); `.nm-find` fits in a phone's note menu.
+Build 76 (0.9.2, asked for Dec 31): two points of an outside review. Undo and Redo say so when they come to a step that is gone (ui-notes.md; `App.step`, `App.unlist`, `move.js` `Link.unlist`; t56_review_dec31);
+the count of quick captures after a `rescan`, a merge and a turn of Suggest places (`App.countCaptures`).

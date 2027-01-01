@@ -14,6 +14,12 @@ From Build 41 these versions are the app's own: they show in Settings → About 
 title on GitHub, and updates compare them, so a release is newer when its version is higher, whichever part
 went up. Builds 35 to 40 still update to it (each release keeps a signature file made their way).
 
+## Build 76 · version 0.9.2 (January 2027)
+
+- Undo and Redo never skip a change they can't take back without telling you. When a page was changed on another device since, that press changes nothing and says which page and why;
+  only the next press goes on to an older change, and says in which page. Before, in the Journals list, an older change in another day was undone in its place.
+- "File quick captures…" shows up in today's ⋯ menu as soon as captures arrive from your phone, the capture box or the browser. With Suggest places on, it also counts the ones the AI could place.
+
 ## Build 75 · version 0.9.1 (December 2026)
 
 - Android, every look: search, the commands and dialogs open calmly as the keyboard comes up (asked for, Dec 30). The page behind keeps its size and the keyboard slides over it;
