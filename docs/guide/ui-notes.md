@@ -63,7 +63,10 @@ search `docs/guide/`.
   Undo/Redo follow the page's changes in order across its outlines (the Journals list has one per
   day): `Outline.snap` → `App.stepped(o)`; `App.undo/redo(from)` take the newest step of an outline
   on the active side (keys, the phone bar), `App.unstep` when an outline undid one itself (a message's
-  Undo, find's replace).
+  Undo, find's replace). A listed step its outline no longer has (`forgetUndo`: the page was merged or read again; or
+  more than 200 back) is never skipped without a word: that press only says which page, why, and which day an
+  older change is in (`stop` in `App.step`); the next press goes on to it. Redo the same; so too a change made inside a
+  reference whose list was drawn again (`refIn`). A step undone in its file, or whose link just said it can't be, leaves the list (`App.unlist`; t56_review_dec31).
   Flashcards (reviewed elsewhere, e.g. in Anki through a Logseq plugin; no review mode here): `{{cloze X}}`
   shows X, marked (`.cloze`); find matches X, never `{{cloze`.
 - Reading and writing (Build 18): `render.js` turns `#+BEGIN_NOTE…#+END_NOTE` (TIP, IMPORTANT, WARNING,
@@ -185,7 +188,7 @@ search `docs/guide/`.
   after a move has Undo (none when a merge with a change made elsewhere dropped the steps). Phones: hold a
   dot and drag it to another day in the Journals list (the same code; no sidebar or two sides there).
 - File quick captures (he picked it, Dec 30; `ui/captures.js`, core `app/captures.rs`, tests/captures.rs, t54_captures, t55_captures_more): opened from today's ⋯
-  menu in Journals (with how many wait, `App.countCaptures`; no line when none do) and from the command list, never shown on the page itself (he asked). The captures of the last 90 days,
+  menu in Journals (with how many wait, `App.countCaptures`, also after a `rescan` that found changes and a save that merged some in; with Suggest places on, the ones the AI may be asked about count too; no line when none do) and from the command list, never shown on the page itself (he asked). The captures of the last 90 days,
   sorted by plain rules (the "filing rules" page, a page one names, a highlight's article); the same rules as the notes connector's `captures.ts` (another
   repository): change both together. Nothing moves until File. The page is written first, then the journal, so a stop half-way leaves a capture twice, never lost.
   `App.filed`/`undoFiling`: a filing is one step of the ordinary Undo, after every later change (`App.step`); it goes back only while none of its files changed since, byte for byte, and

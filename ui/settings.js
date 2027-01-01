@@ -1092,7 +1092,7 @@ async function aiCard(app) {
   f('typed').onchange = () => { s = ai.setAiSettings({ textModel: f('typed').value.trim() }); $('.ai-type', card).hidden = true; fillModels(); };
   f('pictureModel').onchange = () => { s = ai.setAiSettings({ pictureModel: f('pictureModel').value }); };
   f('mark').onchange = () => { s = ai.setAiSettings({ mark: f('mark').checked }); };
-  f('places').onchange = () => { s = ai.setAiSettings({ places: f('places').checked }); };
+  f('places').onchange = () => { s = ai.setAiSettings({ places: f('places').checked }); app.countCaptures(); };
   f('polish').onchange = () => { s = ai.setAiSettings({ extra: { ...s.extra, polish: f('polish').value.slice(0, 2000) } }); };
   $('[data-a="test"]', card).onclick = () => load(false);
   await draw();

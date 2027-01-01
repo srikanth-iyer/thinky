@@ -402,6 +402,9 @@ export class Outline {
     this.propsFresh = null; // (shows in it what a merge brought in)
     this.undoStack = [];
     this.redoStack = [];
+    this.forgot = false; // (some were dropped, as the page changed elsewhere: forgetUndo)
+    /** @type {any} */
+    this.refIn = null; // (the side whose list of references it was edited in, once it's gone from there: App.dropLive)
     this.load(view);
     this.bindEvents();
     this.render();
@@ -2035,6 +2038,7 @@ export class Outline {
   }
   /** The page was replaced from outside the editor (merged, chosen on the clash screen, read again). */
   forgetUndo() {
+    this.forgot = true; // (App.step says so when Undo gets to these steps)
     this.undoStack = [];
     this.redoStack = [];
     this.lastSnap = null;
@@ -3415,6 +3419,7 @@ export class Outline {
           this.hash = res.hash;
           this.base = sent;
         }
+        if (res.merged) this.app.countCaptures?.(); // (quick captures may have come in with it)
         this.app.saved(this, { doc: res.merged || sent, hash: res.hash }); // (what the file holds now)
       } catch (err) {
         this.dirty = true;

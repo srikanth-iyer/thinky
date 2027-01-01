@@ -11,6 +11,7 @@ import { DrawerSheet, SOFT, liquidOn, whole, fan, tick, spotFrom } from './liqui
 import { h, pageLink, ICON, BRAND, fadeAway, keepAbove, motionOn, grow, spotIn, keepPlace, slide, resize, slideRowList, rowsInMotion, springTo, lively, heightOf, OPEN_MS, CLOSE_MS, EASE, SLIDE_OPEN_MS, SLIDE_CLOSE_MS, SLIDE_EASE, SLIDE_EASE as GENTLE, wearMotion, arrive, relight, ring } from './dom.js';
 import { keyOf } from './calendar.js';
 import { Find } from './find.js';
+import { placesOn } from './ai.js';
 import { Tabs, placeOf, parsePlace, sideNav } from './tabs.js';
 // Settings and History load when first opened (Build 39: a faster start)
 const settingsView = (...a) => import('./settings.js').then((m) => m.settingsView(...a));
@@ -1025,17 +1026,33 @@ class App {
   stepped(o) { this.steps.push(o); if (this.steps.length > 600) this.steps.splice(0, 100); this.redoSteps = []; }
   /** Outline o undid its newest step itself (a message's Undo button, find's replace): its entry goes too. */
   unstep(o) { const k = this.steps.lastIndexOf(o); if (k >= 0) { this.steps.splice(k, 1); this.redoSteps.push(o); } }
+  /** Outline o's step with `newer` of its own after it is done with (undone in its file, or he was told why it can't be): its entry goes. */
+  unlist(o, newer, list = this.steps) { for (let k = list.length - 1; k >= 0; k--) if (list[k] === o && newer-- === 0) { list.splice(k, 1); return; } }
   undo(from) { this.step(this.steps, this.redoSteps, (o) => o.undoStack.length, (o) => o.undo() === true, from); }
   redo(from) { this.step(this.redoSteps, this.steps, (o) => o.redoStack.length, (o) => o.redo() === true, from); }
   step(list, other, has, act, from) {
     const here = this.pane.outlines, live = this.outlines;
+    let gone = null, n = 0; // (the page of the newest listed step that is no longer there, and how many such steps)
+    // that step can't be undone any more: said, and nothing else happens. The next press goes on to `next`, the older change: never without a word
+    const stop = (next) => {
+      const [un, then] = list === this.steps ? ['undone', 'Undo again goes on to an older change'] : ['redone', 'Redo again goes on to a later change'];
+      this.toast((gone.forgot ? `“${gone.name}” was changed somewhere else or refreshed, so earlier changes in it can’t be ${un}.` : `Earlier changes in “${gone.name}” can’t be ${un} any more.`) + (next ? ` ${then}, in “${next.name}”.` : list === this.steps && this.filing ? ' Undo again goes on to the captures filed before that.' : ''), 7000);
+    };
     for (let k = list.length - 1; k >= 0; k--) {
       const o = list[k];
-      if (!live.includes(o)) { list.splice(k, 1); if (list === this.steps) this.filing = null; continue; } // its page is no longer open (a change after the filing that can't be undone first: the filing keeps its own Undo, in its box)
+      if (!live.includes(o)) { list.splice(k, 1); if (list === this.steps) this.filing = null; if (o.refIn === this.pane) { gone ??= o; n++; } continue; } // its page is no longer open (a change after the filing that can't be undone first: the filing keeps its own Undo, in its box)
       // (a change in a day folded since: the day opens, so he sees what's undone;
       //  true: a step made in two pages at once, moving notes: its link keeps this list itself, move.js)
-      if (here.includes(o) && has(o)) { this.unfoldFor(o); if (!act(o)) { list.splice(k, 1); other.push(o); } return; }
+      if (!here.includes(o)) continue;
+      if (!has(o)) { gone ??= o; n++; list.splice(k, 1); continue; }
+      // (only the other half of a step made in two pages is gone: its link undoes both, or says why it can't)
+      if (n === 1 && (list === this.steps ? o.undoStack : o.redoStack).at(-1).link?.parts?.some((p) => (p.o ?? p.src) === gone)) list.splice(k + 1, 0, gone);
+      else if (gone) { stop(o); return; }
+      this.unfoldFor(o);
+      if (!act(o)) { list.splice(k, 1); other.push(o); }
+      return;
     }
+    if (gone && !gone.refIn) { stop(null); return; }
     const o = here.includes(from) && this.shows(from) ? from : this.mainOutline();
     if (list === this.steps && this.filing && !(o && has(o))) {
       const later = list.findLast((x) => has(x)); // (a change after it on the other side: that goes first)
@@ -2460,6 +2477,7 @@ class App {
       p.outlines = p.outlines.filter((o) => {
         if (!o.embed || !el.contains(o.el)) return true;
         o.stopEdit();
+        o.refIn = p; // (Undo can't reach its changes any more, and says so: App.step)
         o.flush().then(() => { if (!o.conflict) this.keepCopy(o); }); // (still not saved: nothing tries again from here, so a copy)
         return false;
       });
@@ -2539,7 +2557,10 @@ class App {
 
   /** How many quick captures can be filed, for today's ⋯ menu and the command list (captures.js). */
   async countCaptures() {
-    try { const p = await call('captures', { today: today() }); this.captures = p.pages.reduce((n, g) => n + g.rows.length, p.tidy.length); } catch { /* as it was */ }
+    try {
+      const p = await call('captures', { today: today() });
+      this.captures = p.pages.reduce((n, g) => n + g.rows.length, p.tidy.length) + (placesOn() ? p.stay.filter((r) => r.ask).length : 0); // (Suggest places on: those the AI may be asked about too)
+    } catch { /* as it was */ }
   }
 
   /** "Show attachments on this page" (attach.js, loaded the first time); again: they're cleared. */
@@ -4050,6 +4071,7 @@ class App {
         if (moved) await Promise.all(this.tabs.panes.map((p) => this.draw(p)));
         else for (const o of this.outlines) if (set.has(o.path)) await o.reload();
         this.widgetTasksSoon();
+        this.countCaptures(); // (new ones may have come in, or gone: today's ⋯ menu)
       }
     } catch { /* ignore */ }
     this.scanning = false;
